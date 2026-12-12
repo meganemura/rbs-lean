@@ -1002,6 +1002,18 @@ receiver, the checker identifies `Seasonal#price(0)` as the call
 returning nil. [Lean](Rbs/PriceLookup.lean) proves that every receiver
 in the supplied subtree uses its nearest definition.
 
+## Does the same inherited reader always have the same type?
+
+In [RBS 4.2.0's own declarations](GENERIC_READERS.md), six classes
+inherit `SingleEntry#name`. Five return `RBS::TypeName`. GlobalEntry
+returns `Symbol`. [Lean](Rbs/GenericReader.lean) selects the argument
+bound to the reader's type parameter. The replay checks both `name`
+and `decl` against RBS::DefinitionBuilder and CRuby.
+
+```sh
+BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_entry.rb
+```
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

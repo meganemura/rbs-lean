@@ -869,6 +869,18 @@ nil を返します。[Lean](Rbs/GuardedCopies.lean) は代入を辿って
 [Lean](Rbs/PriceLookup.lean) で、指定したクラスとその子孫のそれぞれについて
 最も近い定義が選ばれることを証明しました。対象は入力した継承階層の範囲です。
 
+## 同じ読み取りメソッドを継承すると返り値の型も同じか
+
+[RBS 4.2.0 自身のシグネチャ](GENERIC_READERS.md) では、6 クラスが
+`SingleEntry#name` を継承します。5 クラスでは `RBS::TypeName`、
+`GlobalEntry` では `Symbol` を返します。[Lean](Rbs/GenericReader.lean)
+で型変数に対応する型引数の選択を証明し、`name` と `decl` の両方を
+`RBS::DefinitionBuilder` と CRuby の実測値で照合しました。
+
+```sh
+BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_entry.rb
+```
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

@@ -16,7 +16,7 @@ def initial (params : List String) (args : Fin params.length → α) : Env α :=
     if h : params.idxOf name < params.length then some (args ⟨_, h⟩)
     else none
 
-private theorem index_eq (ps : List String) (distinct : ps.Nodup) (i : Fin ps.length) :
+theorem index_eq (ps : List String) (distinct : ps.Nodup) (i : Fin ps.length) :
     ps.idxOf (ps.get i) = i.val := by
   induction ps with
   | nil => exact Fin.elim0 i

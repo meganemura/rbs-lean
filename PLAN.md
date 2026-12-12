@@ -9,28 +9,27 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The lookup model identifies the defining class for
-every represented receiver. In the installed RBS 4.2.0 library, six
-subclasses inherit the same name reader from
-`RBS::Environment::SingleEntry[N, D]`. Five instantiate N with TypeName
-and GlobalEntry uses Symbol.
+**What changed.** The six subclasses of RBS 4.2.0 SingleEntry share
+both inherited readers. The actual types depend on the slot declaring
+each variable. Picking the wrong slot kept the same implementation owner
+and changed the result type.
 
-**Next action.** Check how an inherited generic reader's type changes
-when the subclass supplies actual type arguments. Use the real Ruby
-and RBS declarations for this family.
+**Next action.** Reorder `SingleEntry[N, D]` to `SingleEntry[D, N]` in
+a temporary copy of the gem signatures. Swap the two actual arguments
+of every direct subclass, then deliberately miss one update.
 
-**Claim and risk.** A common implementation owner does not imply a
-common return type. Substitution must use the receiver's arguments at
-the corresponding formal positions. Type resolution and runtime values
-still require independent evidence.
+**Claim and risk.** A simultaneous reorder preserves the mapping from
+each formal to its actual argument. Checking only the superclass or
+only the arity can miss a stale subclass. The property is limited to
+lookup and type substitution for the selected inherited readers.
 
-**Exit test.** Compare all six name results with RBS::DefinitionBuilder.
-Check the shared owner in CRuby, exercise distinct values and introduce
-a wrong parameter choice that preserves the owner. Reject malformed
-type argument layouts. State what the model assumes about instances.
+**Exit test.** Prove the preservation condition for the reordered
+layout. Compare original, coordinated and partially updated signatures
+with RBS::DefinitionBuilder. Require the incomplete edit to identify
+the affected receiver and reader. Leave the installed gem unchanged.
 
-**Then decide.** Assess whether extending the substitution proof to
-nested types or using it to check a proposed edit gives stronger evidence.
+**Then decide.** Evaluate which other uses of the type arguments fall
+outside the checked reader inventory and whether to extend coverage.
 
 ## Parallel experiment on mutable tuples
 

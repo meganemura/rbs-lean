@@ -782,3 +782,21 @@ A real RBS hierarchy shows another limit of an owner-based answer.
 The six subclasses of RBS::Environment::SingleEntry in RBS 4.2.0
 inherit the same name reader. Its declared return type depends on
 a class type parameter. Check the substitution next.
+
+## Thirty-seventh review • 2026-12-12
+
+[GenericReader](GENERIC_READERS.md) checks the formal position and
+actual argument of an inherited reader. The CLI passed 1,698
+substitutions, one owner mismatch and twelve malformed requests.
+The source adapter rejected five changes to the Ruby inventory.
+
+In RBS 4.2.0 all six subclasses of SingleEntry inherited both name and
+decl. All twelve predictions matched RBS::DefinitionBuilder on owner
+and type. The environment yielded 957 entries, including one temporary
+module alias. CRuby and RBS::Test agreed on 1,914 reads.
+
+Projecting D instead of N for GlobalEntry#name preserved the owner
+but chose a declaration type that rejected the symbol. A separate
+control passed a string to the constructor and read back that string.
+The model relies on the declared layout and conforming instances.
+Next compare a coordinated type parameter reorder with a partial edit.

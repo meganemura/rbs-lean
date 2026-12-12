@@ -6,6 +6,7 @@ import Rbs.OriginEdit
 import Rbs.ArithmeticLocal
 import Rbs.GuardedReceiver
 import Rbs.PriceLookup
+import Rbs.GenericReader
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -589,7 +590,24 @@ private def judgeGuardedPrice (id : String) (req : Json) : Except String Json :=
     let w := Json.mkObj [("index", toJson i), ("amount", toJson n)]
     return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["nil_result"]), ("witness", w)])
 
+private def judgeGenericReader (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 6 then throw "expected id, owner, parent, parameters, result and arguments"
+  let owner ← req.getObjValAs? String "owner"
+  let parent ← req.getObjValAs? String "parent"
+  let ps ← req.getObjValAs? (List String) "parameters"
+  let resultVar ← req.getObjValAs? String "result"
+  let args ← req.getObjValAs? (List String) "arguments"
+  if ([owner, parent, resultVar] ++ ps ++ args).any String.isEmpty then throw "expected nonempty names and arguments"
+  let reader : GenericReader.Reader := ⟨owner, ps, resultVar⟩
+  unless GenericReader.Layout reader args do throw "expected distinct formals, a bound result and matching arity"
+  match GenericReader.instantiate reader parent args with
+  | none => return result id false ["owner"] none
+  | some (i, t) =>
+    return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
+      ("owner", toJson owner), ("index", toJson i), ("type", toJson t)]
+
 private inductive Mode where
+  | genericReader
   | guardedPrice
   | piecewise
   | arithmetic
@@ -609,6 +627,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .genericReader := mode then return ← judgeGenericReader id req
   if let .guardedPrice := mode then return ← judgeGuardedPrice id req
   if let .piecewise := mode then return ← judgePiecewise id req
   if let .arithmetic := mode then return ← judgeArithmetic id req
@@ -678,6 +697,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--generic-reader"] => some Mode.genericReader
     | ["--guarded-price"] => some Mode.guardedPrice
     | ["--piecewise"] => some Mode.piecewise
     | ["--arithmetic"] => some Mode.arithmetic
@@ -696,7 +716,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
