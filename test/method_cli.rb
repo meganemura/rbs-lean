@@ -19,19 +19,21 @@ def accepts?(method, x)
   method.any? { |clause| admits?(clause[:argument], x) }
 end
 
-def permits?(method, x, y)
-  method.any? { |clause| admits?(clause[:argument], x) && admits?(clause[:result], y) }
+def permits?(method, x, y, policy)
+  matching = method.select { |clause| admits?(clause[:argument], x) }
+  matching = matching.take(1) if policy == "first"
+  matching.any? { |clause| admits?(clause[:result], y) }
 end
 
-def compatible?(source, target, probes)
+def compatible?(source, target, probes, s, t)
   probes.all? do |x|
     !accepts?(target, x) || (accepts?(source, x) && probes.all? do |y|
-      !permits?(source, x, y) || permits?(target, x, y)
+      !permits?(source, x, y, s) || permits?(target, x, y, t)
     end)
   end
 end
 
-def valid_failure?(source, target, row)
+def valid_failure?(source, target, row, s, t)
   witness = row.fetch(:witness)
   x = witness.fetch(:argument)
   return false unless accepts?(target, x)
@@ -40,7 +42,7 @@ def valid_failure?(source, target, row)
   when ["argument"] then witness.size == 1 && !accepts?(source, x)
   when ["result"]
     y = witness.fetch(:result)
-    witness.size == 2 && permits?(source, x, y) && !permits?(target, x, y)
+    witness.size == 2 && permits?(source, x, y, s) && !permits?(target, x, y, t)
   end
 end
 
@@ -51,10 +53,17 @@ methods.concat([[0, 0, 2, 2], [0, 2, 2, 0], [0, 0, 6, 8], [6, 8, 0, 0],
                 [2, 0, 8, 2], [3, 6, 1, 8], [6, 2, 8, 0], [7, 7, 9, 9]].map do |i, j, k, l|
   [clause.call(i, j), clause.call(k, l)]
 end)
-cases = methods.product(methods).map.with_index { |(source, target), i| { id: "m#{i}", source:, target: } }
+policies = %w[union first].repeated_permutation(2).map { |s, t| { source_policy: s, target_policy: t } }
+cases = methods.product(methods, [{}, *policies]).map.with_index do |(source, target, options), i|
+  { id: "m#{i}", source:, target:, **options }
+end
 base = cases.first
 first = base[:source].first
 bad = [
+  base.merge(source_policy: "union"), base.merge(target_policy: "first"),
+  base.merge(source_policy: "typo", target_policy: "union"),
+  base.merge(source_policy: "union", target_policy: nil),
+  base.merge(extra: true, target_policy: "first"),
   base.merge(source: []), base.merge(target: []), base.merge(target: [nil]),
   base.merge(source: [first.except(:argument)]), base.merge(target: [first.merge(extra: 1)]),
   base.merge(source: [first.merge(argument: first[:argument].merge(required: false))]),
@@ -74,8 +83,9 @@ end
 abort "wrong response count" unless rows.size == cases.size
 cases.zip(rows).each do |request, row|
   id, source, target = request.values_at(:id, :source, :target)
-  expected = compatible?(source, target, probes)
+  s, t = request.values_at(:source_policy, :target_policy)
+  expected = compatible?(source, target, probes, s, t)
   abort "#{request}: #{row}" unless row[:id] == id && row[:ok] == expected &&
-                                    (expected ? row == { id:, ok: true, failed: [] } : valid_failure?(source, target, row))
+                                    (expected ? row == { id:, ok: true, failed: [] } : valid_failure?(source, target, row, s, t))
 end
 puts "Passed #{cases.size} method substitutions and #{bad.size} input errors."

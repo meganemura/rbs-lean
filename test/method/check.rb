@@ -46,6 +46,10 @@ pass = { "ok" => true, "failed" => [] }
 missing = { "ok" => false, "failed" => ["argument"], "witness" => { "argument" => "" } }
 wrong = { "ok" => false, "failed" => ["result"], "witness" => { "argument" => 0, "result" => "" } }
 selectors.each do |selector|
+  [old, current].each do |declarations|
+    trust = MethodContract.check(selector, declarations, declarations, target_policy: "first")
+    abort selector unless trust.fetch(:check) == pass
+  end
   abort selector unless run(selector, current, old, 0) == pass
   abort selector unless run(selector, old, current, 1) == missing
   name = selector.split(".").last
@@ -89,4 +93,4 @@ setter = "class T\n  def value=: (Integer) -> Integer\nend\n"
 end
 reader_only = setter.sub("  def", "  attr_reader value: String\n  def")
 abort "reader shadowed a distinct setter" unless run("T#value=", reader_only, setter, 0) == pass
-puts "Unary contracts: 3 version comparisons, 20 decisions and #{bad.size + 2} unsupported declarations."
+puts "Unary contracts: 3 version comparisons, 26 decisions and #{bad.size + 2} unsupported declarations."

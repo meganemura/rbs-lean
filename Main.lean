@@ -157,10 +157,20 @@ private def readMethod (j : Json) : Except String Rbs.Method.Contract := do
     if (← clause.getObj?).size != 2 then throw "expected argument and result"
     return ⟨← readDomain clause "argument", ← readDomain clause "result"⟩
 
-private def judgeMethod (id : String) (source target : Json) : Except String Json := do
-  let replacement ← readMethod source
-  let required ← readMethod target
-  match Rbs.Method.witness replacement required with
+private def readPolicy (req : Json) (key : String) : Except String Rbs.Method.Policy := do
+  match ← req.getObjValAs? String key with
+  | "union" => return .union
+  | "first" => return .first
+  | _ => throw s!"expected union or first in {key}"
+
+private def judgeMethod (id : String) (req : Json) : Except String Json := do
+  let replacement ← readMethod (← req.getObjVal? "source")
+  let required ← readMethod (← req.getObjVal? "target")
+  let policies : Rbs.Method.Policy × Rbs.Method.Policy ← match (← req.getObj?).size with
+    | 3 => pure (.union, .union)
+    | 5 => pure (← readPolicy req "source_policy", ← readPolicy req "target_policy")
+    | _ => throw "expected both source_policy and target_policy, or neither"
+  match Rbs.Method.Policy.witness policies.1 policies.2 replacement required with
   | none => return result id true [] none
   | some (.argument x) =>
     let w := Json.mkObj (entry "argument" x.row).toList
@@ -178,11 +188,11 @@ private inductive Mode where
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
   if let .enumWrite := mode then return ← judgeEnum req id
+  if let .method := mode then return ← judgeMethod id req
   if let .observe := mode then return ← judgeObservation req id
   if (← req.getObj?).size != 3 then throw "expected id, source and target"
   let s ← req.getObjVal? "source"
   let t ← req.getObjVal? "target"
-  if let .method := mode then return ← judgeMethod id s t
   if let .scalar := mode then return ← judgeScalar id s t
   if (← s.getObj?).contains "fields" || (← t.getObj?).contains "fields" then
     return ← judgeMulti id s t

@@ -18,7 +18,7 @@ rows = [1, 2].product(["example", 7]).map do |arg, answer|
     false
   end
 end
-calls = ["example", 7].map do |answer|
+def consume(answer)
   begin
     Client.new.consume(Choice.new(answer))
   rescue RBS::Test::Tester::TypeError => e
@@ -29,4 +29,9 @@ calls = ["example", 7].map do |answer|
     "missing #{e.name}"
   end
 end
-puts JSON.generate(accepted: rows, client: calls)
+witness = JSON.parse(ARGV.fetch(0))
+if witness
+  abort "the client always passes 1" unless witness.fetch("argument") == 1
+  replay = consume(witness.fetch("result"))
+end
+puts JSON.generate(accepted: rows, client: ["example", 7].map { consume(_1) }, replay:)

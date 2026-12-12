@@ -36,7 +36,10 @@ run_cmd do
                  ``Rbs.Intersection.representative, ``Rbs.Method.probes_iff,
                  ``Rbs.Method.witness_none_iff, ``Rbs.Method.witness_valid,
                  ``Rbs.Method.singleton_iff, ``Rbs.Method.trans,
-                 ``Rbs.Method.of_perm, ``Rbs.Method.adjoin_iff, ``Rbs.Method.pair_iff] do
+                 ``Rbs.Method.of_perm, ``Rbs.Method.adjoin_iff, ``Rbs.Method.pair_iff,
+                 ``Rbs.Method.first_refines_union, ``Rbs.Method.Policy.probes_iff,
+                 ``Rbs.Method.Policy.witness_none_iff, ``Rbs.Method.Policy.witness_valid,
+                 ``Rbs.Method.trust_first_iff, ``Rbs.Method.trust_first_witness] do
     let some (.thmInfo _) := env.find? claim | throwError "Missing theorem {claim}"
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless mod == `Main || (`Rbs).isPrefixOf mod do continue

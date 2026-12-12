@@ -618,3 +618,27 @@ end
 [Method.of_perm](Rbs/Method.lean) は、結果の和を取るモデルで宣言順を入れ替えても置き換え可能であることを証明します。
 `Method.pair_iff` は、対応する引数と結果のリテラルを 1 組追加して受理を検査する方法を正当化します。
 実測した 16 組で RBS::Test との判定が一致しました。静的検査器が常に最初の宣言を選ぶという一般的な証明にはなりません。
+
+## 最初に合う宣言の戻り値だけを信頼できるか
+
+通常は両側で結果の和を比較します。`--first` はそれぞれの引数の値について最初に合う宣言を選びます。
+`--trust-first` は 1 つの契約を対象に、実装が一致するどの結果を返しても、最初の宣言だけを信頼した呼び出し側が受け取れるかを検査します。
+
+```sh
+bundle exec ruby script/method.rb --first Process.uid= \
+  test/method/process-4.3.0.rbs test/method/process-4.2.0.rbs
+bundle exec ruby script/method.rb --trust-first Process.uid= test/method/process-4.3.0.rbs
+```
+
+Process の例は重なりがなく、どちらも通ります。
+Choice の例では、リテラルが先なら `{"argument":1,"result":0}`、整数型が先なら `{"argument":1,"result":""}` が反例になります。
+RBS::Test を通した実行でも、それぞれ `0.upcase` と `"".bit_length` で例外を再現できます。
+
+[Method.trust_first_iff](Rbs/Method.lean) は、モデル上のすべての引数と引数を受け取る側の型について必要十分条件を証明します。
+最初の戻り値の型を受け取れる呼び出し側が、一致するほかの宣言の結果もすべて受け取れることが条件です。
+検査に失敗すると、最初の戻り値の型そのものを引数型とする呼び出し側が反例を拒否します。
+宣言が重なっていても、最初の戻り値の型がほかの結果をすべて含めばこの条件を満たします。
+
+JSONL の `--method` では `source_policy` と `target_policy` に `"first"` か `"union"` を対で指定できます。
+両方省略すると従来どおり結果の和を使います。ここで選択に使うのは引数の値です。
+値が 1 でも、変数に Integer という型が付いていると、静的検査の選択とは異なる場合があります。

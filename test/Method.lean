@@ -35,3 +35,15 @@ example : Spec [broad, narrow] [narrow, broad] := of_perm (List.Perm.swap _ _ []
 example : Yields [narrow, broad] (.scalar (.integer 1)) (.scalar (.string "example")) := by decide
 example : Yields [narrow, broad] (.scalar (.integer 1)) (.scalar (.integer 7)) := by decide
 example : ¬ Yields [narrow, broad] (.scalar (.integer 2)) (.scalar (.string "example")) := by decide
+
+-- First-match substitution fails in both directions for the same swap.
+example : Policy.witness .first .first [narrow, broad] [broad, narrow] =
+    some (.result (.scalar (.integer 1)) (.scalar (.string ""))) := by rfl
+example : Policy.witness .first .first [broad, narrow] [narrow, broad] =
+    some (.result (.scalar (.integer 1)) (.scalar (.integer 0))) := by rfl
+example : Policy.witness .union .first [narrow, broad] [narrow, broad] =
+    some (.result (.scalar (.integer 1)) (.scalar (.integer 0))) := by rfl
+example : Policy.witness .union .first added added = none := by rfl
+-- Overlap is safe in this order because the first result includes every other one.
+private def inclusive : Overload := ⟨int, both⟩
+example : Policy.witness .union .first [inclusive, narrow] [inclusive, narrow] = none := by rfl

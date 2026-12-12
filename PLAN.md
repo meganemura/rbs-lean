@@ -9,31 +9,32 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** At argument 1, reversing overlapping overloads
-changed the result expected by Steep and Scarp. The union model and
-RBS::Test admitted the same pairs in both orders. Each order permitted
-a result that caused a missing method in a statically checked client.
+**What changed.** The first matching result always lies in the
+union. The reverse holds exactly when every consumer accepting the
+first is safe for all matching results. Replaying the two failed
+Choice checks reproduced the predicted missing methods. A variable
+typed Integer can select a different alternative from literal 1.
 
-**Next action.** Add an explicit first-matching policy for exact
-values alongside the existing union policy. Reuse the same finite
-partition and preserve all previous decisions by default. Distinguish
-a literal argument from a variable statically typed Integer.
+**Next action.** Select the first clause admitting the entire supplied
+static argument type. Record the selected clause or absence of a match.
+Check its result against the consumer expected at the call site.
+Compare a literal with the same value bound to a broader local.
 
-**Claim and risk.** For a given value, first-match results refine
-the union of matching results. Reordering can break substitution
-for that policy. A model over actual values cannot predict which
-overload an expression of a broader static type selects.
+**Claim and risk.** Prove selection and the consumer check for a supplied
+expression type. Singleton arguments should agree with exact-value
+selection. Extracting or inlining a local can change the supplied type
+without changing the value. Inferring the type of a Ruby expression
+or the safety of the edit is a separate problem.
 
-**Exit test.** Prove both policies decidable with concrete witnesses.
-Show that reversing the overlapping pair changes the literal verdict
-in both directions and preserves the disjoint control. Check policy
-agreement on the real Process declarations. Keep the typed-variable
-observation as a limit on the inference claim.
+**Exit test.** Reproduce literal 1, variable Integer and a disjoint
+control with no broad match. For the Choice edits compare constrained
+String and Integer clients with the broader union client. Keep the
+actual static checker and local-edit results independent of Lean input.
 
-**Then decide.** Look for a usable compatibility criterion for
-order-sensitive edits, including detecting when all matching clauses
-agree on their result domains. Avoid treating a runtime value as the
-static type of an arbitrary expression.
+**Then decide.** Investigate how to obtain the argument and consumer
+types from the real checker without assuming the desired outcome.
+Preserve explicit limits for expressions requiring type inference,
+overload heuristics or contextual typing.
 
 ## Route to a usable checker
 

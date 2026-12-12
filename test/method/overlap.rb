@@ -80,6 +80,20 @@ cases = {
   disjoint: [narrow, disjoint], reversed: [disjoint, narrow]
 }
 
+def policy_check(dir, mode, expected)
+  paths = ["#{dir}/sig/choice.rbs"]
+  paths << "#{dir}/reversed.rbs" if mode == "--first"
+  script = File.expand_path("../../script/method.rb", __dir__)
+  out, err, status = Open3.capture3(Gem.ruby, script, mode, "Choice#pick", *paths)
+  abort "#{out} #{err}" unless status.exitstatus == (expected ? 1 : 0)
+  report = JSON.parse(out)
+  abort out unless report.fetch("source_policy") == (mode == "--first" ? "first" : "union") &&
+                   report.fetch("target_policy") == "first"
+  want = expected ? { "ok" => false, "failed" => ["result"], "witness" => expected } : { "ok" => true, "failed" => [] }
+  abort out unless report.fetch("check") == want
+  report.dig("check", "witness")
+end
+
 cases.each do |name, clauses|
   Dir.mktmpdir do |dir|
     integer_first = name == :integer_first
@@ -110,9 +124,17 @@ cases.each do |name, clauses|
       expected.concat([["probe.rb", 9, unresolved], ["probe.rb", 10, unresolved]])
     end
     abort "#{name}: #{steep} / #{scarp}" unless steep == expected && scarp == expected
-    accepted = check_pairs(sig, signature(clauses.reverse, return_type))
+    reversed = signature(clauses.reverse, return_type)
+    File.write("#{dir}/reversed.rbs", reversed)
+    accepted = check_pairs(sig, reversed)
     abort "#{name}: #{accepted}" unless accepted == [true, overlapping, false, true]
-    out, err, status = Open3.capture3(Gem.ruby, File.join(__dir__, "runtime.rb"), chdir: dir)
+    if overlapping
+      order_failure = { "argument" => 1, "result" => integer_first ? 0 : "" }
+      trust_failure = { "argument" => 1, "result" => integer_first ? "" : 0 }
+    end
+    policy_check(dir, "--first", order_failure)
+    witness = policy_check(dir, "--trust-first", trust_failure)
+    out, err, status = Open3.capture3(Gem.ruby, File.join(__dir__, "runtime.rb"), JSON.generate(witness), chdir: dir)
     abort "#{err} #{out}" unless status.success?
     runtime = JSON.parse(out)
     abort "runtime and Lean disagree" unless runtime.fetch("accepted") == accepted
@@ -122,6 +144,10 @@ cases.each do |name, clauses|
             else ["EXAMPLE", "rejected"]
             end
     abort "#{name}: #{runtime}" unless runtime.fetch("client") == calls
+    if witness
+      expected_error = integer_first ? "missing bit_length" : "missing upcase"
+      abort runtime.inspect unless runtime.fetch("replay") == expected_error
+    end
     puts "#{name}: checked client expects #{return_type}, runtime #{calls.inspect}."
   end
 end

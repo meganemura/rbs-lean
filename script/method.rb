@@ -49,21 +49,34 @@ module MethodContract
     end
   end
 
-  def check(selector, replacement, required)
+  def check(selector, replacement, required, source_policy: "union", target_policy: "union")
     source = parse(replacement, selector)
     target = parse(required, selector)
-    row = oracle([{ id: selector, source:, target: }], "--method").first
-    { status: row.fetch("ok") ? "substitutable" : "incompatible", method: selector,
-      scope: "unary_successful_calls_union_of_matching_results", check: row.except("id"),
+    policies = { source_policy:, target_policy: }
+    row = oracle([{ id: selector, source:, target:, **policies }], "--method").first
+    scope = if source_policy == "union" && target_policy == "union"
+              { scope: "unary_successful_calls_union_of_matching_results" }
+            else
+              { scope: "unary_successful_calls_exact_arguments", **policies }
+            end
+    { status: row.fetch("ok") ? "substitutable" : "incompatible", method: selector, **scope,
+      check: row.except("id"),
       sha256: { replacement: Digest::SHA256.hexdigest(replacement), required: Digest::SHA256.hexdigest(required) } }
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby script/method.rb Owner#method REPLACEMENT.rbs REQUIRED.rbs" unless ARGV.size == 3
+  mode = ARGV.shift if %w[--first --trust-first].include?(ARGV.first)
+  unless ARGV.size == (mode == "--trust-first" ? 2 : 3)
+    abort "Usage: ruby script/method.rb [--first] Owner#method REPLACEMENT.rbs REQUIRED.rbs\n" \
+          "       ruby script/method.rb --trust-first Owner#method CONTRACT.rbs"
+  end
   begin
     selector, *paths = ARGV
-    result = MethodContract.check(selector, *paths.map { File.binread(_1).force_encoding("UTF-8") })
+    source, target = paths.map { File.binread(_1).force_encoding("UTF-8") }
+    result = MethodContract.check(selector, source, target || source,
+                                  source_policy: mode == "--first" ? "first" : "union",
+                                  target_policy: mode ? "first" : "union")
     puts JSON.generate(result)
     exit(result[:status] == "substitutable" ? 0 : 1)
   rescue SystemCallError, RBS::ParsingError, JSON::ParserError, KeyError, TypeError, ArgumentError => e

@@ -724,6 +724,42 @@ The example exposes the difference between accepting a completed call
 and inferring a result before it runs. It does not prove either static
 checker follows a first-match rule for every expression.
 
+## Can a caller trust only the first matching result?
+
+The default compares unions on both sides. Use `--first` to compare
+the first matching declarations at each exact argument. Use
+`--trust-first` on one declaration to check whether an implementation
+allowed to return *any* matching result can safely feed consumers relying
+only on the first. Both commands retain the existing method exit codes.
+
+```sh
+bundle exec ruby script/method.rb --first Process.uid= \
+  test/method/process-4.3.0.rbs test/method/process-4.2.0.rbs
+bundle exec ruby script/method.rb --trust-first Process.uid= test/method/process-4.3.0.rbs
+```
+
+The Process alternatives are disjoint. Both commands pass.
+In the overlapping Choice example, the literal-first order gives
+`{"argument":1,"result":0}` under `--trust-first`.
+The integer-first order gives `{"argument":1,"result":""}`.
+The runtime experiment replays both witnesses. A consumer relying on
+String calls `0.upcase`, and the consumer relying on Integer calls
+`"".bit_length`. Both raise after the Choice hook accepts the value.
+
+[Method.trust_first_iff](Rbs/Method.lean) proves a necessary and
+sufficient condition over all modeled consumer types. For every
+argument, every consumer accepting the first matching result domain
+must also accept all matching results. The first result domain itself
+is a rejecting consumer for a failed check. Overlap alone is harmless
+when the first result domain already includes every matching result.
+
+JSONL `--method` accepts paired `source_policy` and `target_policy`
+fields, each `"first"` or `"union"`. Omitting both preserves the union
+default. `Method.Policy.witness_none_iff` and
+`Method.Policy.witness_valid` cover all four combinations.
+This selects by exact argument value. For a variable declared Integer
+that happens to hold 1, static selection can differ.
+
 ---
 
 [Japanese](README.ja.md)

@@ -414,3 +414,26 @@ The body supplying that result was outside the static checks. The
 negative-control diagnostics were confined to the dedicated probe.
 A first-match policy for concrete arguments can test a different
 question from the current relation. Keep both policies explicit.
+
+## Twenty-first review • 2026-12-12
+
+The decision now accepts separate union or first-match policies for
+each contract. The shared representative proof covers all four pairs.
+For a fixed argument, the first result is always a permitted union
+result. The reverse inclusion holds for all arguments exactly when
+every modeled consumer prepared for the first result can accept all
+permitted results. On failure the selected clause's own output type is
+a concrete rejecting consumer.
+
+The core checked 11,520 substitutions including the original default,
+plus fifteen input errors. Both versions of all three disjoint Process
+declarations passed the trust check. Both orders of overlapping Choice
+failed. The literal-first witness was 1 returning 0. The integer-first
+witness was 1 returning the empty string. The runtime hook accepted
+each witness, then the respective client raised NoMethodError.
+A broader first result can make the comparison safe despite overlap.
+
+The selection rule consumes a value. A static checker can distinguish
+the literal 1 from a local typed Integer holding 1. Supply the argument
+type explicitly in the next experiment and test the resulting predictions
+against the local edits.
