@@ -282,3 +282,25 @@ The comparison uses 14 types, hence 196 ordered pairs. Steep 2.1.0 and
 Lean agreed on the generated calls. RBS::Test 4.2.0 confirmed all 125
 negative witnesses. This finite comparison does not establish that the
 external checkers agree on other types.
+
+## Compare Scarp with the same calls
+
+With the observation bundle, pass `--scarp` to either comparison.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/compare_steep.rb --reduce --scarp
+bundle exec ruby script/compare_scalars.rb --scarp
+```
+
+The observation suite runs both commands with `--check`. Scarp 0.1.0
+and Steep 2.1.0 read the same generated files. Each checker must report a
+known argument mismatch. The driver compares the rejected call sites
+before reducing a disagreement with the Lean model. A checker failure,
+missing diagnostic control or unexpected diagnostic stops the run.
+
+The two implementations agreed on the 320 record cases and 196 scalar
+cases. They both accepted the standalone example that raises on an absent
+key. Agreement between these checkers therefore leaves the question of
+key presence open. This experiment checks the decisions at the generated
+calls only, without comparing diagnostic wording.

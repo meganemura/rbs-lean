@@ -26,6 +26,8 @@ GEM
       logger
       prism (>= 1.6.0)
       tsort
+    scarp (0.1.0-x86_64-linux-gnu)
+      rbs (= 4.2.0)
     securerandom (0.4.1)
     steep (2.1.0)
       concurrent-ruby (>= 1.1.10)
@@ -58,6 +60,7 @@ PLATFORMS
 DEPENDENCIES
   prism (= 2.1.0)
   rbs (= 4.2.0)
+  scarp (= 0.1.0)
   steep (= 2.1.0)
 
 BUNDLED WITH

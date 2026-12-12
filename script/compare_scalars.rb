@@ -4,6 +4,8 @@
 # membership on each negative answer. Keep both directions identifiable.
 require_relative "scalars"
 
+scarp = !!ARGV.delete("--scarp")
+abort "Usage: ruby script/compare_scalars.rb [--scarp] [--check]" unless [[], ["--check"]].include?(ARGV)
 types = [
   "Integer", "String", "0", "-1", '"s"', '""', "0 | -1", '"s" | ""',
   'Integer | String', 'String | Integer', '0 | "s"', "Integer | 0",
@@ -11,7 +13,7 @@ types = [
 ]
 cases = matrix(types, "s")
 results = Scalars.check(cases)
-rejected = run_steep(cases, render: ->(s) { s }, control: "s1to0")
+rejected = run_steep(cases, render: ->(s) { s }, control: "s1to0", scarp: scarp)
 witnesses = 0
 differences = cases.zip(results).count do |c, result|
   steep = !rejected.include?(c[:id])

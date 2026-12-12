@@ -6,19 +6,20 @@ export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
 export BUNDLE_FROZEN=true
 ruby -S bundle check
 lake build
-ruby -S bundle exec ruby script/compare_steep.rb --reduce --check
+ruby -S bundle exec ruby script/compare_steep.rb --reduce --check --scarp
 ruby -S bundle exec ruby script/compare_runtime.rb --check
-ruby -S bundle exec ruby script/compare_scalars.rb --check
+ruby -S bundle exec ruby script/compare_scalars.rb --check --scarp
 ruby -S bundle exec ruby test/runtime/record.rb --check
 (
   cd test/steep
   ruby -S bundle exec steep check -j1
+  ruby -S bundle exec ruby -rscarp -e 'exec(Scarp.command_env, Scarp.executable, "check", "--jobs=1")'
   ruby -e '
     begin
       load "lib/example.rb"
     rescue NoMethodError => e
       raise unless e.receiver.nil? && e.name == :+
-      puts "Reproduced nil + 1 after a clean Steep check."
+      puts "Reproduced nil + 1 after clean Steep and Scarp checks."
     else
       abort "Expected NoMethodError for missing id"
     end

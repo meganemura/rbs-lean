@@ -4,9 +4,10 @@
 # A disagreement is an observation, not by itself a bug in Steep.
 require_relative "matrix"
 
+COMPARE_SCARP = !!ARGV.delete("--scarp")
 CHECK_BASELINE = !!ARGV.delete("--check")
 require_relative "../test/observations/baseline" if CHECK_BASELINE
-abort "Usage: ruby script/compare_steep.rb [--reduce] [--check]" unless [[], ["--reduce"]].include?(ARGV)
+abort "Usage: ruby script/compare_steep.rb [--reduce] [--check] [--scarp]" unless [[], ["--reduce"]].include?(ARGV)
 
 TYPES = [true, false].product([false, true]).map do |required, nullable|
   { required:, nullable: }
@@ -19,7 +20,7 @@ def record(type)
 end
 
 def steep(cases, probes: {}, &block)
-  rejected = run_steep(cases, probes: probes, render: method(:record), control: "1to0", &block)
+  rejected = run_steep(cases, probes: probes, render: method(:record), control: "1to0", scarp: COMPARE_SCARP, &block)
   Baseline.steep!(cases, rejected) if CHECK_BASELINE
   rejected
 end

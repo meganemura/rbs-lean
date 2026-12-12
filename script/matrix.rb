@@ -19,7 +19,38 @@ def oracle(cases, *args)
   rows
 end
 
-def run_steep(cases, render:, control:, probes: {})
+def diagnostics(path, lines, control)
+  data = YAML.safe_load_file(path)
+  rejected = data.flat_map do |file|
+    file.fetch("diagnostics").map do |d|
+      unless file["file"] == "matrix.rb" && d["code"] == "Ruby::ArgumentTypeMismatch"
+        abort "Unexpected diagnostic: #{d.inspect}"
+      end
+      lines.fetch(d.dig("range", "start", "line"))
+    end
+  end
+  # A known negative control prevents a skipped file from looking all green.
+  abort "Missing control diagnostic for #{control} in #{File.basename(path)}" unless rejected.include?(control)
+  abort "Duplicate diagnostics in #{path}" unless rejected.uniq == rejected
+  rejected
+end
+
+def compare_scarp(dir, cases, lines, control, steep)
+  gem "scarp", "0.1.0"
+  require "scarp"
+  log, status = Open3.capture2e(Scarp.command_env, Scarp.executable, "check", "--jobs=1",
+                               "--save-expectations=scarp.yml", chdir: dir)
+  abort log unless status.success?
+  scarp = diagnostics("#{dir}/scarp.yml", lines, control)
+  different = cases.select { |c| scarp.include?(c[:id]) != steep.include?(c[:id]) }
+  different.each do |c|
+    warn "Scarp=#{!scarp.include?(c[:id])}, Steep=#{!steep.include?(c[:id])} for #{c.inspect}"
+  end
+  abort "#{different.size} Scarp/Steep disagreements in #{cases.size} calls" unless different.empty?
+  puts "Scarp #{Scarp::VERSION} and Steep agreed on #{cases.size} calls including the control."
+end
+
+def run_steep(cases, render:, control:, probes: {}, scarp: false)
   Dir.mktmpdir do |dir|
     File.write("#{dir}/Steepfile", "target :app do\n  signature 'matrix.rbs'\n  check 'matrix.rb'\nend\n")
     rb = ["class MatrixTest"]
@@ -45,17 +76,8 @@ def run_steep(cases, render:, control:, probes: {})
     log, status = Open3.capture2e(Gem.ruby, "-e", runner, "check", "-j1",
                                  "--save-expectations=actual.yml", chdir: dir)
     abort log unless status.success?
-    data = YAML.safe_load_file("#{dir}/actual.yml")
-    rejected = data.flat_map do |file|
-      file.fetch("diagnostics").map do |d|
-        unless file["file"] == "matrix.rb" && d["code"] == "Ruby::ArgumentTypeMismatch"
-          abort "Unexpected diagnostic: #{d.inspect}"
-        end
-        lines.fetch(d.dig("range", "start", "line"))
-      end
-    end
-    # A known negative control prevents a skipped file from looking all green.
-    abort "Missing control diagnostic for #{control}" unless rejected.include?(control)
+    rejected = diagnostics("#{dir}/actual.yml", lines, control)
+    compare_scarp(dir, cases, lines, control, rejected) if scarp
     if block_given?
       # Execute the very same generated file that Steep just checked.
       shop = Module.new

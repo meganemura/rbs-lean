@@ -159,3 +159,16 @@ matrix. Reordering and repetition introduced no new discrepancy. The
 adapter boundary still assumes core class names. Before embedding unions
 inside records, use the same Ruby and RBS files to compare another checker
 and test whether agreement between implementations conceals known gaps.
+
+## Tenth review • 2026-12-12
+
+On identical generated files, Scarp 0.1.0 agreed with Steep 2.1.0 on
+320 record calls and 196 scalar calls. It also agreed on the projected
+and instrumented cases during reduction. An empty diagnostics file failed
+the negative control. Both implementations accepted the stand-alone
+program in which CRuby raised NoMethodError on nil + 1.
+
+The shared discrepancy with Lean survived a second implementation. Scarp
+targets Steep compatibility, so this is evidence of compatibility on the
+corpus, not an independent resolution of the semantics. Next test whether
+a constrained value at a second key changes which witnesses are feasible.

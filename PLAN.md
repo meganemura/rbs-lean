@@ -9,22 +9,26 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Inclusion of literal types, scalar bases and unions
-is now decidable with proved witnesses. Steep agreed on 196 ordered
-pairs and RBS::Test confirmed all 125 counterexamples. The known record
-disagreements still supply a useful negative control.
+**What changed.** Scarp and Steep agreed on 320 record and 196 scalar
+pairs. Both accepted the crashing arithmetic example. Their agreement
+does not settle the interpretation of optional keys. The standalone
+scalar checker supplies witnesses, but record fields still only accept
+the two base types.
 
-**Next action.** Run Scarp 0.1.0 on the very same files and signatures
-as Steep. Preserve distinctions between checker disagreement, shared
-divergence from the model and an adapter failure.
+**Next action.** Admit nonempty unions of scalar literals and base types
+in record fields. Construct a witness for a failed key with a filler
+satisfying every other source field. Relate the new field semantics to
+the existing base-type decisions and keep their wire format working.
 
-**Exit test.** Require the negative control on each run. Compare every
-generated record and scalar verdict, then replay the reduced arithmetic
-example. A skipped file must fail the comparison.
+**Exit test.** Reject an optional key becoming required next to an
+unrelated field whose only admitted value is a specific string literal.
+Preserve that literal in the counterexample. Exercise narrowed unions,
+nil and absent keys independently. Compare the same cases in the two
+static checkers and replay the values in Ruby.
 
-**Then decide.** Investigate any new divergence first. Otherwise bring
-the scalar witness construction into record fields and check that a
-failure at one key can coexist with literal restrictions elsewhere.
+**Then decide.** If composition changes the known discrepancies, minimize
+them. Otherwise consider intersections, whose empty members require
+explicit reasoning about whether the source has any possible row.
 
 ## Route to a usable checker
 
