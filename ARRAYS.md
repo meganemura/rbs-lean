@@ -154,6 +154,13 @@ bundle exec ruby script/indexed_assignment.rb verify 'Slot#update' before.rb aft
 
 The observation gate checks both commands, rejects a repeated index
 evaluation and verifies that changing either a snapshot or the supplied
-proof invalidates a previously issued proof. Next look for real call
-sites that justify widening the operand grammar. Track any observation
-of the extra locals separately from evaluation of the original operands.
+proof invalidates a previously issued proof. The Lean theorem allows
+arbitrary key types.
+
+A scan of the pinned libraries found 30 indexed `||=` nodes in 109
+RBS files and 32 in 142 Steep files. The RBS ancestor graph uses
+`(parents[child] ||= Set[]) << parent`, combining a Hash key, an implicit
+receiver call and a use of the result. Use this site next to test how
+to preserve the surrounding expression as well as the indexed
+assignment. Track any observation of the extra locals separately from
+evaluation of the original operands.

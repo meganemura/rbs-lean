@@ -11,16 +11,16 @@ def followedBy (first : Run σ ε α) (next : α → Run σ ε β) : Run σ ε �
   | (.ok value, afterFirst) => next value afterFirst
   | (.error err, afterFirst) => (.error err, afterFirst)
 
-structure Operations (σ ε ρ α : Type) where
+structure Operations (σ ε ρ α : Type) (ι : Type := Nat) where
   receiver : Run σ ε ρ
-  index : Run σ ε Nat
-  read : ρ → Nat → Run σ ε α
+  index : Run σ ε ι
+  read : ρ → ι → Run σ ε α
   truthy : α → Bool
   rhs : Run σ ε α
-  write : ρ → Nat → α → Run σ ε Unit
+  write : ρ → ι → α → Run σ ε Unit
 
 /-- Evaluate the address once. The read and optional write share it. -/
-def original (op : Operations σ ε ρ α) : Run σ ε α := fun s =>
+def original (op : Operations σ ε ρ α ι) : Run σ ε α := fun s =>
   match op.receiver s with
   | (.error err, remaining) => (.error err, remaining)
   | (.ok receiver, afterReceiver) =>
@@ -39,19 +39,19 @@ def original (op : Operations σ ε ρ α) : Run σ ε α := fun s =>
             | (.error err, remaining) => (.error err, remaining)
             | (.ok (), afterWrite) => (.ok value, afterWrite)
 
-def assignment (op : Operations σ ε ρ α) (receiver : ρ) (index : Nat) : Run σ ε α :=
+def assignment (op : Operations σ ε ρ α ι) (receiver : ρ) (index : ι) : Run σ ε α :=
   followedBy op.rhs fun value =>
     followedBy (op.write receiver index value) fun () => pureValue value
 
 /-- The expansion stores the receiver and index in fresh locals. -/
-def cached (op : Operations σ ε ρ α) : Run σ ε α :=
+def cached (op : Operations σ ε ρ α ι) : Run σ ε α :=
   followedBy op.receiver fun receiver =>
     followedBy op.index fun index =>
       followedBy (op.read receiver index) fun old =>
         if op.truthy old then pureValue old else assignment op receiver index
 
 /-- This expansion evaluates the original address expressions again. -/
-def repeated (op : Operations σ ε ρ α) : Run σ ε α :=
+def repeated (op : Operations σ ε ρ α ι) : Run σ ε α :=
   followedBy op.receiver fun receiver =>
     followedBy op.index fun index =>
       followedBy (op.read receiver index) fun old =>
@@ -59,7 +59,7 @@ def repeated (op : Operations σ ε ρ α) : Run σ ε α :=
         else followedBy op.receiver fun newReceiver =>
           followedBy op.index (assignment op newReceiver)
 
-theorem cached_preserves (op : Operations σ ε ρ α) (s : σ) :
+theorem cached_preserves (op : Operations σ ε ρ α ι) (s : σ) :
     cached op s = original op s := by
   unfold cached original followedBy assignment pureValue
   rcases hr : op.receiver s with ⟨receiver, afterReceiver⟩

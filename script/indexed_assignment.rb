@@ -90,7 +90,7 @@ module IndexedAssignment
       -- After SHA-256 #{Digest::SHA256.hexdigest(after)}
       open Rbs.IndexedOrAssign
 
-      theorem preserves (op : Operations σ ε ρ α) (state : σ) :
+      theorem preserves (op : Operations σ ε ρ α ι) (state : σ) :
           cached op state = original op state :=
         cached_preserves op state
     LEAN

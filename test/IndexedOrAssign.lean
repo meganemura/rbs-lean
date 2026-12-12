@@ -37,4 +37,16 @@ example (old : Option Int) (fail : Option Step) (state : State) :
     cached (exampleOps old fail) state = original (exampleOps old fail) state :=
   cached_preserves _ _
 
+def keyedOps : Operations State Step Unit (Option Int) String :=
+  { exampleOps none none with
+    index := emit .index none "price"
+    read := fun _ key => emit .read none (if key = "price" then none else some 0)
+    write := fun _ key _ => emit .write (if key = "price" then none else some .write) () }
+
+example : original keyedOps [] =
+    (.ok (some 7), [.receiver, .index, .read, .rhs, .write]) := rfl
+
+example : cached keyedOps [] = original keyedOps [] :=
+  cached_preserves _ _
+
 end IndexedExample
