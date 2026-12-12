@@ -39,6 +39,23 @@ theorem binding_inside_preserves (op : Send σ ε ρ α β) (lookup : α → α)
     bindArgument op lookup s = guarded op s := by
   simp [bindArgument, guarded, same]
 
+def withDefault (receiver : Run σ ε (Option ρ)) (argument : Run σ ε α)
+    (invoke : ρ → α → δ → Run σ ε β) (fallback : δ) :
+    Run σ ε (Option β) :=
+  guarded {
+    receiver, argument
+    call := fun target arg => invoke target arg fallback
+  }
+
+/-- Moving a constant value before the call is invisible even if an
+    earlier argument raises or the receiver is nil. -/
+theorem literal_default_preserves (receiver : Run σ ε (Option ρ)) (argument : Run σ ε α)
+    (invoke : ρ → α → δ → Run σ ε β) (fallback : δ)
+    (precompute : Run σ ε δ) (isLiteral : ∀ s, precompute s = (.ok fallback, s)) (s : σ) :
+    followedBy precompute (withDefault receiver argument invoke) s =
+      withDefault receiver argument invoke fallback s := by
+  simp [followedBy, isLiteral]
+
 def QuietOnNil (op : Send σ ε ρ α β) : Prop :=
   ∀ initial afterReceiver, op.receiver initial = (.ok none, afterReceiver) →
     ∃ arg, op.argument afterReceiver = (.ok arg, afterReceiver)

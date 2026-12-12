@@ -29,13 +29,22 @@ module SafeNavigation
     Reader.only(methods.select { _1.is_a?(Prism::DefNode) && _1.name == site.fetch(:method) }, "guarded method")
   end
 
-  def argument(source, site)
+  def guarded_call(source, site)
     body = definition(source, site).body
     call = body.breadth_first_search do |node|
       node.is_a?(Prism::CallNode) && node.safe_navigation? && node.name == site.fetch(:call) &&
         !node.block && node.receiver&.slice == site.fetch(:receiver)
     end
-    call&.arguments&.arguments&.first || raise(ArgumentError, "expected the guarded call with its argument")
+    raise ArgumentError, "expected the guarded call with its argument" unless call&.arguments
+    call
+  end
+
+  def argument(source, site)
+    guarded_call(source, site).arguments.arguments.fetch(0)
+  end
+
+  def fresh?(name, source)
+    name.match?(/\A[a-z_][a-zA-Z_0-9]*\z/) && !source.match?(/\b#{Regexp.escape(name.to_s)}\b/)
   end
 
   def pinned_site(before)
@@ -49,8 +58,7 @@ module SafeNavigation
     site
   end
 
-  def validate(before, after)
-    site = pinned_site(before)
+  def validate_inside(before, after, site)
     old = argument(before, site)
     edited = argument(after, site)
     unless old.slice == site.fetch(:argument) &&
@@ -66,16 +74,67 @@ module SafeNavigation
     end
     write, read = block.statements.body
     unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero? &&
-           write.name.match?(/\A[a-z_][a-zA-Z_0-9]*\z/) &&
-           !before.match?(/\b#{Regexp.escape(write.name.to_s)}\b/) &&
+           fresh?(write.name, before) &&
            write.value.slice == old.slice && IndexedAssignment.local?(read, write.name)
       raise ArgumentError, "expected one fresh local holding the original argument"
     end
-    site
   end
 
-  def render(before, after)
-    validate(before, after)
+  def validate_default(before, after, site, read)
+    before_call = guarded_call(before, site)
+    literal = before_call.arguments.arguments.fetch(1)
+    owner = definition(before, site).body
+    statement = owner.breadth_first_search do |node|
+      node.is_a?(Prism::LocalVariableWriteNode) && node.name == :original_method
+    end
+    unless literal.is_a?(Prism::NilNode) && statement&.depth == 0 &&
+           IndexedAssignment.local?(read, read.name) && fresh?(read.name, before)
+      raise ArgumentError, "expected extraction of the nil fallback into a fresh local"
+    end
+    prefix = before.byteslice(0, statement.location.start_offset)
+    indent = prefix.lines.last
+    unless indent.match?(/\A[ \t]*\z/) && statement.location.end_offset >= literal.location.end_offset
+      raise ArgumentError, "expected the alias lookup on its own line"
+    end
+    assignment = "#{read.name} = nil\n#{indent}"
+    unchanged = before.byteslice(statement.location.start_offset...literal.location.start_offset)
+    tail = before.byteslice(literal.location.end_offset..)
+    unless after == prefix + assignment + unchanged + read.name.to_s + tail
+      raise ArgumentError, "expected only the nil fallback extraction to change"
+    end
+  end
+
+  def classify(before, after)
+    site = pinned_site(before)
+    if site.fetch(:scope) == "guarded_alias_argument"
+      candidate = guarded_call(after, site).arguments.arguments[1]
+      if candidate.is_a?(Prism::LocalVariableReadNode)
+        validate_default(before, after, site, candidate)
+        return [:literal, "guarded_alias_nil_default"]
+      end
+    end
+    validate_inside(before, after, site)
+    [:inside, site.fetch(:scope)]
+  end
+
+  def render(before, after, plan = classify(before, after))
+    theorem = if plan.first == :literal
+      <<~LEAN
+        open Rbs.IndexedOrAssign
+
+        theorem preserves (receiver : Run σ ε (Option ρ)) (argument : Run σ ε α)
+            (invoke : ρ → α → Option δ → Run σ ε β) (state : σ) :
+            followedBy (pureValue none) (withDefault receiver argument invoke) state =
+              withDefault receiver argument invoke none state :=
+          literal_default_preserves receiver argument invoke none (pureValue none) (fun _ => rfl) state
+      LEAN
+    else
+      <<~LEAN
+        theorem preserves (op : Send σ ε ρ α β) (state : σ) :
+            bindArgument op id state = guarded op state :=
+          binding_inside_preserves op id (fun _ => rfl) state
+      LEAN
+    end
     <<~LEAN
       import Rbs.SafeNavigation
 
@@ -83,9 +142,7 @@ module SafeNavigation
       -- After SHA-256 #{Digest::SHA256.hexdigest(after)}
       open Rbs.SafeNavigation
 
-      theorem preserves (op : Send σ ε ρ α β) (state : σ) :
-          bindArgument op id state = guarded op state :=
-        binding_inside_preserves op id (fun _ => rfl) state
+      #{theorem.chomp}
     LEAN
   end
 
@@ -96,15 +153,16 @@ module SafeNavigation
       raise ArgumentError, "usage: issue|verify BEFORE.rb AFTER.rb [PROOF.lean]"
     end
     before, after = paths.first(2).map { File.read(_1, encoding: "UTF-8") }
-    proof = render(before, after)
+    kind, scope = plan = classify(before, after)
+    proof = render(before, after, plan)
     if verify && File.binread(paths.last) != proof.b
       warn JSON.generate(status: "mismatch", reason: "proof differs from regeneration")
       return 1
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      report = IndexedAssignment.report(nil, proof, scope: pinned_site(before).fetch(:scope),
-                                       extra_checks: %w[pinned_original_source argument_remains_under_nil_guard])
+      check = kind == :literal ? "hoisted_argument_is_nil_literal" : "argument_remains_under_nil_guard"
+      report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
       puts JSON.generate(report)
     else
       $stdout.write(proof)

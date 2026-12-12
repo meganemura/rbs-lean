@@ -9,13 +9,21 @@ site = "self_type_methods&.fetch(original.old_name, nil)"
 edited = original.sub(site, "self_type_methods&.fetch((begin; guarded_name = original.old_name; guarded_name; end), nil)")
 proof = SafeNavigation.render(original, edited)
 ArithmeticCertificate.replay(proof)
+default_edited = original.sub("        original_method = methods[original.old_name]",
+                              "        missing_value = nil\n        original_method = methods[original.old_name]")
+                         .sub(site, "self_type_methods&.fetch(original.old_name, missing_value)")
+default_proof = SafeNavigation.render(original, default_edited)
+ArithmeticCertificate.replay(default_proof)
 
 [
   edited.sub("guarded_name; end", "original.new_name; end"),
   edited.gsub(/\bguarded_name\b/, "methods"),
   edited.sub("end), nil)", "end), original)"),
   original.sub("original_method = methods[original.old_name]", "guarded_name = original.old_name\n        original_method = methods[original.old_name]")
-          .sub(site, "self_type_methods&.fetch(guarded_name, nil)")
+          .sub(site, "self_type_methods&.fetch(guarded_name, nil)"),
+  default_edited.sub("missing_value = nil", "missing_value = original.old_name"),
+  default_edited.sub("missing_value = nil", "missing_value = false"),
+  default_edited.sub("original.old_name, missing_value", "original.new_name, missing_value")
 ].each do |mutant|
   abort "mutation did not change the guarded lookup" if mutant == edited
   SafeNavigation.render(original, mutant)
@@ -24,14 +32,14 @@ rescue ArgumentError
   next
 end
 
-method = Prism.parse(edited).value.breadth_first_search do |node|
-  node.is_a?(Prism::DefNode) && node.name == :define_method
+variants = [edited, default_edited].map do |source|
+  definition = SafeNavigation.definition(source, SafeNavigation.pinned_site(original))
+  RBS.module_eval(<<~RUBY, __FILE__, __LINE__)
+    ::Class.new(DefinitionBuilder) do
+      #{definition.slice}
+    end
+  RUBY
 end
-variant = RBS.module_eval(<<~RUBY, __FILE__, __LINE__)
-  ::Class.new(DefinitionBuilder) do
-    #{method.slice}
-  end
-RUBY
 
 Dir.mktmpdir("rbs-guarded-alias") do |dir|
   left, right, evidence = %w[before.rb after.rb proof.lean].map { File.join(dir, _1) }
@@ -46,6 +54,10 @@ Dir.mktmpdir("rbs-guarded-alias") do |dir|
   File.write(evidence, proof + "\n")
   output, status = Open3.capture2e(*cli, "verify", left, right, evidence)
   abort output unless status.exitstatus == 1 && JSON.parse(output).fetch("status") == "mismatch"
+  File.write(right, default_edited)
+  File.write(evidence, default_proof)
+  output, status = Open3.capture2e(*cli, "verify", left, right, evidence)
+  abort output unless status.success? && JSON.parse(output).fetch("scope") == "guarded_alias_nil_default"
 
   sig = File.join(dir, "sig")
   Dir.mkdir(sig)
@@ -67,7 +79,7 @@ Dir.mktmpdir("rbs-guarded-alias") do |dir|
   loader = RBS::EnvironmentLoader.new
   loader.add(path: Pathname(sig))
   env = RBS::Environment.from_loader(loader).resolve_type_names
-  observations = [builder, variant].map do |klass|
+  observations = [builder, *variants].map do |klass|
     instance = klass.new(env:)
     resolved = instance.build_instance(RBS::TypeName.parse("::Report"))
     title = resolved.methods.fetch(:title).method_types.map(&:to_s)
@@ -80,7 +92,7 @@ Dir.mktmpdir("rbs-guarded-alias") do |dir|
   end
   abort observations.inspect unless observations.uniq.one? && observations.first.first == ["() -> ::String"]
 end
-puts "Verified the real guarded alias lookup and rejected four source mutations and an altered proof."
+puts "Verified the guarded alias lookup and literal nil extraction, and rejected seven source mutations and an altered proof."
 
 require "steep"
 

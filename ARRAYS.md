@@ -247,7 +247,16 @@ actual responses with and without a callback. An eager rewrite adds one
 still returns the same Boolean. The test instruments the Hash so the
 extra call can be observed.
 
-Both proofs cover the selected guarded argument under the reported
-assumptions. Next check whether a verifier can justify an intentional
-move out of the guard in a call made directly on a known non-nil
-value, without weakening the refusal for these two sites.
+The RBS verifier also accepts extracting the second argument,
+the literal `nil`, before the entire alias lookup statement. This
+does not require proving that `self_type_methods` is non-nil.
+`SafeNavigation.literal_default_preserves` proves that precomputing a
+fixed value leaves the result and state unchanged, including when
+the receiver or first argument raises. The adapter checks that only
+the literal moved and that the new local is fresh. It rejects moving
+`original.old_name` out of the guard and rejects changing the fallback
+from nil to false.
+
+Next check whether immutable literals justify more real edits. Keep
+allocation and mutation separate, since a literal such as `[]` creates
+an object whose identity may be observed.
