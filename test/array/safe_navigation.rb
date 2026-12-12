@@ -396,15 +396,19 @@ observations = [yield_original, yield_inlined].map do |source|
     values << [first, second]
     first.equal?(second)
   end
-  a = sample.new.compare_all(nil, target)
-  b = sample.new.compare_all(target, nil)
-  reflected = Class.new(sample) do
+  subclass = Class.new(sample) do
     def visit(_, _, &callback)
       callback.binding.local_variable_defined?(:key)
     end
-  end.new.compare_all(nil, target)
+  end
+  owners = []
+  probe = TracePoint.new(:call) { |event| owners << event.defined_class if event.method_id == :visit }
+  a, b, reflected = probe.enable do
+    [sample.new.compare_all(nil, target), sample.new.compare_all(target, nil), subclass.new.compare_all(nil, target)]
+  end
+  abort owners.inspect unless owners == [sample, sample, subclass]
   [a, b, values.map { |first, second| first.equal?(second) }, reflected]
 end
 abort observations.inspect unless observations == [[true, nil, [true, true], true],
                                                   [true, nil, [true, true], false]]
-puts "Verified the direct-yield helper and reproduced a closure observation under changed runtime dispatch."
+puts "Traced the direct-yield helper's owner and reproduced a closure observation under changed runtime dispatch."

@@ -353,7 +353,10 @@ callback sequence, including its final return or exception.
 
 An actual tidy inline was verified with a helper that yields two
 parameters. The report names the remaining dispatch premise. At
-runtime the call must select the checked helper. A subclass override
-that inspects the block's binding distinguishes the same two snapshots.
-Next check calls to a helper on an object whose creation and lookup can
-also be established from the source.
+runtime the call must select the checked helper. A TracePoint check
+records the helper actually selected in the CRuby replay. Ordinary
+instances select the checked definition, while a subclass selects its
+override. The override inspects the block's binding and distinguishes
+the same two snapshots. The observed owners do not guarantee lookup
+in other executions. Next check calls on an object whose creation and
+lookup can also be established from the source.
