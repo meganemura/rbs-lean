@@ -76,10 +76,20 @@ Steep and Scarp accept both methods. Next test where this matters in
 array-heavy project code before adding support for more call patterns.
 
 A first scan for literal positive indexed assignments found two useful
-cases in the pinned dependencies. RBS 4.2.0's
-`lib/rbs/ast/ruby/comment_block.rb` creates a two-element tuple before
-writing index one. Steep 2.1.0's `lib/steep/type_construction.rb` writes
-index one of a copy of a send node's children. The next experiments
-should derive the length from the tuple construction in the first case
-and from the parser's send-node layout in the second. The scan covered
-literal offsets only.
+cases in the pinned dependencies. The scan covered literal offsets only.
+
+RBS 4.2.0 creates a two-element tuple before writing index one in
+`lib/rbs/ast/ruby/comment_block.rb`. The observation test extracts
+that length and index from the installed gem and sends them to the
+`overwrite` operation. `GenericArray.isOverwrite_iff` proves that
+the decision characterizes writes that match ordinary list replacement
+for any element type, including an opaque object such as a Prism
+comment. CRuby retained both tuple slots for comments with and without
+a space after the marker. The checker rejects changed indices two and
+three. This verifies the length and write shape, under the assumption
+that the prefix test cannot mutate the fresh tuple.
+
+Steep 2.1.0 writes index one of a copy of a send node's children in
+`lib/steep/type_construction.rb`. Next determine whether the parser's
+layout implies the same length fact for every send node that reaches
+that store.

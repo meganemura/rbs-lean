@@ -220,6 +220,12 @@ private def encodeValue : Reader.Return → Json
 
 private def judgeArray (id : String) (req : Json) : Except String Json := do
   let access ← req.getObjValAs? String "access"
+  if access == "overwrite" then
+    if (← req.getObj?).size != 4 then throw "unexpected overwrite fields"
+    let size ← req.getObjValAs? Nat "length"
+    let index ← req.getObjValAs? Nat "index"
+    let ok := GenericArray.isOverwrite size index
+    return result id ok (if ok then [] else ["extends"]) none
   let fields := if access == "guarded_assign" then 6 else if access == "assign" then 5 else 4
   if (← req.getObj?).size != fields then throw "unexpected array fields"
   for key in ["source", "target"] do

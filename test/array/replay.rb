@@ -56,3 +56,4 @@ rescue ArgumentError => error
 end
 
 puts hook ? "RBS::Test detected the mutated argument with NoMethodError as cause." : "CRuby observed nil in Array[Integer]."
+require_relative "comment_block" unless hook

@@ -17,10 +17,44 @@ theorem read_iff (a b : Domain) : miss a b = none ↔ Includes a b := by
     exact h [x] (by simpa [Fits]) x (by simp)
 
 /-- An offset equal to the length appends. Larger offsets fill the gap. -/
-def store : Values → Nat → Return → Values
-  | [], n, v => List.replicate n .nilValue ++ [v]
+def storeWith (padding : α) : List α → Nat → α → List α
+  | [], n, v => List.replicate n padding ++ [v]
   | _ :: tail, 0, v => v :: tail
-  | x :: tail, n + 1, v => x :: store tail n v
+  | x :: tail, n + 1, v => x :: storeWith padding tail n v
+
+def store : Values → Nat → Return → Values := storeWith .nilValue
+
+theorem storeWith_length (padding : α) (xs : List α) (n : Nat) (v : α) :
+    (storeWith padding xs n v).length = max xs.length (n + 1) := by
+  induction xs generalizing n with
+  | nil => simp [storeWith]
+  | cons x xs ih =>
+    cases n with
+    | zero => simp [storeWith]
+    | succ n => simp only [storeWith, List.length_cons, ih]; omega
+
+theorem storeWith_eq_set_iff (padding : α) (xs : List α) (n : Nat) (v : α) :
+    storeWith padding xs n v = xs.set n v ↔ n < xs.length := by
+  constructor
+  · intro h
+    have lengths := congrArg List.length h
+    rw [storeWith_length, List.length_set] at lengths
+    omega
+  · intro bound
+    induction xs generalizing n with
+    | nil => simp at bound
+    | cons x xs ih =>
+      cases n with
+      | zero => rfl
+      | succ n =>
+        simp only [storeWith, List.set]
+        rw [ih n (by simpa using bound)]
+
+def isOverwrite (length index : Nat) : Bool := decide (index < length)
+
+theorem isOverwrite_iff (padding : α) (xs : List α) (n : Nat) (v : α) :
+    isOverwrite xs.length n = true ↔ storeWith padding xs n v = xs.set n v := by
+  simp [isOverwrite, storeWith_eq_set_iff]
 
 theorem store_iff {a : Domain} {xs : Values} (h : Fits a xs) (n : Nat) (v : Return) :
     Fits a (store xs n v) ↔ Reader.Accepts a v ∧
@@ -28,17 +62,19 @@ theorem store_iff {a : Domain} {xs : Values} (h : Fits a xs) (n : Nat) (v : Retu
   induction xs generalizing n with
   | nil =>
     cases n with
-    | zero => simp [store, Fits]
+    | zero => simp [store, storeWith, Fits]
     | succ n =>
-      simp [store, Fits, List.mem_replicate, or_imp, forall_and, and_comm]
+      simp [store, storeWith, Fits, List.mem_replicate, or_imp, forall_and, and_comm]
   | cons x xs ih =>
     have hcons (ys : Values) (z : Return) :
         Fits a (z :: ys) ↔ Reader.Accepts a z ∧ Fits a ys := by
       simp [Fits, or_imp, forall_and]
     obtain ⟨hx, ht⟩ := (hcons xs x).mp h
     cases n with
-    | zero => simp [store, hcons, ht]
-    | succ n => simp [store, hcons, hx, ih ht]
+    | zero => simp [store, storeWith, hcons, ht]
+    | succ n =>
+      change Fits a (x :: store xs n v) ↔ _
+      simp [hcons, hx, ih ht]
 
 inductive Access where
   | read
