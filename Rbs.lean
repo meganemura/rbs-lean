@@ -1,18 +1,15 @@
+import Rbs.ScalarExpr
+
 /-!
 A read-only record with a single key, :id. Absence and a present nil are
 different observations. The scalar type applies whenever a non-nil value is present.
 -/
 namespace Rbs
 
-inductive Scalar where
-  | integer
-  | string
-  deriving DecidableEq
-
 structure Record where
   required : Bool
   nullable : Bool
-  scalar : Scalar := .integer
+  scalar : ScalarExpr.Expr := .integer
   deriving DecidableEq
 
 inductive Row where
@@ -24,23 +21,24 @@ inductive Row where
 def Accepts (t : Record) : Row → Prop
   | .missing   => t.required = false
   | .nilValue  => t.nullable = true
-  | .integer _ => t.scalar = .integer
-  | .string _  => t.scalar = .string
+  | .integer n => ScalarExpr.Accepts t.scalar (.integer n)
+  | .string s  => ScalarExpr.Accepts t.scalar (.string s)
 
 instance (t : Record) (r : Row) : Decidable (Accepts t r) := by
   cases r <;> unfold Accepts <;> infer_instance
 
-def Record.sample (t : Record) : Row :=
-  match t.scalar with
-  | .integer => .integer 0
-  | .string => .string "s"
+def Row.present : ScalarExpr.Value → Row
+  | .integer n => .integer n
+  | .string s => .string s
 
-theorem sample_iff (s t : Record) : Accepts t s.sample ↔ t.scalar = s.scalar := by
-  unfold Record.sample
-  cases s.scalar <;> rfl
+theorem accepts_present (t : Record) (v : ScalarExpr.Value) :
+    Accepts t (.present v) ↔ ScalarExpr.Accepts t.scalar v := by
+  cases v <;> rfl
+
+def Record.sample (t : Record) : Row := .present (ScalarExpr.sample t.scalar)
 
 theorem sample_accepts (s : Record) : Accepts s s.sample :=
-  (sample_iff s s).mpr rfl
+  (accepts_present s _).mpr (ScalarExpr.sample_accepts _)
 
 /-- Every row the caller may supply satisfies the callee's contract. -/
 def Spec (source target : Record) : Prop :=
@@ -59,24 +57,24 @@ theorem nullable_preserved {source target : Record} (h : Spec source target)
   h .nilValue nullable
 
 theorem scalar_preserved {source target : Record} (h : Spec source target) :
-    target.scalar = source.scalar :=
-  (sample_iff source target).mp (h _ (sample_accepts source))
+    ScalarExpr.Spec source.scalar target.scalar :=
+  fun v hv => (accepts_present target v).mp (h _ ((accepts_present source v).mpr hv))
 
 inductive Reason where
   | missingKey
   | nilValue
   | scalarType
 
-def Reason.witness (r : Reason) (source : Record) : Row :=
+def Reason.witness (r : Reason) (source target : Record) : Row :=
   match r with
   | .missingKey => .missing
   | .nilValue   => .nilValue
-  | .scalarType => source.sample
+  | .scalarType => .present (ScalarExpr.probe source.scalar target.scalar)
 
 private def fails (source target : Record) : Reason → Bool
   | .missingKey => !source.required && target.required
   | .nilValue   => source.nullable && !target.nullable
-  | .scalarType => decide (target.scalar ≠ source.scalar)
+  | .scalarType => !ScalarExpr.checkSpec source.scalar target.scalar
 
 def failures (source target : Record) : List Reason :=
   [Reason.missingKey, .nilValue, .scalarType].filter (fails source target)
@@ -87,28 +85,34 @@ def checkSpec (source target : Record) : Bool :=
 /-- Each diagnostic gives a counterexample, and no kind is missed. -/
 theorem failure_iff (source target : Record) (reason : Reason) :
     reason ∈ failures source target ↔
-      Accepts source (reason.witness source) ∧ ¬ Accepts target (reason.witness source) := by
+      Accepts source (reason.witness source target) ∧ ¬ Accepts target (reason.witness source target) := by
   unfold failures
   rw [List.mem_filter]
-  cases reason <;> simp [fails, Reason.witness, sample_iff] <;> simp [Accepts]
+  cases reason with
+  | missingKey | nilValue => simp [fails, Reason.witness, Accepts]
+  | scalarType =>
+    obtain ⟨hs, ht⟩ := ScalarExpr.probe_iff source.scalar target.scalar
+    simp [fails, Reason.witness, accepts_present, hs, ht, ← ScalarExpr.checkSpec_iff]
 
 /-- A passing check preserves acceptance, including for arbitrary scalar values. -/
 theorem checkSpec_sound {source target : Record} (h : checkSpec source target = true) :
     Spec source target := by
-  have transfer (r : Reason) (hs : Accepts source (r.witness source)) : Accepts target (r.witness source) := by
+  have transfer (r : Reason) (hs : Accepts source (r.witness source target)) : Accepts target (r.witness source target) := by
     have absent : r ∉ failures source target := by
       simp [checkSpec] at h
       simp [h]
     rw [failure_iff] at absent
-    have nn : ¬¬ Accepts target (r.witness source) := fun ht => absent ⟨hs, ht⟩
+    have nn : ¬¬ Accepts target (r.witness source target) := fun ht => absent ⟨hs, ht⟩
     exact Decidable.byContradiction nn
-  have same := (sample_iff source target).mp (transfer .scalarType (sample_accepts source))
+  obtain ⟨hs, ht⟩ := ScalarExpr.probe_iff source.scalar target.scalar
+  have scalar := ht.mp ((accepts_present target _).mp
+    (transfer .scalarType ((accepts_present source _).mpr hs)))
   intro row hs
   cases row with
   | missing   => exact transfer .missingKey hs
   | nilValue  => exact transfer .nilValue hs
-  | integer _ => exact same.trans hs
-  | string _ => exact same.trans hs
+  | integer n => exact scalar (.integer n) hs
+  | string s => exact scalar (.string s) hs
 
 /-- A valid substitution generates no diagnostics. -/
 theorem checkSpec_complete {source target : Record} (h : Spec source target) :
@@ -119,10 +123,16 @@ theorem checkSpec_complete {source target : Record} (h : Spec source target) :
   | cons reason rest =>
     have mem : reason ∈ failures source target := by simp [eq]
     obtain ⟨hs, ht⟩ := (failure_iff source target reason).mp mem
-    exact (ht (h (reason.witness source) hs)).elim
+    exact (ht (h (reason.witness source target) hs)).elim
 
 theorem checkSpec_iff (source target : Record) :
     checkSpec source target = true ↔ Spec source target :=
   ⟨checkSpec_sound, checkSpec_complete⟩
+
+/-- On base types, the new decision is exactly the original three conditions. -/
+theorem base_iff (sr sn tr tn : Bool) (s t : Scalar) :
+    checkSpec ⟨sr, sn, s⟩ ⟨tr, tn, t⟩ = true ↔
+      (tr = true → sr = true) ∧ (sn = true → tn = true) ∧ s = t := by
+  cases s <;> cases t <;> cases sr <;> cases sn <;> cases tr <;> cases tn <;> decide
 
 end Rbs

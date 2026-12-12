@@ -14,8 +14,8 @@ It distinguishes a missing key from a present `nil`, as `Hash#key?` does.
 
 Here `n` ranges over all integers. The same four rules apply to `String` fields, with all strings
 in place of integers. Even for an optional key, a non-nil value must have the declared scalar type.
-Mutation, different key sets and other field types are outside this record model.
-A [separate scalar mode](#scalar-literals-and-unions) handles literal types and unions.
+A field can also constrain the value to an integer or string literal, or a nonempty union
+of [scalar types](#scalar-literals-and-unions). Mutation and different key sets are out of scope.
 
 See the [plan and experiment reviews](PLAN.md) for the scope of each result.
 
@@ -33,7 +33,8 @@ echo '{"id":"example","source":{"required":false,"nullable":true},"target":{"req
 ```
 
 Send one JSON object per line with exactly the fields shown. The top-level `id` is a request string.
-Each field accepts `"type":"Integer"` (the default) or `"type":"String"`.
+Each field accepts `"type":"Integer"` (the default), `"type":"String"` or a nonempty array
+such as `"type":[{"literal":0},{"literal":1}]`. A single literal also needs the array wrapper.
 Each failure names a row the source admits and the target rejects.
 The checker returns the first witness in this order.
 
@@ -41,7 +42,7 @@ The checker returns the first witness in this order.
 | --- | --- |
 | `missing_key` | `{}` |
 | `nil_value` | `{"id":null}` for Ruby `{id: nil}` |
-| `scalar_type` | `{"id":0}` for an Integer source or `{"id":"s"}` for a String source |
+| `scalar_type` | A source value outside the target, e.g. `{"id":2}` for Integer against 0 or 1 |
 
 A valid substitution returns `ok: true`, an empty `failed` array and no witness.
 Malformed requests return `error` with the request ID if available, otherwise `null`, and processing continues.
@@ -50,7 +51,7 @@ Malformed requests return `error` with the request ID if available, otherwise `n
 
 Run the same binary with `--scalar` to check whether every value of one expression belongs to another.
 Each side is a nonempty, flat array. Use `"Integer"`, `"String"` or `{"literal":value}` with an integer
-or string value. Multiple entries form a union. The record mode still accepts only base types for fields.
+or string value. Multiple entries form a union. The same array syntax works for a record field.
 
 ```sh
 .lake/build/bin/rbs-check --scalar <<'JSON'
@@ -94,7 +95,7 @@ The checker aligns the two sides by key, so the order may differ.
 
 Each diagnostic starts with the key and a colon. Keys are sorted lexicographically.
 The first failing key determines the witness. Every other key receives a value of its source type,
-either `0` or `"s"`. In this example, Ruby `{name: "s"}` fits the source and lacks the required `:age` at the target.
+using the first branch (the literal itself, `0` for Integer or `"s"` for String). In this example, Ruby `{name: "s"}` fits the source and lacks the required `:age` at the target.
 A different set of keys, an empty map, an empty key name or mixed request formats give an input error.
 Each JSON object must have unique property names, including in nested fields.
 For example, `"x"` and `"\u0078"` name the same key. Repeated names produce an input error
@@ -105,7 +106,9 @@ even if their values are identical. A repeated top-level `id` gives `id: null` i
 In [Rbs.lean](Rbs.lean), `Spec` defines substitution by inclusion of accepted rows.
 The theorems `required_preserved`, `nullable_preserved` and `scalar_preserved` derive the constraints
 on key presence, nil and scalar types from that definition. `sample_accepts` proves that each field
-admits the chosen sample for its scalar type.
+admits the chosen sample for its scalar type. If the target also admits the sample,
+`ScalarExpr.probe_iff` justifies looking for a distinguishing value in the rest of the source.
+`base_iff` recovers the original decision for two base types.
 The executable checks the flags and scalar types directly. `checkSpec_iff` proves that it accepts exactly the substitutions satisfying `Spec`.
 `failure_iff` proves each diagnostic corresponds to its counterexample.
 
@@ -247,7 +250,7 @@ BUNDLE_GEMFILE=test/observations/Gemfile BUNDLE_FROZEN=true bundle install
 sh script/check_observations.sh
 ```
 
-This invokes both comparison scripts with `--check`. It also replays
+This invokes the comparison scripts with `--check`. It also replays
 the argument hooks and the standalone arithmetic example. The
 [baseline](test/observations/baseline.rb) checks each external verdict,
 so moving a diagnostic between two cases changes the result even when
@@ -283,17 +286,42 @@ Lean agreed on the generated calls. RBS::Test 4.2.0 confirmed all 125
 negative witnesses. This finite comparison does not establish that the
 external checkers agree on other types.
 
+## Replay a whole record
+
+Use the same bundle to check standalone records with the same nonempty
+set of symbol keys. Each field needs at least one supported non-nil type.
+Use `?id` for an optional key and `Integer?` or `Integer | nil` for a
+nullable value.
+
+```sh
+bundle exec ruby script/records.rb '{ ?id: 0 | 1, kind: "book" }' '{ id: Integer, kind: "book" }'
+bundle exec ruby script/records.rb '{ id: Integer, kind: "book" }' '{ kind: "book", id: 0 | 1 }'
+```
+
+The first witness is `{kind: "book"}`. The second is `{id: 2, kind: "book"}`.
+For each witness, `presence` checks required keys with Ruby's `key?` and
+uses RBS::Test for present values. `runtime` runs RBS::Test on the entire
+record. These results can differ when a key is optional or nullable.
+
+On 256 ordered pairs with a required `kind: "book"`, all 211 witnesses
+passed the presence-aware replay. Steep and Scarp accepted 15 calls that
+the model rejected, all with an optional key becoming required.
+RBS::Test accepted 130 of the witnesses at the target, consistent with
+the [single-key observations](#compare-concrete-values-with-rbstest).
+These counts measure different questions, substitution and value membership.
+
 ## Compare Scarp with the same calls
 
-With the observation bundle, pass `--scarp` to either comparison.
+With the observation bundle, pass `--scarp` to the generated call comparisons.
 
 ```sh
 export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
 bundle exec ruby script/compare_steep.rb --reduce --scarp
 bundle exec ruby script/compare_scalars.rb --scarp
+bundle exec ruby script/compare_records.rb --scarp
 ```
 
-The observation suite runs both commands with `--check`. Scarp 0.1.0
+The observation suite runs these commands with `--check`. Scarp 0.1.0
 and Steep 2.1.0 read the same generated files. Each checker must report a
 known argument mismatch. The driver compares the rejected call sites
 before reducing a disagreement with the Lean model. A checker failure,

@@ -11,3 +11,4 @@ for example in test/*.lean; do
 done
 ruby test/cli.rb
 ruby test/scalar_cli.rb
+ruby test/union_records.rb

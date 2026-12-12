@@ -9,26 +9,26 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Scarp and Steep agreed on 320 record and 196 scalar
-pairs. Both accepted the crashing arithmetic example. Their agreement
-does not settle the interpretation of optional keys. The standalone
-scalar checker supplies witnesses, but record fields still only accept
-the two base types.
+**What changed.** Composing literal unions with records preserved the
+known key-presence differences. Even when the source requires a specific
+literal at another key, the whole witness passes independent replay.
+Every scalar expression so far has an inhabitant. Integer & String
+breaks that assumption.
 
-**Next action.** Admit nonempty unions of scalar literals and base types
-in record fields. Construct a witness for a failed key with a filler
-satisfying every other source field. Relate the new field semantics to
-the existing base-type decisions and keep their wire format working.
+**Next action.** Decide inclusion and emptiness for standalone scalar
+intersections and unions. Prove that an empty source admits no value,
+and that every negative answer still has an actual distinguishing
+value. Keep the inhabited record fragment independent until empty
+required fields, optional fields and nil have explicit semantics.
 
-**Exit test.** Reject an optional key becoming required next to an
-unrelated field whose only admitted value is a specific string literal.
-Preserve that literal in the counterexample. Exercise narrowed unions,
-nil and absent keys independently. Compare the same cases in the two
-static checkers and replay the values in Ruby.
+**Exit test.** Exercise overlapping and disjoint types, empty targets,
+both sides empty and a nested union containing an empty branch. Check
+the parsed RBS cases with Steep, Scarp and concrete RBS::Test witnesses.
+Distinguish agreement on concrete values from static inference.
 
-**Then decide.** If composition changes the known discrepancies, minimize
-them. Otherwise consider intersections, whose empty members require
-explicit reasoning about whether the source has any possible row.
+**Then decide.** Reduce any new static differences to small standalone
+examples. If no new pattern appears, connect the emptiness decision
+to record substitution and avoid vacuous counterexamples.
 
 ## Route to a usable checker
 

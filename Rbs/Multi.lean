@@ -33,7 +33,7 @@ structure Failure where
 
 /-- Replace one observation of a source row by a failing observation. -/
 def Failure.witness (d : Failure) (fill : String → Row) (key : String) : Row :=
-  if key = d.field.key then d.reason.witness d.field.source else fill key
+  if key = d.field.key then d.reason.witness d.field.source d.field.target else fill key
 
 /-- Construct a source row even when a caller supplies only paired fields. -/
 def sample (fields : List Field) (key : String) : Row :=

@@ -1,11 +1,16 @@
-import Rbs
-
 /-!
 Substitution for scalar expressions. For a source literal, test the literal.
 For a source base type, choose a value beyond every target literal of that
 kind. If the target admits that value it must admit the entire base type.
 -/
-namespace Rbs.ScalarExpr
+namespace Rbs
+
+inductive Scalar where
+  | integer
+  | string
+  deriving DecidableEq
+
+namespace ScalarExpr
 
 inductive Value where
   | integer (n : Int)
@@ -21,6 +26,7 @@ inductive Expr where
   | string
   | literal (value : Value)
   | union (left right : Expr)
+  deriving DecidableEq
 
 def Accepts : Expr → Value → Prop
   | .integer, v => v.kind = .integer
@@ -132,4 +138,43 @@ theorem witness_some_iff (s t : Expr) :
     exact ⟨by simp, fun ⟨v, hs, ht⟩ => (ht (spec v hs)).elim⟩
   | some v => exact ⟨fun _ => ⟨v, witness_valid h⟩, fun _ => rfl⟩
 
-end Rbs.ScalarExpr
+-- Every expression has a value: unions have two branches and no empty case.
+def sample : Expr → Value
+  | .integer => .integer 0
+  | .string => .string "s"
+  | .literal v => v
+  | .union a _ => sample a
+
+theorem sample_accepts (s : Expr) : Accepts s (sample s) := by
+  induction s with
+  | integer | string | literal => rfl
+  | union a b ih _ => exact Or.inl ih
+
+/-- Keep the traditional base-type example when it already distinguishes
+    the two types. A narrower union may require another branch or fresh value. -/
+def probe (s t : Expr) : Value :=
+  if Accepts t (sample s) then (witness s t).getD (sample s) else sample s
+
+theorem probe_iff (s t : Expr) :
+    Accepts s (probe s t) ∧ (Accepts t (probe s t) ↔ Spec s t) := by
+  unfold probe
+  split
+  · rename_i accepted
+    cases hw : witness s t with
+    | none => exact ⟨sample_accepts s, iff_of_true accepted ((witness_none_iff s t).mp hw)⟩
+    | some v =>
+      have ⟨hs, ht⟩ := witness_valid hw
+      exact ⟨hs, iff_of_false ht (fun spec => ht (spec v hs))⟩
+  · rename_i rejected
+    have hs := sample_accepts s
+    exact ⟨hs, iff_of_false rejected (fun spec => rejected (spec _ hs))⟩
+
+end ScalarExpr
+
+def Scalar.toExpr : Scalar → ScalarExpr.Expr
+  | .integer => .integer
+  | .string => .string
+
+instance : Coe Scalar ScalarExpr.Expr := ⟨Scalar.toExpr⟩
+
+end Rbs

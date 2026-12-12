@@ -1,19 +1,34 @@
 import Rbs.Alignment
-import Rbs.ScalarExpr
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
 open Lean Rbs
+
+private def readAtom : Json → Except String ScalarExpr.Expr
+  | .str "Integer" => pure .integer
+  | .str "String" => pure .string
+  | .obj fields => do
+    if fields.size != 1 then throw "expected only literal"
+    match fields.get? "literal" with
+    | some (.str s) => return .literal (.string s)
+    | some n@(.num _) => return .literal (.integer (← n.getInt?))
+    | _ => throw "expected an integer or string literal"
+  | _ => throw "unsupported scalar type"
+
+private def readUnion (j : Json) : Except String ScalarExpr.Expr := do
+  let first :: rest := (← j.getArr?).toList | throw "expected a nonempty union"
+  rest.foldlM (fun acc atom => do pure (.union acc (← readAtom atom))) (← readAtom first)
 
 private def readRecord (req : Json) (key : String) : Except String Record := do
   let t ← req.getObjVal? key
   let required ← t.getObjValAs? Bool "required"
   let nullable ← t.getObjValAs? Bool "nullable"
   let obj ← t.getObj?
-  let scalar : Scalar ← match obj.get? "type" with
+  let scalar : ScalarExpr.Expr ← match obj.get? "type" with
     | none | some (.str "Integer") => pure .integer
     | some (.str "String") => pure .string
-    | _ => throw s!"expected Integer or String in {key}"
+    | some j@(.arr _) => readUnion j
+    | _ => throw s!"expected Integer, String, or an array in {key}"
   if (obj.erase "type").size != 2 then throw s!"unexpected field in {key}"
   return { required, nullable, scalar }
 
@@ -56,21 +71,6 @@ private def judgeMulti (id : String) (source target : Json) : Except String Json
     Json.mkObj (s.keys.filterMap fun key => entry key (d.witness (Alignment.sample s) key))
   return result id failed.isEmpty labels witness
 
-private def readAtom : Json → Except String ScalarExpr.Expr
-  | .str "Integer" => pure .integer
-  | .str "String" => pure .string
-  | .obj fields => do
-    if fields.size != 1 then throw "expected only literal"
-    match fields.get? "literal" with
-    | some (.str s) => return .literal (.string s)
-    | some n@(.num _) => return .literal (.integer (← n.getInt?))
-    | _ => throw "expected an integer or string literal"
-  | _ => throw "unsupported scalar type"
-
-private def readUnion (j : Json) : Except String ScalarExpr.Expr := do
-  let first :: rest := (← j.getArr?).toList | throw "expected a nonempty union"
-  rest.foldlM (fun acc atom => do pure (.union acc (← readAtom atom))) (← readAtom first)
-
 private def judgeScalar (id : String) (source target : Json) : Except String Json := do
   let answer := ScalarExpr.witness (← readUnion source) (← readUnion target)
   let fields := [("id", toJson id), ("ok", toJson answer.isNone)]
@@ -92,7 +92,7 @@ private def judge (scalar : Bool) (req : Json) (id : String) : Except String Jso
   let source ← readRecord req "source"
   let target ← readRecord req "target"
   let failed := failures source target
-  let witness := failed.head?.map fun r => Json.mkObj (entry "id" (r.witness source)).toList
+  let witness := failed.head?.map fun r => Json.mkObj (entry "id" (r.witness source target)).toList
   return result id (checkSpec source target) (failed.map reasonName) witness
 
 private def errorJson (id : Json) (message : String) : Json :=

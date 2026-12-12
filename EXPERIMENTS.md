@@ -172,3 +172,22 @@ The shared discrepancy with Lean survived a second implementation. Scarp
 targets Steep compatibility, so this is evidence of compatibility on the
 corpus, not an independent resolution of the semantics. Next test whether
 a constrained value at a second key changes which witnesses are feasible.
+
+## Eleventh review • 2026-12-12
+
+A scalar sample alone can satisfy the target while another member
+of the same union violates it. The new probe theorem handles this
+case. The same proof supplies valid values for all unrelated keys,
+and the original base-type decision is a corollary. The core tests
+add 2,048 single- and two-key substitutions and eight malformed inputs.
+
+In 256 calls with a fixed kind of "book", every one of 211 witnesses
+kept that literal and distinguished the source from the target when
+key presence was checked explicitly. Steep and Scarp accepted 15 of
+these substitutions. RBS::Test accepted 130 target rows. The per-case
+baselines matched the earlier key-presence patterns. Real RBS parsing
+and replay are still outside the proof.
+
+No new discrepancy needed reduction here. An intersection can denote
+no values, making it impossible to fill a required, non-nullable key.
+Prove emptiness on scalar expressions before using it inside records.
