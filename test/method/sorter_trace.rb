@@ -44,7 +44,7 @@ module SorterTrace
         when :return
           decl, events = stack.pop
           next unless CLASSES.include?(decl.class)
-          abort events.inspect unless events.map(&:first) == %i[line call return] * 2
+          abort events.inspect unless events.map(&:first) == %i[line call return] * lines.size
           frames << Frame.new(decl, events.each_slice(3).to_a, event.return_value)
         end
       elsif event.event != :line && event.method_id == :update && CLASSES.include?(event.self.class)

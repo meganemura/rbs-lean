@@ -1,0 +1,3 @@
+module M
+  class C = Object
+end

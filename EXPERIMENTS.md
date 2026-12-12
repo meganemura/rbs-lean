@@ -973,3 +973,24 @@ bytes for a,z. The test reparsed the signatures and rechecked the order.
 The recursive result must reach the visibility pass. Next check whether
 the intermediate declaration can be removed by reading the newly built
 array directly. Keep allocation and dispatch observable in the experiment.
+
+## Forty-sixth review • 2026-12-12
+
+[Removing an intermediate declaration](ENTRY_CONSTRUCTION.md#removing-an-intermediate-declaration)
+preserves final reader values for every pure continuation exactly when
+the direct input is the original mapped array in the chosen model.
+The proof assumes successful, stable reader and constructor behavior.
+
+CRuby matched RBS and JSON on five flat and nested examples. Declaration
+construction counts fell from 14 to 7. Deleting the update without
+changing the next read failed both nested controls. With an inherited
+update and overridden initializer, the edit changed how many objects
+were published and whether the result was the first published object.
+An override that rejected the intermediate value also changed an
+exception into a successful return.
+
+Of 92 RBS 4.2.0 signature files, 90 yielded identical RBS and JSON with
+952 versus 476 target constructions. Both versions raised NoMethodError
+on the other two. A three-line alias reproduces that failure in the
+unmodified gem. Compare the original bucket initialization against its
+append sites next, without combining that change with this refactoring.

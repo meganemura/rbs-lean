@@ -125,4 +125,37 @@ theorem allContinuations_iff (ok : Matches u (onlyKey key)) (existsKey : key ∈
   · rintro rfl _
     rfl
 
+/-- The original constructs an intermediate object and then reads it.
+The edit passes b directly to the shared pure continuation and calls
+update on the original receiver only once. Compare the reader values,
+with no equality assumption on the two last arguments. -/
+def Bypass (u : Update) (key : String) (old : Fields α) (a b : α)
+    (next : α → α) : Prop :=
+  ∀ mid original edited,
+    Call u key old a mid →
+    Call u key mid (next (mid key)) original →
+    Call u key old (next b) edited →
+    ∀ k ∈ u.ctor.readers, original k = edited k
+
+theorem bypass_iff (ok : Matches u (onlyKey key)) (existsKey : key ∈ u.ctor.readers)
+    (next : α → α) :
+    Bypass u key old a b next ↔ next a = next b := by
+  constructor
+  · intro h
+    let middle := replace key old a
+    have direct (r : Fields α) (v : α) : Call u key r v (replace key r v) :=
+      (call_iff ok).mpr fun _ _ => rfl
+    have observed := h middle _ _ (direct old a)
+      (direct middle _) (direct old _) key existsKey
+    simpa [middle, replace] using observed
+  · intro eq middle original edited first second single k mem
+    have got : middle key = a := by
+      simpa [replace] using (call_iff ok).mp first key existsKey
+    rw [compose ok first second k mem, (call_iff ok).mp single k mem, got, eq]
+
+theorem bypass_all_iff (ok : Matches u (onlyKey key)) (existsKey : key ∈ u.ctor.readers) :
+    (∀ next, Bypass u key old a b next) ↔ a = b := by
+  simp only [bypass_iff ok existsKey]
+  exact ⟨fun h => h id, fun h next => congrArg next h⟩
+
 end Rbs.UpdatePair

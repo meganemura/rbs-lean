@@ -1065,6 +1065,13 @@ written RBS is byte-identical. Reversing the input order reveals the
 difference. Lean separates this particular observation from agreement
 for every pure continuation.
 
+[Removing the intermediate declaration](ENTRY_CONSTRUCTION.md#removing-an-intermediate-declaration)
+preserves final fields in the pure model. The local edit produced equal
+RBS and JSON on 90 bundled signatures, with 476 declaration constructions
+instead of 952. A subclass initializer exposed changes in publication,
+identity and exceptions. The remaining two files hit [a class alias
+failure in the unmodified RBS 4.2.0 gem](ENTRY_CONSTRUCTION.md#a-failure-in-the-unmodified-gem).
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

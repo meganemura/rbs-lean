@@ -79,6 +79,7 @@ run_cmd do
                  ``Rbs.KeywordUpdate.replay, ``Rbs.KeywordUpdate.matches_iff, ``Rbs.KeywordUpdate.extremes_iff,
                  ``Rbs.UpdatePair.call_iff, ``Rbs.UpdatePair.compose, ``Rbs.UpdatePair.preserves_iff,
                  ``Rbs.UpdatePair.sameAfter_iff, ``Rbs.UpdatePair.allContinuations_iff,
+                 ``Rbs.UpdatePair.bypass_iff, ``Rbs.UpdatePair.bypass_all_iff,
                  ``Rbs.KeywordReaders.reorder, ``Rbs.KeywordReaders.execute_sources,
                  ``Rbs.KeywordReaders.sources_iff, ``Rbs.KeywordReaders.counterexample, ``Rbs.KeywordReaders.reader_type,
                  ``Rbs.SwapSites.width, ``Rbs.SwapSites.scan_iff, ``Rbs.SwapSites.check_iff, ``Rbs.SwapSites.choices_iff,

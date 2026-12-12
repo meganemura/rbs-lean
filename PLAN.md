@@ -9,30 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The first update passes a recursively built array to
-the next computation through a reader. Dropping that array loses child
-updates. A smaller edit could pass the array directly and avoid creating
-the intermediate declaration.
+**What changed.** Removing the intermediate declaration kept written
+RBS and JSON equal on 90 installed signature files. Two other files
+failed in the unmodified RBS 4.2.0 sorter. A class alias reaches the
+fallback append to other_decls, which has no initial array.
 
-**Next action.** Compare the two-update sender with one that reads the
-new local at the visibility pass, then updates the original receiver
-once. Use the existing reader model to check the final fields for
-arbitrary pure continuations. Inspect the actual edited sender and
-measure declaration constructions on flat and nested inputs.
+**Next action.** Work from the original sorter in isolation. Compare
+the existing initialized buckets with append sites, then test adding
+the missing empty array in a local copy. Keep this independent of the
+previous update edit. Leave the installed gem and upstream unchanged.
 
-**Claim and risk.** Returning the same field values does not justify a
-claim about allocation identity, constructor side effects or exceptions.
-The edit also changes the receiver of the final call. Check actual
-owners and expose how an override can invalidate the model.
+**Claim and risk.** Initializing every possible destination should
+prevent a missing-bucket failure in the model. Syntactic branch coverage
+alone cannot establish that a concrete runtime path is reachable.
+A new bucket must also deliver the alias to the writer.
 
-**Exit test.** Confirm that the recursive child survives, compare the
-written signatures and count the calls. A control that drops the first
-update without changing the reader must fail on the nested witness.
-Exercise a constructor or dispatch override and distinguish its effect
-from field equality.
+**Exit test.** Replay the three-line class alias and both installed
+failures, check the result after writing and reparsing, and compare
+the other 90 signatures. Distinguish the guarantee for arbitrary
+modeled append targets from the observed targets of the real sorter.
 
-**Then decide.** Review the first observable difference before extending
-the proof to a wider class of refactorings.
+**Then decide.** Review whether output coverage, order or a separate
+dispatch case is the next gap in the sorter model.
 
 ## Parallel experiment on mutable tuples
 

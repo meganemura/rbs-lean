@@ -352,3 +352,94 @@ Across eight runs it follows sixteen declaration frames and 32 updates.
 The shared purity assumption in Lean is a model boundary. The trace
 checks specific object links and writer output. It provides no proof of
 the sorter algorithm, purity, or behavior for other runtime owners.
+
+## Removing an intermediate declaration
+
+One local experiment deletes the first update and reads the mapped
+array directly. The final update still runs, this time on the original
+receiver. The installed RBS gem is unchanged.
+
+```diff
+ members = decl.members.map { |m| sort_decl m }
+-decl = decl.update(members: _ = members)
+ ...
+-decl.members.inject(:public) do |current_visibility, member|
++members.inject(:public) do |current_visibility, member|
+ ...
+ decl.update(members: _ = members)
+```
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/sorter.rb --direct
+bundle exec ruby script/sorter.rb --proof | cmp - test/Sorter.lean
+lake env lean test/Sorter.lean
+bundle exec ruby test/method/direct_sorter.rb
+```
+
+The [adapter](script/sorter.rb) checks the two exact edits against the
+installed source. Prism checks the local binding and the remaining
+update. The [regenerated Lean file](test/Sorter.lean) includes the two
+source hashes and the three constructor projections. Lean verifies the
+projected programs. The extraction and file comparison remain trusted.
+
+### What is preserved
+
+[UpdatePair.bypass_iff](Rbs/UpdatePair.lean) compares the reader values
+of the two-update and one-update results. Given the original mapped
+array `a`, direct input `b` and one shared pure continuation `next`,
+agreement of all final reader values is equivalent to
+`next a = next b`. For every such continuation, agreement holds exactly
+when `a = b`. The direct edit supplies `a` in both cases.
+
+This is a local property conditional on the same mapped input and the
+checked constructor and reader behavior. It assumes successful pure
+operations. The proof does not establish recursive equivalence, allocation
+identity, the dispatch targets in a running process or the serialized
+bytes. The following checks supply separate evidence.
+
+The [CRuby comparison](test/method/direct_sorter.rb) covers three flat
+and two nested declarations. It checks the actual owner, receiver,
+returned fields and nested child identity. Both RBS::Writer output
+and JSON matched. Deleting only the first update while still reading
+`decl.members` broke both nested examples.
+
+| RBS 4.2.0 inputs with successful runs | Files or cases | Original constructions | Edited constructions |
+| --- | ---: | ---: | ---: |
+| Flat and nested fixtures | 5 | 14 | 7 |
+| Bundled signatures with equal RBS and JSON | 90 | 952 | 476 |
+
+The counts measure calls to the Class, Module and Interface declaration
+initializers. Each bundled signature is parsed separately for each run.
+Two of the 92 bundled files raised before writing in both versions.
+
+### What changes
+
+A child of the declaration Class can inherit `update` and override
+`initialize`. The inherited method constructs `self.class`, which reaches
+that override. One test publishes the newly constructed objects. The
+original publishes two and returns the second. The edit publishes one
+and returns the first. The method order is identical. Another override
+raises for an intermediate declaration that starts with method `z`.
+The original raises while the edit returns a declaration ordered `a, z`.
+The field result alone cannot justify this edit on arbitrary receivers.
+
+### A failure in the unmodified gem
+
+Both `sig/ast/ruby/annotations.rbs` and `sig/ast/ruby/members.rbs` contain
+a nested class alias. RBS 4.2.0's original sorter attempts to append the
+alias to `partitioned[:other_decls]`. That key has no initial array.
+The [three-line example](test/method/sorter_alias.rbs) reproduces the
+same `NoMethodError` on the unmodified gem without loading this project.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby -rrbs -rrbs/sorter -rpathname -e '
+  decl = RBS::Parser.parse_signature(File.read(ARGV.fetch(0))).last.first
+  RBS::Sorter.new(Pathname(".")).sort_decl(decl)
+' test/method/sorter_alias.rbs
+```
+
+This command is expected to fail at `lib/rbs/sorter.rb:131`. The
+regression checks the exception receiver and method, the class alias
+being processed and the missing key for both versions.
