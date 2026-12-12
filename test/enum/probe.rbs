@@ -1,0 +1,20 @@
+class Order
+  def status: () -> ("pending" | "paid" | "shipped")
+  def update_columns: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?remark: ::String?) -> bool
+                    | (::Hash[::String, untyped] attributes) -> bool
+end
+class Customer
+end
+class Order::Id
+end
+class Customer::Id
+end
+class Money
+end
+module ActiveSupport
+end
+class ActiveSupport::TimeWithZone
+end
+class EnumProbe
+  def run: (Order) -> String
+end

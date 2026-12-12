@@ -55,17 +55,36 @@ reject each nil. The static verdict stays compatible. Both versions of the trust
 | Bypass assignment with update_columns and reload | nil | NoMethodError on split |
 
 The last case is especially useful. The column is NOT NULL.
-`order.update_columns(status: "unmapped")` writes a non-null string
+`order.update_columns("status" => "unmapped")` writes a non-null string
 that has no label in the model's enum. After reload, `persisted?` is
 true and `changed?` is false. `status_before_type_cast` still reports
 "unmapped", while the reader returns nil. A constraint on the stored
 labels or evidence about all writers would help justify this premise.
 
-The generated signature for `update_columns` itself restricts status
-to the known labels and their symbols. The deliberately invalid write
-models data escaping that contract, such as a row from an older enum
-definition. This experiment makes no claim that a well-typed writer can
-introduce an unknown label.
+## An unchecked writer can violate the reader contract
+
+The [six-line probe](test/enum/probe.rb) uses a string key. Rails
+8.1.4.1 raises `NoMethodError` at `order.status.upcase` even before
+reload. The live experiment checks the receiver and method of this
+exception, then reads the row back and checks the stored label.
+
+The generated `update_columns` has two overloads. The keyword form
+restricts `status` to known labels and symbols. The second accepts
+`Hash[String, untyped]`. Check the two actual method signatures
+against the [isolated fixture](test/enum/probe.rbs) and run both
+static checkers with a negative control.
+
+```sh
+BUNDLE_GEMFILE=test/observations/Gemfile bundle exec ruby test/enum/check.rb \
+  ../railscan/test/fixture/shop/sig/railscan/order.rbs
+```
+
+Steep 2.1.0 and Scarp 0.1.0 accept the probe. Changing only the argument
+to `status: "unmapped"` produces a diagnostic on the update in both.
+The fixture retains both overloads and the reader, with empty declarations
+for unrelated nominal types. This demonstrates a precision gap in the
+generated contract. Neither static checker has to reject an arbitrary
+string value passed through `untyped`.
 
 The two read descriptions agree even in the presence of this counterexample.
 The refactoring preserves an existing failure. The Lean guarantees
