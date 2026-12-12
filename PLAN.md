@@ -1,69 +1,49 @@
-# RBS record verification plan
+# Lean adoption plan
 
-The question for each change is whether every row allowed by a caller's
-contract satisfies the callee's contract. A missing key is observable with
-`key?`, even when `[]` returns the same value as a present `nil`.
+## Goal
 
-## How to review a change
+Given two RBS types, return either a substitution justified by the model or
+a concrete input that distinguishes them. A user must be able to reproduce
+the observation in Ruby and see which assumptions the checker made.
+The primary measure is which parts of this path are checked by Lean.
 
-1. Write the observation and excluded inputs down before changing the checker.
-2. State it as a proposition, then prove the executable decision equivalent.
-   Check the theorem dependencies for unfinished proofs.
-3. Exercise the JSON adapter independently. Test an actual type checker on
-   the same cases. Keep the smallest disagreeing example and its versions.
-4. Record what the evidence changes about the next experiment here.
-   A disagreement alone does not decide which semantics Ruby projects need.
+## Current decision
 
-See the [run instructions](README.md) for commands.
+**Do first.** Move the well-formedness assumption on aligned fields into
+the executable check. The current proof needs one type pair per key, yet
+the input adapter supplies the list. Adding more types now would spread
+that assumption. Keep the JSON format stable.
 
-## First review • 2026-12-12
+**Exit test.** Prove a successful validation supplies the exact premise for
+the multi-key theorem. Prove that the guarded verdict implies inclusion or
+a genuine counterexample without asking callers for a uniqueness proof.
+Run the original corpus, and challenge the boundary with contradictory
+entries for a single key at the Lean level.
 
-For one read-only `:id` key, Lean proves that the presence and nullability
-checks are necessary and sufficient. Each rejection supplies a witness.
-All 16 substitutions and seven malformed inputs passed the adapter tests.
-Steep 2.1.0 with RBS 4.2.0 accepted three substitutions the model rejects.
-Each has witness `{}`. Only the non-nullable required target makes the
-difference immediately visible in arithmetic after a plain read.
+**Decision after the test.** If normalization can discard a conflict before
+Lean sees it, prioritize the input boundary over adding scalar types.
+Otherwise replace the zero filler by a source inhabitant and try String.
+Record the observation and update this section before starting either.
 
-One key cannot test field alignment or tell us whether a witness still
-satisfies the source when other keys are required. Test that next.
+## Route to a usable checker
 
-## Second experiment • matching key sets
+1. Validate input. Account for key alignment, duplicate fields and unsupported
+   shapes. A parser error must never count as evidence against subtyping.
+2. Extend value types. For each new constructor, define membership and build
+   a witness first. Require both directions of the decision theorem and a
+   replayable counterexample before composing types.
+3. Exercise real signatures. Translate a small RBS corpus, replay witnesses
+   with Ruby, and compare independent checkers on identical inputs. Separate
+   a disputed semantic choice from a bug in an adapter or a checker.
+4. Protect proved behavior. Check the proofs and a small deterministic
+   corpus in CI. Add generated cases and shrinking when exhaustive testing
+   ceases to fit. Keep every minimized counterexample as a regression.
 
-- Allow any positive number of distinct keys in either order, with the same
-  declared keys on both sides. Reject unsupported shapes as input errors.
-- Prove row inclusion equivalent to the decision and validate a concrete
-  whole-row counterexample for each rejected pair.
-- Compare all 256 two-key substitutions with Steep in addition to the
-  original 16. Verify the oracle against independent examples and test
-  field permutations.
+## Working agreement
 
-## Second review • 2026-12-12
-
-The checker now handles nonempty matching key sets. Lean proves order
-invariance, decision equivalence and validity of the whole-row witness.
-The latter two results use the assumption that each key determines one pair
-of field types. The adapter tests exercised 273 valid inputs, including a
-five-key case, and 13 malformed inputs.
-
-With Steep 2.1.0, RBS 4.2.0 and Prism 2.1.0, all the differences had the
-same direction. Steep accepted three more substitutions out of 16 for one
-key and 63 more out of 256 for two. The second count follows from the first
-if choices are independent (12² − 9² = 63). The same key-presence distinction
-accounts for these differences.
-
-Filling other keys with zero is sound because every field in this model
-admits zero. Before adding strings, replace zero with a value admitted by
-the source field and prove that the construction works. An empty type would
-need a separate argument. Keep exhaustive tests for this finite fragment.
-
-## Later decisions
-
-- For unequal key sets, first distinguish exact records from open records
-  by testing a value with an extra key. Choose the contract explicitly.
-- Add a second scalar type and literal unions, with examples for both
-  accepted and rejected assignments, before considering nested records.
-- Once the product of choices is impractical to enumerate, generate inputs
-  and shrink discrepancies. Keep the small exhaustive suites as controls.
-- Reuse the same corpus for another checker. Report compatibility with Steep
-  separately from agreement with the model.
+At the start of a work session read the current decision. Take one item,
+write the claim, likely failure and exit test before coding. After running
+it, update the decision with the evidence, the next action and what moved
+down the list. If an assumption fails, repair or narrow the claim before
+adding scope. Record changes to the plan in Git. Keep detailed results in
+[the experiment log](EXPERIMENTS.md).
