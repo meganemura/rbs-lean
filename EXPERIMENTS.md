@@ -763,3 +763,22 @@ receiver origin was correct. Including the subclass produced a witness.
 This negative control demonstrates the coverage assumption directly.
 Next check all lookup paths in an explicitly supplied inheritance tree,
 while retaining the assumption that the runtime receiver belongs to it.
+
+## Thirty-sixth review • 2026-12-12
+
+[PriceLookup](Rbs/PriceLookup.lean) checks the complete represented
+subtree and returns the nearest implementation owner for each receiver.
+The independent evaluator checked 576 input hierarchies and target
+combinations, including siblings and separate trees. Fourteen malformed
+requests and twelve unsupported Ruby or RBS cases were rejected.
+
+CRuby agreed on owner and result across 24 receiver checks in twelve
+subtrees. The shop replay reproduced an inherited failure on Holiday
+at zero and identified Seasonal as its owner. The negative control with
+an omitted Seasonal class still fails at runtime. Discovery of all
+runtime receivers remains an explicit assumption.
+
+A real RBS hierarchy shows another limit of an owner-based answer.
+The six subclasses of RBS::Environment::SingleEntry in RBS 4.2.0
+inherit the same name reader. Its declared return type depends on
+a class type parameter. Check the substitution next.

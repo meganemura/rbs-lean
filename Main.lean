@@ -5,6 +5,7 @@ import Rbs.StaticEdit
 import Rbs.OriginEdit
 import Rbs.ArithmeticLocal
 import Rbs.GuardedReceiver
+import Rbs.PriceLookup
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -506,16 +507,37 @@ private def judgePiecewise (id : String) (req : Json) : Except String Json := do
       ("after", toJson (Piecewise.run b n))]
     return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["result"]), ("witness", witness)])
 
-private def readPrices (js : Json) : Except String (List Piecewise.Method) := do
-  let methods ← (← js.getArr?).toList.mapM readPrice
-  if methods.isEmpty then throw "expected at least one implementation"
-  return methods
+private structure PriceGroup where
+  methods : List Piecewise.Method
+  extra : List (String × Json)
+
+private def readPrices (js : Json) : Except String PriceGroup := do
+  if let .arr rows := js then
+    let methods ← rows.toList.mapM readPrice
+    if methods.isEmpty then throw "expected at least one implementation"
+    return ⟨methods, []⟩
+  if (← js.getObj?).size != 2 then throw "expected target and classes"
+  let target ← js.getObjValAs? String "target"
+  let ds ← (← (← js.getObjVal? "classes").getArr?).toList.mapM fun j => do
+    if (← j.getObj?).size != 3 then throw "expected name, parent and body"
+    let name ← j.getObjValAs? String "name"
+    if name.isEmpty then throw "expected a nonempty name"
+    let parent ← j.getObjValAs? (Option String) "parent"
+    let body ← j.getObjVal? "body"
+    let m ← if body == .null then pure none else some <$> readPrice body
+    return PriceLookup.Decl.mk name parent m
+  let some cs := PriceLookup.compile ds | throw "expected unique classes, roots defining the method and parents first"
+  let methods := PriceLookup.candidates target cs
+  if methods.isEmpty then throw "unrepresented target"
+  let routes := (PriceLookup.routes target cs).map fun r =>
+    Json.mkObj [("receiver", toJson r.1), ("owner", toJson r.2.owner)]
+  return ⟨methods, [("routes", toJson routes)]⟩
 
 private def copyNames (ps : List String) (p : OriginEdit.Program) :=
   ps ++ p.reads ++ p.copies.flatMap fun c => [c.1, c.2]
 
 private def selectReceiver (dispatch : Json) (integers : List String) :
-    Except String (Nat × List Piecewise.Method) := do
+    Except String (Nat × PriceGroup) := do
   if (← dispatch.getObj?).size != 4 then throw "expected parameters, copies, reads and groups"
   let rs ← dispatch.getObjValAs? (List String) "parameters"
   unless rs.Nodup do throw "duplicate receiver parameter"
@@ -525,8 +547,8 @@ private def selectReceiver (dispatch : Json) (integers : List String) :
   let groups ← (← (← dispatch.getObjVal? "groups").getArr?).toList.mapM readPrices
   if h : groups.length = rs.length then
     let get := fun i : Fin rs.length => groups.get (i.cast h.symm)
-    let some (r, methods) := GuardedReceiver.select rs p get | throw "expected one bound receiver"
-    return (r.val, methods)
+    let some (r, methods) := GuardedReceiver.select rs p (fun i => (get i).methods) | throw "expected one bound receiver"
+    return (r.val, ⟨methods, (get r).extra⟩)
   else throw "expected one group per receiver parameter"
 
 private def judgeGuardedCopies (id : String) (req : Json) (guard : Piecewise.Test) : Except String Json := do
@@ -541,12 +563,12 @@ private def judgeGuardedCopies (id : String) (req : Json) (guard : Piecewise.Tes
   let some [i] := Origins.positions ps p.copies p.reads | throw "unbound local"
   if h : ps.idxOf checked < ps.length then
     let f : GuardedCopies.Flow ps := ⟨⟨ps.idxOf checked, h⟩, p.copies, name⟩
-    let (extra, methods) ← if (← req.getObj?).contains "dispatch" then do
+    let (extra, group) ← if (← req.getObj?).contains "dispatch" then do
         let (r, ms) ← selectReceiver (← req.getObjVal? "dispatch") (copyNames ps p)
         pure ([("receiver_origin", toJson r)], ms)
       else pure ([], ← readPrices (← req.getObjVal? "methods"))
-    let common := [("id", toJson id), ("origin", toJson i.val)] ++ extra
-    match GuardedCopies.witness f i guard methods with
+    let common := [("id", toJson id), ("origin", toJson i.val)] ++ extra ++ group.extra
+    match GuardedCopies.witness f i guard group.methods with
     | none => return Json.mkObj (common ++ [("ok", .bool true), ("failed", .arr #[])])
     | some (k, n) =>
       let inputs := List.ofFn (GuardedCopies.inputs i guard n)
@@ -559,12 +581,13 @@ private def judgeGuardedPrice (id : String) (req : Json) : Except String Json :=
   if (← req.getObj?).size != (if flow then 4 else 3) then throw "unexpected guarded price fields"
   let guard ← readZeroTest (← req.getObjValAs? String "guard")
   if flow then return ← judgeGuardedCopies id req guard
-  let methods ← readPrices (← req.getObjVal? "methods")
-  match GuardedPrice.witness guard methods with
-  | none => return result id true [] none
+  let group ← readPrices (← req.getObjVal? "methods")
+  let common := [("id", toJson id)] ++ group.extra
+  match GuardedPrice.witness guard group.methods with
+  | none => return Json.mkObj (common ++ [("ok", .bool true), ("failed", .arr #[])])
   | some (i, n) =>
     let w := Json.mkObj [("index", toJson i), ("amount", toJson n)]
-    return result id false ["nil_result"] (some w)
+    return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["nil_result"]), ("witness", w)])
 
 private inductive Mode where
   | guardedPrice

@@ -864,6 +864,11 @@ nil を返します。[Lean](Rbs/GuardedCopies.lean) は代入を辿って
 [Lean](Rbs/GuardedReceiver.lean) は各受け手の由来に応じて検査する実装を選びます。
 検査から漏れたサブクラスで呼び出しが失敗する例も CRuby で確認できます。
 
+[継承したメソッド](PIECEWISE.md#which-class-defines-an-inherited-method) では、
+受け手が Holiday でも、ゼロで nil を返す実装は親の `Seasonal#price` です。
+[Lean](Rbs/PriceLookup.lean) で、指定したクラスとその子孫のそれぞれについて
+最も近い定義が選ばれることを証明しました。対象は入力した継承階層の範囲です。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

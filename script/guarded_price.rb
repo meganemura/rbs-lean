@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Extract a guarded Integer use and every supplied direct implementation.
+# Extract a guarded Integer use and the supplied class hierarchy.
 # Runtime dispatch coverage outside these inputs remains an assumption.
 require_relative "piecewise"
 require_relative "nested_call"
@@ -68,36 +68,47 @@ module GuardedPrice
   end
 
   def implementations(selectors, source, signature, caller)
-    bases = selectors.map { Reader.selector(_1).first }.uniq
+    targets = selectors.map { Reader.selector(_1).first }
     name = Reader.selector(selectors.first).last
-    classes = Arithmetic.classes(source, bases:)
+    classes = Arithmetic.classes(source, hierarchy: true)
     names = classes.map { _1.constant_path.name.to_s }
     decls = Reader.declarations(signature)
-    unless names.uniq == names && (bases - names).empty? && !names.include?(caller) &&
+    unless names.uniq == names && (targets - names).empty? && !names.include?(caller) &&
            names.sort == decls.map { _1.name.to_s.delete_prefix("::") }.sort
-      raise ArgumentError, "expected distinct matching classes including receiver roots"
+      raise ArgumentError, "expected distinct matching classes including receiver types"
     end
-    groups = bases.to_h { [_1, []] }
+    # Isolate relevant trees without resolving any inherited methods here.
+    roots = {}
     classes.each do |node|
       owner = node.constant_path.name.to_s
-      klass = Reader.lookup(decls, CLASS, owner)
-      parent = klass.super_class
-      if node.superclass
-        base = node.superclass.name.to_s
-        unless !bases.include?(owner) && parent && parent.args.empty? && parent.name.to_s.delete_prefix("::") == base
-          raise ArgumentError, "expected matching direct inheritance from #{base}"
-        end
-        raise ArgumentError, "base class must precede overrides" if groups.fetch(base).empty?
-      else
-        raise ArgumentError, "unexpected RBS superclass" if parent
-        next unless bases.include?(owner)
-        base = owner
-      end
-      method = Reader.only(node.body.body.select { _1.name.to_s == name }, "#{owner}##{name}")
-      groups.fetch(base) << { selector: "#{owner}##{name}", span: NestedCall.span(method),
-                              computation: Piecewise.body(method, klass, name) }
+      parent = node.superclass&.name&.to_s
+      roots[owner] = parent ? roots.fetch(parent) { raise ArgumentError, "expected parent before child" } : owner
     end
-    selectors.map { groups.fetch(Reader.selector(_1).first) }
+    wanted = roots.values_at(*targets)
+    definitions = {}
+    rows = classes.filter_map do |node|
+      owner = node.constant_path.name.to_s
+      klass = Reader.lookup(decls, CLASS, owner)
+      parent = node.superclass&.name&.to_s
+      rbs_parent = klass.super_class
+      unless parent == rbs_parent&.name&.to_s&.delete_prefix("::") && (!rbs_parent || rbs_parent.args.empty?)
+        raise ArgumentError, "expected matching inheritance for #{owner}"
+      end
+      next unless wanted.include?(roots.fetch(owner))
+      if klass.members.any? { _1.is_a?(RBS::AST::Members::Include) }
+        raise ArgumentError, "unsupported mixin on #{owner}"
+      end
+      methods = Array(node.body&.body).select { _1.name.to_s == name }
+      inherited = parent && methods.empty? && klass.members.none? { Reader.defines?(_1, name) }
+      body = unless inherited
+               method = Reader.only(methods, "#{owner}##{name}")
+               value = Piecewise.body(method, klass, name)
+               definitions[owner] = { selector: "#{owner}##{name}", span: NestedCall.span(method), computation: value }
+               value
+             end
+      { name: owner, parent:, body: }
+    end
+    [targets.map { |target| { target:, classes: rows } }, definitions]
   end
 
   def check(probe, probe_sig, source, signature)
@@ -105,10 +116,9 @@ module GuardedPrice
     raise ArgumentError, "expected UTF-8" unless files.values.all?(&:valid_encoding?)
     site, flow, dispatch, calls, params, types, arg = client(probe, probe_sig)
     selectors = calls.map { _1.fetch(:selector) }
-    groups = implementations(selectors, source, signature, site.fetch(:caller).split("#").first)
-    bodies = groups.map { |group| group.map { _1.fetch(:computation) } }
+    bodies, definitions = implementations(selectors, source, signature, site.fetch(:caller).split("#").first)
     req = { id: site.fetch(:caller), guard: site.fetch(:guard) }
-    if groups.size > 1 || !dispatch[:copies].empty?
+    if bodies.size > 1 || !dispatch[:copies].empty?
       req[:dispatch] = dispatch.merge(groups: bodies)
       site[:dispatch] = dispatch.merge(selectors:)
     else
@@ -120,14 +130,20 @@ module GuardedPrice
     row = oracle([req], "--guarded-price").first
     index = req[:dispatch] ? row.fetch("receiver_origin") : 0
     site[:call] = calls.fetch(index)
-    methods = groups.fetch(index)
+    methods = row.fetch("routes").map do |route|
+      definitions.fetch(route.fetch("owner")).merge(receiver: route.fetch("receiver"))
+    end
     origin = flow[:parameters].fetch(req[:flow] ? row.fetch("origin") : 0)
     position = params.index(origin)
     site[:amount] = { name: arg.name, position:, span: NestedCall.span(arg), type_span: NestedCall.type_span(types[position].type) }
     report = { status: row.fetch("ok") ? "safe" : "unsafe", site:, methods:,
                sha256: files.transform_values { Digest::SHA256.hexdigest(_1) } }
     if (w = row["witness"])
-      report[:witness] = { selector: methods.fetch(w.fetch("index")).fetch(:selector), amount: w.fetch("amount"), result: nil }
+      route = methods.fetch(w.fetch("index"))
+      report[:witness] = { selector: route.fetch(:selector), amount: w.fetch("amount"), result: nil }
+      if route.fetch(:receiver) != Reader.selector(route.fetch(:selector)).first
+        report[:witness][:receiver] = route.fetch(:receiver)
+      end
       if req[:flow]
         report[:witness][:inputs] = flow[:parameters].zip(w.fetch("inputs")).to_h
       end

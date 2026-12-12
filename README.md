@@ -996,6 +996,12 @@ replacement. [Lean](Rbs/GuardedReceiver.lean) selects the group for the
 original parameter behind each read. An omitted subclass can still
 break the call. The replay checks that failure explicitly.
 
+[Inherited methods](PIECEWISE.md#which-class-defines-an-inherited-method)
+can fail on a class with no method body of its own. For a Holiday
+receiver, the checker identifies `Seasonal#price(0)` as the call
+returning nil. [Lean](Rbs/PriceLookup.lean) proves that every receiver
+in the supplied subtree uses its nearest definition.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

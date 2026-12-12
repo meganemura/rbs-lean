@@ -24,3 +24,4 @@ ruby test/call_shape_cli.rb
 ruby test/arithmetic_cli.rb
 ruby test/piecewise_cli.rb
 ruby test/guarded_price_cli.rb
+ruby test/price_lookup_cli.rb

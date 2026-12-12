@@ -158,3 +158,21 @@ abort reports.inspect unless reports.first[:status] == "safe" &&
   abort reports.inspect unless value == [0, :nil_result][i]
 end
 puts "Guarded shop receivers: Discount and Special declare the same price signature and disagree at zero."
+
+leaf, leaf_sig, leaf_client = %w[holiday.rb holiday.rbs holiday_probe.rbs].map do |file|
+  File.read(File.join(__dir__, "guarded", file))
+end
+holiday = [extended.first + leaf, extended.last + leaf_sig]
+report = GuardedPrice.check(probe, leaf_client, *holiday)
+w = report.fetch(:witness)
+abort report.inspect unless w == { receiver: "Holiday", selector: "Seasonal#price", amount: 0, result: nil }
+env = Module.new
+env.module_eval(holiday.first + probe)
+abort report.inspect unless env::Holiday.instance_method(:price).owner == env::Seasonal
+begin
+  env::Probe.new.run(env::Holiday.new, w.fetch(:amount))
+  abort "expected inherited method to return nil"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && e.receiver.nil?
+end
+puts "Guarded shop inheritance: Holiday inherited Seasonal#price and failed at zero."

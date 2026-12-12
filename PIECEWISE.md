@@ -144,10 +144,10 @@ distinct required parameters, an early return of 0 and a call on the
 receiver or a copy of it. Integer and receiver locals may be copied
 between the guard and the call as described below. The adapter gets
 the receiver class from the matching RBS position and checks the Integer
-inputs and result. It requires matching files of top-level classes,
-receiver roots and explicit implementations in every supplied direct subclass.
-It rejects mismatched parent classes, deeper inheritance and missing
-implementations. The report includes character spans, extracted bodies
+inputs and result. It requires matching files of top-level classes
+and an explicit implementation at the root of each relevant tree.
+Subclasses can override the method or inherit it. The adapter rejects
+mismatched parent classes. The report includes character spans, extracted bodies
 and file hashes. Safe exits 0, unsafe exits 1 and unsupported exits 2.
 
 The theorem assumes correct source extraction, ordinary Integer operations
@@ -287,3 +287,61 @@ use disjoint local names. This request returns `receiver_origin: 1`,
 ```json
 {"id":"move","guard":"<","flow":{"parameters":["n"],"checked":"n","copies":[],"reads":["n"]},"dispatch":{"parameters":["discount","replacement"],"copies":[["saved","discount"],["discount","replacement"]],"reads":["discount"],"groups":[[{"guards":[],"last":0}],[{"guards":[{"test":"==","result":null}],"last":1}]]}}
 ```
+
+## Which class defines an inherited method?
+
+[Holiday](test/method/guarded/holiday.rb) inherits from Seasonal, which
+overrides Discount's price. The [caller signature](test/method/guarded/holiday_probe.rbs)
+specifies Holiday. The receiver is a Holiday and the implementation
+belongs to Seasonal.
+
+```sh
+dir=test/method/guarded
+out=$(mktemp -d)
+cat "$dir/price.rb" "$dir/holiday.rb" > "$out/methods.rb"
+cat "$dir/price.rbs" "$dir/holiday.rbs" > "$out/methods.rbs"
+bundle exec ruby script/guarded_price.rb "$dir/probe.rb" "$dir/holiday_probe.rbs" "$out/methods.rb" "$out/methods.rbs"
+```
+
+This exits 1 with a witness naming both classes.
+
+```json
+{"receiver":"Holiday","selector":"Seasonal#price","amount":0,"result":null}
+```
+
+The [CRuby comparison](test/method/price_lookup.rb) checks
+`instance_method(:price).owner` and calls the client at zero. It covers
+all four combinations of child and grandchild overrides. Removing
+the Seasonal override or adding a safe Holiday override makes the
+Holiday caller pass. A caller accepting Seasonal must still account
+for Seasonal itself even if Holiday overrides the method.
+
+The [Lean model](Rbs/PriceLookup.lean) takes a list of class declarations
+with parents first. `compile_valid` proves that successful compilation
+retains the entire ordered inventory, with unique names and every
+parent present. `lookup_iff` proves agreement with the nearest-definition
+rules. `routes_iff` and `candidates_iff` identify exactly the receivers
+and implementations in the target subtree. `covered` supplies the
+method membership premise for a represented receiver. `declared_owner`
+and `route_at` link lookup and a reported index back to the definition
+and receiver.
+
+In `--guarded-price`, a hierarchy can replace any plain array of
+implementations in `methods` or in a dispatch group. A null class body
+means the class inherits the method. A null branch result still means
+a return value of nil.
+
+```json
+{"id":"holiday","guard":"<","methods":{"target":"Holiday","classes":[{"name":"Discount","parent":null,"body":{"guards":[],"last":0}},{"name":"Seasonal","parent":"Discount","body":{"guards":[{"test":"<=","result":null}],"last":1}},{"name":"Holiday","parent":"Seasonal","body":null}]}}
+```
+
+The response's `routes` follow declaration order, restricted to the target
+and its descendants. Each entry records receiver and owner. The witness
+index addresses this filtered list. A missing or cyclic parent, duplicate
+class, undefined root method or unknown target is an input error.
+
+The adapter trusts Ruby and RBS extraction, requires matching
+non-generic parents and rejects mixins and missing declarations for
+overrides. It assumes ordinary single inheritance. The proof covers
+classes in the supplied hierarchy. The [omitted subclass experiment](#which-receiver-reaches-the-call)
+continues to show why runtime coverage is a separate assumption.

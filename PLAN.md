@@ -9,28 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The receiver proof selects the correct group across
-copies, but the saved receiver still failed when its runtime class was
-missing from that group. The current adapter requires an explicit
-implementation in each direct subclass.
+**What changed.** The lookup model identifies the defining class for
+every represented receiver. In the installed RBS 4.2.0 library, six
+subclasses inherit the same name reader from
+`RBS::Environment::SingleEntry[N, D]`. Five instantiate N with TypeName
+and GlobalEntry uses Symbol.
 
-**Next action.** Check inherited lookup in a supplied class hierarchy.
-Choose the nearest definition for each receiver and use its owner
-when reporting the result.
+**Next action.** Check how an inherited generic reader's type changes
+when the subclass supplies actual type arguments. Use the real Ruby
+and RBS declarations for this family.
 
-**Claim and risk.** A child may inherit an unsafe override and a
-grandchild may replace it. Following only explicit declarations misses
-which implementation each receiver actually uses. The supplied hierarchy
-can itself be incomplete.
+**Claim and risk.** A common implementation owner does not imply a
+common return type. Substitution must use the receiver's arguments at
+the corresponding formal positions. Type resolution and runtime values
+still require independent evidence.
 
-**Exit test.** Compare three-level inheritance chains with and without
-overrides against CRuby's method owner. Prove that every represented
-receiver uses a candidate in the computed group. Replay a failure on
-an inheriting subclass and reject missing parents or cyclic ancestry.
-Keep the assumption that the runtime receiver is in the supplied tree.
+**Exit test.** Compare all six name results with RBS::DefinitionBuilder.
+Check the shared owner in CRuby, exercise distinct values and introduce
+a wrong parameter choice that preserves the owner. Reject malformed
+type argument layouts. State what the model assumes about instances.
 
-**Then decide.** Assess whether richer dispatch is justified or whether
-another real RBS or Steep caller provides a stronger verification target.
+**Then decide.** Assess whether extending the substitution proof to
+nested types or using it to check a proposed edit gives stronger evidence.
 
 ## Parallel experiment on mutable tuples
 
