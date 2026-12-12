@@ -302,5 +302,20 @@ calls `equal?`. With frozen literals, `inline-local` wrote both
 substitutions and the program kept its nil and true results. With
 mutable literals, the same command refused to create a different
 string at each read. The identity witness therefore explains an
-existing product check. Next connect that check to a proof on the
-actual before and after snapshots for the permitted case.
+existing product check.
+
+The frozen edit now has an independent proof from the before and after
+snapshots. The adapter requires one assignment of a plain frozen string
+and a guarded call whose two arguments read that local. It verifies that
+the receiver and selector are unchanged and both inlined literals have
+the same spelling as the original. The proof relies on CRuby's interned
+frozen literal identity and the absence of reflective access to the
+removed local.
+
+```sh
+bundle exec ruby script/safe_navigation.rb issue-sharing 'Sample#compare' before.rb after.rb > SharingProof.lean
+bundle exec ruby script/safe_navigation.rb verify-sharing 'Sample#compare' before.rb after.rb SharingProof.lean
+```
+
+Next investigate how to recognize uses in nested blocks while checking
+the selected binding and preserving the number of evaluations.

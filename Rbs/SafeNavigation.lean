@@ -122,4 +122,24 @@ theorem sharing_changes_identity [DecidableEq α] (allocate : Run σ ε α)
     (observeAlias (allocatePair allocate) s).1 ≠ (observeAlias (sharePair allocate) s).1 := by
   simp [observeAlias, allocatePair, sharePair, followedBy, pureValue, one, two, different]
 
+def sharedLiteral (receiver : Run σ ε (Option ρ)) (literal : Run σ ε α)
+    (invoke : ρ → (α × α) → Run σ ε β) : Run σ ε (Option β) :=
+  followedBy literal fun value =>
+    guarded { receiver, argument := pureValue (value, value), call := invoke }
+
+def repeatedLiteral (receiver : Run σ ε (Option ρ)) (literal : Run σ ε α)
+    (invoke : ρ → (α × α) → Run σ ε β) : Run σ ε (Option β) :=
+  guarded { receiver, argument := allocatePair literal, call := invoke }
+
+/-- Inlining two reads of an interned literal retains the pair's
+    identity and the state seen by the receiver and the call. -/
+theorem literal_sharing_preserves (receiver : Run σ ε (Option ρ)) (literal : Run σ ε α)
+    (invoke : ρ → (α × α) → Run σ ε β) (value : α)
+    (stable : ∀ s, literal s = (.ok value, s)) (s : σ) :
+    sharedLiteral receiver literal invoke s = repeatedLiteral receiver literal invoke s := by
+  have pair : allocatePair literal = (pureValue (value, value) : Run σ ε (α × α)) := by
+    funext initial
+    simp [allocatePair, followedBy, stable]
+  simp [sharedLiteral, repeatedLiteral, followedBy, stable, pair]
+
 end Rbs.SafeNavigation

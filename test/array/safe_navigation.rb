@@ -282,3 +282,45 @@ end
 abort unless [separate.call(nil), shared.call(nil)] == [nil, nil] &&
              [separate.call(compare_keys), shared.call(compare_keys)] == [false, true]
 puts "On a present receiver, object identity alone distinguishes allocating twice from sharing a mutable argument."
+
+sharing_original = <<~RUBY
+  # frozen_string_literal: true
+  class Sample
+    def same_key(first, second)
+      first.equal?(second)
+    end
+    def compare(receiver)
+      key = "source"
+      receiver&.same_key(key, key)
+    end
+  end
+RUBY
+sharing_inlined = sharing_original.sub("    key = \"source\"\n", "")
+                                  .sub("same_key(key, key)", 'same_key("source", "source")')
+selector = "Sample#compare"
+[
+  [sharing_original, sharing_inlined.sub('same_key("source", "source")', 'same_key("source", "other")')],
+  [sharing_original.sub("literal: true", "literal: false"), sharing_inlined.sub("literal: true", "literal: false")]
+].each do |before, after|
+  SafeNavigation.classify_sharing(before, after, selector)
+  abort "accepted a changed or non-interned literal"
+rescue ArgumentError
+  next
+end
+Dir.mktmpdir("guarded-sharing") do |dir|
+  left, right, evidence = %w[before.rb after.rb proof.lean].map { File.join(dir, _1) }
+  File.write(left, sharing_original)
+  File.write(right, sharing_inlined)
+  cli = [Gem.ruby, File.expand_path("../../script/safe_navigation.rb", __dir__)]
+  proof, status = Open3.capture2e(*cli, "issue-sharing", selector, left, right)
+  abort proof unless status.success?
+  File.write(evidence, proof)
+  output, status = Open3.capture2e(*cli, "verify-sharing", selector, left, right, evidence)
+  abort output unless status.success? && JSON.parse(output).fetch("scope") == "guarded_frozen_string_sharing"
+end
+observed = [sharing_original, sharing_inlined].map do |source|
+  sample = Module.new.module_eval(source + "\nSample", __FILE__)
+  [sample.new.compare(nil), sample.new.compare(sample.new)]
+end
+abort observed.inspect unless observed == [[nil, true], [nil, true]]
+puts "Rechecked snapshots with a shared frozen string inlined twice into the guarded arguments."

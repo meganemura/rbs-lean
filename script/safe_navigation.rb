@@ -145,6 +145,38 @@ module SafeNavigation
     [:inside, site.fetch(:scope)]
   end
 
+  def sharing_body(source, selector)
+    owner, method = Reader.selector(selector)
+    body = Arithmetic.definition(source, owner, method).body
+    raise ArgumentError, "expected an ordinary method body" unless body.is_a?(Prism::StatementsNode)
+    body
+  end
+
+  def sharing_call?(node)
+    node.is_a?(Prism::CallNode) && node.safe_navigation? && !node.block &&
+      node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.depth.zero? &&
+      node.arguments&.arguments&.size == 2
+  end
+
+  def classify_sharing(before, after, selector)
+    old = sharing_body(before, selector)
+    edited = sharing_body(after, selector)
+    write, call = old.body
+    unless old.body.size == 2 && write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero? &&
+           write.value.is_a?(Prism::StringNode) && write.value.frozen? &&
+           sharing_call?(call) && call.receiver.name != write.name &&
+           call.arguments.arguments.all? { IndexedAssignment.local?(_1, write.name) }
+      raise ArgumentError, "expected one frozen string shared by two guarded arguments"
+    end
+    inlined = Reader.only(edited.body, "inlined guarded call")
+    unless IndexedAssignment.outside(before, old) == IndexedAssignment.outside(after, edited) &&
+           sharing_call?(inlined) && inlined.name == call.name && inlined.receiver.slice == call.receiver.slice &&
+           inlined.arguments.arguments.all? { _1.is_a?(Prism::StringNode) && _1.frozen? && _1.slice == write.value.slice }
+      raise ArgumentError, "expected the same receiver, call and interned literal in both arguments"
+    end
+    [:sharing, "guarded_frozen_string_sharing"]
+  end
+
   def render(before, after, plan = classify(before, after))
     theorem = case plan.first
     when :nil_node
@@ -169,6 +201,16 @@ module SafeNavigation
           literal_default_preserves receiver argument invoke "#{value}"
             (pureValue "#{value}") (fun _ => rfl) state
       LEAN
+    when :sharing
+      <<~LEAN
+        open Rbs.IndexedOrAssign
+
+        theorem preserves (receiver : Run σ ε (Option ρ)) (value : α)
+            (invoke : ρ → (α × α) → Run σ ε β) (state : σ) :
+            sharedLiteral receiver (pureValue value) invoke state =
+              repeatedLiteral receiver (pureValue value) invoke state :=
+          literal_sharing_preserves receiver (pureValue value) invoke value (fun _ => rfl) state
+      LEAN
     else
       <<~LEAN
         theorem preserves (op : Send σ ε ρ α β) (state : σ) :
@@ -189,12 +231,15 @@ module SafeNavigation
 
   def cli(argv)
     mode, *paths = argv
+    sharing = %w[issue-sharing verify-sharing].include?(mode)
+    selector = paths.shift if sharing
+    mode = mode.delete_suffix("-sharing") if sharing
     verify = mode == "verify"
     unless (verify && paths.size == 3) || (mode == "issue" && paths.size == 2)
-      raise ArgumentError, "usage: issue|verify BEFORE.rb AFTER.rb [PROOF.lean]"
+      raise ArgumentError, "usage: issue|verify BEFORE.rb AFTER.rb [PROOF.lean] or issue-sharing|verify-sharing Owner#method BEFORE.rb AFTER.rb [PROOF.lean]"
     end
     before, after = paths.first(2).map { File.read(_1, encoding: "UTF-8") }
-    kind, scope = plan = classify(before, after)
+    kind, scope = plan = sharing ? classify_sharing(before, after, selector) : classify(before, after)
     proof = render(before, after, plan)
     if verify && File.binread(paths.last) != proof.b
       warn JSON.generate(status: "mismatch", reason: "proof differs from regeneration")
@@ -205,8 +250,14 @@ module SafeNavigation
       check = { nil_node: "hoisted_argument_is_nil_literal", symbol_node: "hoisted_argument_is_symbol_literal",
                 string_node: "hoisted_argument_is_frozen_string_literal" }
         .fetch(kind, "argument_remains_under_nil_guard")
-      report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
-      if kind == :string_node
+      if sharing
+        report = IndexedAssignment.report(nil, proof, scope:)
+        report[:checks] = %w[unchanged_guarded_call same_frozen_literal regenerated_lean_proof]
+        report.fetch(:assumptions)[0] = "The program cannot observe or modify the eliminated local."
+      else
+        report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
+      end
+      if %i[string_node sharing].include?(kind)
         report.fetch(:assumptions) << "CRuby preserves the identity of this plain frozen string literal."
       end
       puts JSON.generate(report)
