@@ -124,3 +124,22 @@ A stable reduced corpus now makes it possible to check the whole path
 on every change. Prioritize reproducible checks over more constructors
 until changes to the proof boundary and the observed differences can be
 detected automatically.
+
+## Eighth review • 2026-12-12
+
+The core suite audited 272 kernel declarations, including private helpers.
+In a temporary checkout a proof hole, an extra axiom and a theorem using
+it were all reported. A changed CLI diagnostic also failed at its first
+affected request. The normal suite checked 4,164 valid and 22 malformed
+inputs and the Lean examples.
+
+A separate locked bundle reproduced 63 two-key disagreements, the six
+reductions, the eight runtime differences, the hooks and the arithmetic
+failure after a clean Steep check. Removing the negative control, moving
+one diagnostic to another case without changing the total and flipping
+one runtime verdict each broke the corresponding check. These tests
+protect observations. They do not prove that any implementation matches
+the intended language specification.
+
+The next useful challenge is distinguishing a finite union of literals
+from a whole scalar type. A single fixed sample can no longer suffice.

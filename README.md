@@ -99,32 +99,26 @@ The alignment proof establishes `Multi.WellFormed` directly, saving a second, qu
 Raw JSON decoding remains outside this proof. The CLI checks for duplicate names, empty maps and empty keys
 when reading a request. The decoder, witness rendering, Ruby scripts and Steep itself are tested separately.
 
+## Run the core checks
+
+From the repository root, with Lean and Ruby installed, run
+
 ```sh
-lake env lean --stdin <<'LEAN'
-import Rbs.Alignment
-#print axioms Rbs.sample_accepts
-#print axioms Rbs.scalar_preserved
-#print axioms Rbs.checkSpec_iff
-#print axioms Rbs.failure_iff
-#print axioms Rbs.Multi.sample_accepts
-#print axioms Rbs.Multi.checkSpec_iff
-#print axioms Rbs.Multi.failure_witness
-#print axioms Rbs.Multi.validate_iff
-#print axioms Rbs.Multi.verdict_spec
-#print axioms Rbs.Alignment.sample_accepts
-#print axioms Rbs.Alignment.input_error_iff
-#print axioms Rbs.Alignment.aligned_keys
-#print axioms Rbs.Alignment.aligned_unique
-#print axioms Rbs.Alignment.aligned_field
-#print axioms Rbs.Alignment.verdict_iff
-#print axioms Rbs.Alignment.verdict_witness
-LEAN
-lake env lean test/Validation.lean
-lake env lean test/Alignment.lean
-ruby test/cli.rb
+./script/check_core.sh
 ```
 
-The listed proofs use only Lean's standard axioms `propext`, `Classical.choice` and `Quot.sound`.
+This builds the checker, audits the declarations loaded by the executable,
+checks every Lean example in `test/` with warnings as errors, then runs the Ruby CLI corpus.
+It needs no external gems. The comparisons with pinned versions of other checkers run separately.
+
+[The audit](script/Audit.lean) calls `Lean.collectAxioms` on every declaration
+in `Main` and the imported `Rbs` modules, including private helpers.
+It allows only `propext`, `Classical.choice` and `Quot.sound`. A proof hole
+introduces `sorryAx`, so the check fails and names the affected declaration.
+The audit also requires the main decision and witness theorems to remain present.
+It does not check whether the statements still express the intended contract.
+Review those statements when changing the model.
+
 [The alignment test](test/Alignment.lean) changes insertion order, removes keys and changes a spelling.
 [The validation test](test/Validation.lean) constructs conflicting entries that would otherwise
 report a missing-key witness even though every source row has that key.
@@ -208,3 +202,24 @@ Steep reports no type error. The final command intentionally raises.
 steep check -j1
 ruby lib/example.rb
 ```
+
+## Repeat the checker observations
+
+The external checks use a separate bundle. From the repository root on
+x86-64 Linux with Ruby 3.4.8 and the Lean toolchain installed, run
+
+```sh
+BUNDLE_GEMFILE=test/observations/Gemfile BUNDLE_FROZEN=true bundle install
+sh script/check_observations.sh
+```
+
+This invokes both comparison scripts with `--check`. It also replays
+the argument hooks and the standalone arithmetic example. The
+[baseline](test/observations/baseline.rb) checks each external verdict,
+so moving a diagnostic between two cases changes the result even when
+the counts agree. A change here calls for inspecting the witness and
+the checker version. It may indicate a fix upstream. Running the comparison
+scripts without `--check` keeps them useful for exploring new differences.
+
+The Verify workflow runs the core and observation checks as separate jobs.
+The core requires no checker gems.

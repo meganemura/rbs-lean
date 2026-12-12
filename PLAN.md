@@ -9,22 +9,25 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** All 63 two-key Steep disagreements reduce to six
-one-key programs. CRuby distinguishes two arithmetic failures from
-four observations of key presence. The [experiment log](EXPERIMENTS.md)
-and [stand-alone example](test/steep) keep the results reproducible.
+**What changed.** The core audit checks declarations in the imported
+model and executable. The external suite keeps pinned Steep and RBS::Test
+results separate. Planted proof holes and changed observations failed
+locally. See the [experiment log](EXPERIMENTS.md).
 
-**Next action.** Protect the full path from Lean to Ruby. Automate
-the proof audit, example checks and CLI corpus. Keep pinned external
-observations identifiable separately from failures of the formal model.
+**Next action.** Decide substitution for integer and string literals,
+their base types and unions. Work with all integers and strings, including
+values that do not appear in either expression. Prove that a finite set
+of observations suffices. Keep the existing record checker stable until
+the scalar inclusion and witness theorems are in place.
 
-**Exit test.** A changed diagnostic or a missing negative control must
-fail the relevant check with a useful explanation. A proof hole must
-fail the audit. Test the checks locally before running them in CI.
+**Exit test.** Check that a union of finitely many literals does not
+cover its base type, even if it contains every previous sample. Check
+reordering, redundant members and nested unions. Every negative answer
+needs a value in the source and outside the target.
 
-**Then decide.** With this baseline, use the same scalar observations
-to compare union and literal types. Prioritize a failing real RBS example
-if evidence points to a larger gap in the current fragment.
+**Then decide.** Compare with parsed RBS and actual checker calls before
+putting this algebra inside records. If a new constructor can make a
+source uninhabited, revisit the row witness construction first.
 
 ## Route to a usable checker
 

@@ -1,0 +1,24 @@
+import Lean.Util.CollectAxioms
+import Lean.Elab.Command
+import Main
+
+open Lean
+
+-- Check the kernel declarations loaded by the executable. Module ownership
+-- includes private helpers and declarations outside namespace Rbs.
+run_cmd do
+  let env ← getEnv
+  let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
+  -- A deleted result must not silently shrink the set of verified claims.
+  for claim in #[``Rbs.checkSpec_iff, ``Rbs.failure_iff, ``Rbs.Multi.verdict_spec,
+                 ``Rbs.Alignment.input_error_iff, ``Rbs.Alignment.aligned_unique,
+                 ``Rbs.Alignment.aligned_field, ``Rbs.Alignment.verdict_iff,
+                 ``Rbs.Alignment.verdict_witness] do
+    let some (.thmInfo _) := env.find? claim | throwError "Missing theorem {claim}"
+  for mod in env.header.moduleNames, data in env.header.moduleData do
+    unless mod == `Main || (`Rbs).isPrefixOf mod do continue
+    for decl in data.constNames do
+      let unexpected := (← collectAxioms decl).filter fun a => !allowed.contains a
+      unless unexpected.isEmpty do
+        logError m!"{mod}: {decl} depends on forbidden axioms {unexpected}"
+    logInfo m!"{mod}: audited {data.constNames.size} declarations"

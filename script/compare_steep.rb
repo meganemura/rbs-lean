@@ -7,6 +7,10 @@ require "open3"
 require "tmpdir"
 require "yaml"
 
+CHECK_BASELINE = !!ARGV.delete("--check")
+require_relative "../test/observations/baseline" if CHECK_BASELINE
+abort "Usage: ruby script/compare_steep.rb [--reduce] [--check]" unless [[], ["--reduce"]].include?(ARGV)
+
 TYPES = [true, false].product([false, true]).map do |required, nullable|
   { required:, nullable: }
 end
@@ -67,6 +71,7 @@ def steep(cases, probes: {})
     end
     # A known negative control prevents a skipped file from looking all green.
     abort "Missing nullable-to-Integer control diagnostic" unless rejected.include?("1to0")
+    Baseline.steep!(cases, rejected) if CHECK_BASELINE
     if block_given?
       # Execute the very same generated file that Steep just checked.
       shop = Module.new
@@ -93,6 +98,7 @@ cases = groups.values.flatten
 results = oracle(cases).to_h { |r| [r.fetch("id"), r] }
 rejected = steep(cases)
 puts "Steep 2.1.0, RBS 4.2.0, Prism 2.1.0"
+expected_counts = { "one key" => [16, 3], "two keys" => [256, 63], "one key involving String" => [48, 3] }
 groups.each do |label, group|
   differences = group.count do |c|
     result = results.fetch(c[:id])
@@ -102,6 +108,9 @@ groups.each do |label, group|
     puts "#{record(c[:source])} -> #{record(c[:target])}: Steep=#{accepted}, " \
          "Lean=#{result['ok']}, witness=#{JSON.generate(result['witness'])}"
     true
+  end
+  if CHECK_BASELINE && [group.size, differences] != expected_counts.fetch(label)
+    abort "Changed oracle corpus for #{label}: #{differences} differences in #{group.size}"
   end
   puts "#{label}: #{differences} differences in #{group.size} cases."
 end
@@ -165,6 +174,7 @@ if ARGV == ["--reduce"]
     abort "irreducible #{pair.inspect}" if matches.empty?
     matches
   end.uniq
+  abort "expected six reduced cases" if CHECK_BASELINE && minimized.size != 6
   replay(minimized, answers)
   puts "Reduced #{pairs.size} pairs to #{minimized.size} distinct one-key cases."
 end

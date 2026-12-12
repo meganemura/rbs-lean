@@ -1,0 +1,12 @@
+#!/bin/sh
+# This gate needs Lean and Ruby only. The pinned checker comparisons run separately.
+set -eu
+cd "$(dirname "$0")/.."
+
+lake build
+lake env lean script/Audit.lean
+for example in test/*.lean; do
+  echo "Checking $example"
+  lake env lean -DwarningAsError=true "$example"
+done
+ruby test/cli.rb

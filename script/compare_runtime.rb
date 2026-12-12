@@ -9,6 +9,10 @@ require "open3"
 require "rbs"
 require "rbs/test"
 
+check_baseline = !!ARGV.delete("--check")
+require_relative "../test/observations/baseline" if check_baseline
+abort "Usage: ruby script/compare_runtime.rb [--check]" unless ARGV.empty?
+
 env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
 check = RBS::Test::TypeCheck.new(self_class: Object, builder: RBS::DefinitionBuilder.new(env: env),
                                   sample_size: nil, unchecked_classes: [])
@@ -33,9 +37,11 @@ differences = cases.count do |c|
   if required && !nullable && !row.empty?
     abort "failed required control" unless runtime == row[:id].is_a?(Object.const_get(name))
   end
+  Baseline.runtime!(name, required, nullable, row, runtime) if check_baseline
   next false if runtime == accepts
 
   puts "#{text} with #{row.inspect}: RBS::Test=#{runtime}, Lean=#{accepts}"
   true
 end
 puts "RBS::Test #{RBS::VERSION}: #{differences} differences in #{cases.size} value checks."
+abort "expected eight runtime differences" if check_baseline && differences != 8

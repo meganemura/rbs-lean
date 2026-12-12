@@ -25,5 +25,7 @@ end
 raise "argument hook missing" unless outcome(:required, { id: "s" }) == :rejected
 raise "valid control failed" unless outcome(:required, { id: 0 }) == :accepted
 [[:optional, { id: nil }], [:optional, { id: "s" }], [:nullable, {}]].each do |method, row|
-  puts "#{method}(#{row.inspect}) #{outcome(method, row)}"
+  result = outcome(method, row)
+  puts "#{method}(#{row.inspect}) #{result}"
+  abort "RBS::Test hook changed for #{method} with #{row.inspect}" if ARGV == ["--check"] && result != :accepted
 end
