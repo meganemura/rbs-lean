@@ -1055,6 +1055,10 @@ The command exits with status 1 and gives a counterexample. Starting with `xs = 
 
 See the [array experiments](ARRAYS.md) for reads, appends, indexed writes and the limits of the length proof.
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 [Japanese](README.ja.md)

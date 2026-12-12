@@ -923,3 +923,7 @@ bundle exec ruby script/generic_array.rb assign 'Array[Integer]' 'Array[Integer]
 たとえば、確認後に `xs.clear` を呼ぶと、先ほどの長さを前提にできません。
 
 読み取り、末尾への追加、インデックスを指定した代入、配列の長さに関する証明の範囲は[配列の実験](ARRAYS.md)を参照してください。
+
+## ライセンス
+
+[MIT](LICENSE)
