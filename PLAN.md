@@ -9,28 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Forwarding explicit imports in Sorter#run recovered
-three bundled method types. A separate class deletion experiment found
-that the same wildcard directive can acquire a different binding when
-the set of declarations changes.
+**What changed.** On both RBS versions only three of ten edits kept the
+same declared target. On 4.3.0 a deleted class can still appear in a
+method type returned by DefinitionBuilder. A preliminary CLI check
+caught that reference but accepted a wildcard switching its target.
 
-**Next action.** Compare effective bindings before and after deleting a
-class from a wildcard namespace. Include a competing top-level type and
-overlapping renamed imports in both orders. Reuse the lookup result
-in a regression case shared with the refactoring experiment.
+**Next action.** Compare the validation command with the per-reference
+check in the same environments. Include a dangling explicit import
+which no method uses. Record map construction failures separately from
+errors in a referenced type.
 
-**Claim and risk.** For a fixed suffix, preserving a reference depends
-on the selected head after expanding imports in order and applying
-fallback. A matching path may still denote a missing declaration. An
-empty namespace can also fail while building the import map.
+**Claim and risk.** Even if every referenced type resolves to a declared
+path after the edit, changing which path a relative name selects can
+invalidate a caller. Requiring unused explicit imports to stay valid
+is an additional edit policy. Specify which checks need both snapshots.
 
-**Exit test.** Check the effective imports, resolved method types and
-existence of their targets separately. Exercise RBS 4.2.0 and 4.3.0
-with a sibling class present and after the last child disappears.
-Record which checks run in the pinned bundle.
+**Exit test.** For both pinned versions identify the edits that validate
+successfully while changing a referenced target. Exercise a successful
+control, an absent target, an unused explicit import and an empty
+wildcard. Separate the Lean assumptions about successful validation
+from the empirical behavior of the actual CLI.
 
-**Then decide.** Prioritize a reusable edit precondition based on the
-observed failure modes and the evidence the refactoring tool can supply.
+**Then decide.** Prioritize a minimal check of before/after input for
+the remaining gaps, coordinating the fixture and scope with the
+refactoring experiment.
 
 ## Parallel experiment on mutable tuples
 

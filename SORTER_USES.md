@@ -93,3 +93,97 @@ bundle exec ruby script/sorter_uses.rb --source
 lake build Rbs.SorterUses
 lake env lean -DwarningAsError=true test/SorterUses.lean
 ```
+
+## When the directives stay unchanged
+
+Consider a class deletion with this signature. The referenced name is
+the head of the optional return type in `Kept#value`.
+
+```rbs
+use Lib::*
+
+module Lib
+  class Other
+  end
+  class Gone
+  end
+end
+
+class Gone
+end
+
+class Kept
+  def value: () -> Gone?
+end
+```
+
+Delete only `Lib::Gone`. The same text `Gone?` now resolves to
+`::Gone?` because the wildcard has one fewer child. A tool comparing
+only the directives or the unqualified return type can miss this edit.
+
+[The probe](script/use_map.rb) builds fresh environments for five
+directive lists, each with both children, only `Other`, and no children.
+The following table shows the effective head. Here `alias` abbreviates
+`use Lib::Other as Gone` and `*` denotes `use Lib::*`. The last matching
+clause wins. A dagger marks a selected path with no class declaration.
+
+| Directives in order | Both children | Only Other | No children, 4.2.0 | No children, 4.3.0 |
+| --- | --- | --- | --- | --- |
+| `*` | `::Lib::Gone` | `::Gone` | KeyError | `::Gone` |
+| alias, `*` | `::Lib::Gone` | `::Lib::Other` | KeyError | `::Lib::Other` † |
+| `*`, alias | `::Lib::Other` | `::Lib::Other` | KeyError | `::Lib::Other` † |
+| `use Lib::Gone` | `::Lib::Gone` | `::Lib::Gone` † | `::Lib::Gone` † | `::Lib::Gone` † |
+| none | `::Gone` | `::Gone` | `::Gone` | `::Gone` |
+
+RBS 4.2.0 raises `KeyError` when expanding a wildcard with no direct
+children. RBS 4.3.0 skips the empty expansion. For the explicit
+`use Lib::Gone` example with the class removed, building the instance
+definition raises `RBS::NoTypeFoundError` on 4.2.0. On 4.3.0 it returns
+`() -> ::Lib::Gone?` even though the class is absent. This observation
+concerns `DefinitionBuilder#build_instance` alone. The separate
+`rbs validate` command checks the referenced type.
+
+Per version, three of ten edits preserve this reference. Removing
+`Lib::Gone` while keeping `Lib::Other` works with the alias last.
+Without imports, both deletions preserve the global reference.
+
+### What Lean checks
+
+[UseMap.last_match](Rbs/UseMap.lean) proves that forward updates give
+the last applicable binding or the ordinary fallback. The input to
+[UseMap.acceptable_iff](Rbs/UseMap.lean) is a pair of snapshots for
+one relative head with a common suffix. Each snapshot records ordered
+groups of bindings, a possible fallback for that head, the known paths
+and the policy for an empty group. A singleton group represents an
+explicit import and a group of direct children represents a wildcard.
+Names within one group are unique. The executable check accepts exactly
+when both maps build, the selected heads agree, and the full path exists
+on both sides. It also rejects two identical missing targets.
+
+[The test](test/method/use_map.rb) compares the real `UseMap` lookup,
+fallback, declaration inventory and method type against the expected
+table. It generates closed Lean examples using the observed bindings and
+checks them in the kernel. Marking a deleted target as present while
+leaving the inventory unchanged must make Lean reject the examples.
+[Additional cases](test/UseMap.lean) cover a missing nested suffix.
+
+The proof takes wildcard expansion, fallback, inventory, the empty
+group policy and their extraction as inputs. The experiment restricts
+the return type to `Gone?` and the inventory to the three possible class
+paths. It does not establish class identity across renames, check unused
+directives, compare class bodies or certify all references in a file.
+
+### Run both versions
+
+The observation bundle checks 4.2.0. The shop job uses the pinned
+refactoring checkout's bundle for 4.3.0. From the repository root, with
+both bundles installed and `TYDY` set to that checkout, run
+
+```sh
+lake build Rbs.UseMap
+BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby test/method/use_map.rb
+BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/use_map.rb
+```
+
+With either bundle, `bundle exec ruby script/use_map.rb` prints the
+observed snapshots and `--lean` prints the generated Lean examples.

@@ -1127,3 +1127,24 @@ With a sibling declaration still in scope, deleting `Lib::Gone` left
 `use Lib::*` unchanged but switched the result of `Kept#value` from
 `::Lib::Gone?` to `::Gone?` in a separate probe. Test the effective
 binding and target existence in both environments next.
+
+## Fifty-fourth review • 2026-12-12
+
+[Wildcard imports](SORTER_USES.md#when-the-directives-stay-unchanged)
+made the declaration inventory part of name resolution. The same
+`use Lib::*` text yielded different bindings before and after deleting
+`Lib::Gone`. An explicit alias written after the wildcard overrode it.
+When written first it became visible only after the deletion.
+
+Both RBS 4.2.0 and 4.3.0 preserved three of ten edits across fifteen
+environments each. The versions differ in how failures appear. Empty
+expansion raised KeyError on 4.2.0 and contributed no binding on 4.3.0.
+For an explicit import of a deleted type, 4.3.0 still built the original
+method type while 4.2.0 raised NoTypeFoundError.
+
+Lean verifies the last applicable binding and requires both build
+success and a shared existing target. Both pinned bundles recheck the
+observed snapshots and reject a planted success on a deleted target.
+The extractor supplies the clause expansion and declaration inventory.
+Only the queried path is checked. The next experiment asks which of
+these conditions the validation command already enforces.

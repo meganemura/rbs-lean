@@ -1117,6 +1117,13 @@ two names unresolved in RBS 4.2.0. Forwarding the directives preserved
 all three method types. Lean characterizes when dropping an explicit
 binding preserves a reference under fixed fallback lookup.
 
+[An unchanged wildcard import](SORTER_USES.md#when-the-directives-stay-unchanged)
+can silently redirect `Gone?` from `::Lib::Gone?` to `::Gone?` when a
+class is deleted. A later explicit alias can override the wildcard.
+Across ten edits on each of RBS 4.2.0 and 4.3.0, three kept the same
+existing target. Lean checks ordered lookup and target existence in
+both environments.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

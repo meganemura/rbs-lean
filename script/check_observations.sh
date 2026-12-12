@@ -72,3 +72,4 @@ ruby -S bundle exec ruby script/compare_arrays.rb
   ruby -S bundle exec ruby replay.rb
   ruby -S bundle exec ruby replay.rb --hook
 )
+ruby -S bundle exec ruby test/method/use_map.rb
