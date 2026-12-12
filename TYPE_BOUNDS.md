@@ -897,3 +897,72 @@ bundle exec ruby test/method/type_argument_span.rb
 ```
 
 Use `--lean` to inspect the projected endpoint and substring checks.
+
+## Which call owns an explicit type argument comment?
+
+[The ownership probe](script/type_argument_owner.rb) inventories
+`# $` comments and eligible call selectors with Prism.
+It compares the comment line and the name, line and character column
+of the receiving selector with the `:tapp` nodes that Steep inserts.
+All 8 comments in the 109 installed RBS 4.2.0 Ruby files and all 36 in
+the 142 Steep 2.1.0 Ruby files had one observed owner. Nine separate
+controls include a chained send, safe navigation, a selector after a
+multibyte literal and a detached comment. A comment on the line of
+`outer(inner())` goes to `outer`.
+With `one(); two()` on one line the same comment goes to both siblings.
+
+### Editing RBS::Buffer#lines
+
+The probe extracts the installed method and the signatures of its
+fields from RBS 4.2.0, and compares these source variants with both
+checkers. The extra `keep` method returns its input and has signature
+`[A] (A) -> A`.
+
+| Variant | Steep's observed owner | Steep's body type | Diagnostics from Steep and Scarp |
+| --- | --- | --- | --- |
+| Installed brace block | `map` | `Array[String]` | None |
+| `do` block with comment at `map` | `map` | `Array[String]` | None |
+| `do` block with comment after `end` | None | `Array[String]` | None |
+| `keep` on an earlier line than the annotated `map` | `map` | `Array[String]` | None |
+| `keep(map(...))` on the annotation line | `keep` | `String` | Argument and method body mismatches |
+| Block with an integer fallback and an annotated `map` | `map` | `Array[String]` | Block body mismatch |
+| Same fallback with comment after `end` | None | `Array[String \| Integer]` | Method body mismatch |
+
+The last two variants store the result of `map` in a local before
+returning it, so the method's return contract cannot supply the same
+block context as the explicit type argument.
+Each tested reformat retains the text `# $ String`.
+CRuby runs the extracted methods on subclasses of the installed
+`RBS::Buffer`. All seven produce the same answers for an empty
+buffer, a multibyte buffer with a trailing newline and an ordinary
+nonempty buffer. A deliberately overridden out-of-range `ranges`
+makes the original fallback raise and both integer fallbacks fail at
+the consumer's `upcase`, wherever the comment attaches.
+
+### Proof and known boundaries
+
+[TypeArgumentOwner](Rbs/TypeArgumentOwner.lean) proves that an eligible
+selector on the comment line owns the comment exactly when no eligible
+ancestor on that line consumes it. The preservation check compares all
+owner positions. The replay uses measured selector coordinates for the
+installed sources and stable method names for the local variants, which
+contain distinct selector names. The test replaces the measured owner
+`keep` with the stale `map` observation and requires Lean to reject it.
+
+The projection models ordinary selectors. In four other measured
+controls Steep skipped a selector that was physically on the comment
+line. These are calls inside multiline `Data.define` and `Struct.new`
+arguments, a default argument on the method header's last line and a
+superclass expression. The tests replay these disagreements explicitly.
+The proof takes eligible selectors and paths as inputs. The Ruby
+comparison checks their projection on the installed corpus and does
+not establish the parser correspondence for arbitrary Ruby syntax.
+
+```sh
+lake build Rbs.TypeArgumentOwner
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_owner.rb
+bundle exec ruby test/method/type_argument_owner.rb
+```
+
+Use `--lean` on the probe to print the replay.

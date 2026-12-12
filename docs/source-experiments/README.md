@@ -272,6 +272,13 @@ file. It caught all 14 invalid calls, including six missed by the
 installed parser. Lean checked 52 ranges, including an emoji followed
 by a comma inside a literal.
 
+[Ownership of explicit type arguments](../../TYPE_BOUNDS.md#which-call-owns-an-explicit-type-argument-comment)
+compares the receiving selector coordinates for 44 installed comments.
+One reformat of RBS::Buffer#lines detached the annotation and another
+retargeted it to an enclosing call. Lean compares the owner lists.
+Four further controls expose traversal rules outside the ordinary
+selector projection.
+
 ---
 
 [Japanese](README.ja.md)

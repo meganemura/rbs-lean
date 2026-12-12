@@ -9,33 +9,38 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tuple parsing followed by checking original ranges
-recovered six missing Steep errors. A newline before the synthetic
-closing bracket handled comments after a type. Lean checked the range
-projection, given the intended annotation and individual type spans.
+**What changed.** The Prism and Steep comparison agreed on all 44
+installed type application comments. Reformatting RBS::Buffer#lines
+could preserve its argument, detach it or retarget it to an enclosing
+call. Both checkers rejected the retargeting while CRuby retained the
+original result. The Lean replay compared the ordered owner lists.
 
-**Shared with tydy.** Use a newline before the inserted closing bracket
-to keep trailing comments separate. Compare the resolved entries and
-the owning call. A preserved comment can still affect a different call
-after the expression moves.
+**Shared with tydy.** A single comment can apply to two sibling calls
+and attach only to the outer call for nested selectors on the same
+line. Compare owner positions as well as the resolved type list.
+Changing the shape of a call with a block can also erase or detach
+the annotation.
 
-**Next action.** Measure type application comments in the installed
-RBS and Steep Ruby sources. Compare a comment inventory with Steep's
-association between the type list and the call expression. Select a
-real call to test with a source edit.
+**Next action.** Specify when a candidate selector is skipped before
+ownership is tested. Four boundary controls in this run exposed
+different traversal rules for Data and Struct arguments, method
+defaults and class headers. Start with the Data and Struct controls.
 
-**Claim and risk.** A correct list of arguments and accurate ranges
-protect only one part of a type application. An edit can retain the
-comment and still change its attachment. Calls in chains and block
-expressions need a precise notion of which send owns a comment.
+**Claim and risk.** Steep erases the explicit argument comment at
+certain interior lines even when it can identify a matching selector.
+Treating every selector as eligible misidentifies the owning call.
+An outer call can also consume the comment before the nested special
+form is visited, so globally masking the line may be too strong.
 
-**Exit test.** Count actual comments and identify their receiving calls
-by source positions. Verify the list projection separately. Compare
-an edit preserving the association with one losing or changing it.
-Check whether the resulting types and downstream diagnostics change.
+**Exit test.** Compare first, interior and last lines of both special
+forms, ordinary methods with the same names and an enclosing selector.
+Replay the scope of a comment deletion independently. Preserve the
+44 corpus observations and require the current ordinary-selector model
+to disagree on the existing boundary controls.
 
-**Then decide.** Use the observed attachment failure or the first
-unsupported real form to choose a minimal regression for edits.
+**Then decide.** Use the observed propagation of removed comments
+to choose whether to model the method and class header cases in
+the same representation.
 
 ## Parallel experiment on mutable tuples
 

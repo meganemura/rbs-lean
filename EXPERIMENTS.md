@@ -1406,3 +1406,18 @@ document where the candidate falls back to Steep's installed parser.
 This comparison assumes the intended annotation already belongs to the
 call being checked. Next trace that association in actual public library
 sources and at a call moved by an edit.
+
+## Ownership of explicit type arguments
+
+[Prism and Steep](TYPE_BOUNDS.md#which-call-owns-an-explicit-type-argument-comment)
+agreed on receiving selector coordinates for 44 installed comments.
+The [Lean model](Rbs/TypeArgumentOwner.lean) follows the first
+eligible selector on each subtree and checks the entire owner list.
+RBS::Buffer#lines provided an actual annotation and method contract.
+The same comment moved from map to keep after joining their lines
+and disappeared after a multiline block's closing end. The two
+checkers reported the retargeted call even though CRuby preserved
+the result. A stale observed owner was rejected in Lean. Four
+additional controls showed where the ordinary-selector projection
+is insufficient, including the interior of Data.define and
+Struct.new arguments. The next iteration investigates those guards.
