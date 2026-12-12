@@ -179,3 +179,78 @@ runtime observations are trusted. The theorem concerns access decisions
 under those rules. Preservation of concrete signatures and alias links
 is a test result. An explicit public modifier may still change written
 bytes even when visibility agrees.
+
+## Emitting only necessary modifiers
+
+The corrected candidate makes every attribute's visibility explicit.
+A smaller edit to the output can omit a modifier if the declaration
+already has the intended visibility at its new position.
+
+* For a singleton attribute, the default in the model is public.
+* For an instance attribute, use the last visibility marker before
+  that output position, starting at public.
+
+The [local candidate](script/minimal_visibility.rb) carries the corrected
+value through the buckets and makes this choice while emitting each
+attribute. It reads `current_visibility` immediately before the instance
+attribute section. An unconditional public default would get the private
+singleton section example wrong.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/minimal_visibility.rb
+bundle exec ruby script/minimal_visibility.rb --source
+bundle exec ruby script/minimal_visibility.rb --proof | cmp - test/MinimalVisibility.lean
+lake env lean test/MinimalVisibility.lean
+bundle exec ruby test/method/minimal_visibility.rb
+```
+
+In [SorterVisibility](Rbs/SorterVisibility.lean), `modifier_iff` gives
+the exact condition for an explicit or absent modifier to represent
+the desired access. `minimal_iff` proves uniqueness when the modifier
+must also be absent whenever omission is correct. `minimal_aliases`
+applies this rule to the target and its aliases under the previous
+assumptions. Minimality concerns the presence of a modifier at one
+site. There is no claim of a globally shortest file.
+
+The [Lean replay](test/MinimalVisibility.lean) checks the output decisions
+for the 30 attribute examples. Of these, 18 omit a redundant modifier,
+nine keep private and three keep public. All 80 access decisions in the
+34 fixtures agree with the input, including the ordinary method controls.
+
+### The installed signature corpus
+
+The [test](test/method/minimal_visibility.rb) compares the original sorter
+and the two corrected policies independently on 92 RBS 4.2.0 signature
+files. The two known class alias failures remain present in all versions.
+The byte counts compare each candidate with the original sorter's output
+on the other 90 files.
+
+| Policy | Files with changed output | Attribute methods with changed accessibility relative to the input |
+| --- | ---: | ---: |
+| Original sorter | 0 | 3 |
+| Always explicit | 67 | 0 |
+| Omit redundant modifiers | 1 | 0 |
+
+Only `sig/resolver/type_name_resolver.rbs` differs under the last policy.
+The input declares `all_names`, `aliases` and `cache` on
+`RBS::Resolver::TypeNameResolver` as private. The original sorter makes
+them public. Both corrected candidates preserve the private declarations.
+All three readers can be called with `public_send` on the installed Ruby
+implementation. Preserving a signature's access policy and describing
+the implementation's actual callability are different questions.
+
+The byte comparison uses the raw written signatures. There are two
+important qualifications to the separate DefinitionBuilder comparison.
+
+* The two files that failed to sort stay unchanged. The four environments
+  (input plus three outputs) include 542 attribute methods from successful
+  files and 83 from those unchanged files. The test compares method names,
+  owners, types and visibility for all 625.
+* The original sorter passes only the declarations to the writer.
+  This discards `use` directives in `ast/ruby/comment_block.rbs`,
+  `inline_parser/comment_association.rbs` and `inline_parser.rbs`.
+  Without imports, building definitions can fail on
+  `Declarations::ClassDecl::SuperClass`. The type comparison restores
+  the original imports in each temporary environment. This is a
+  condition of the comparison, outside the visibility proof.

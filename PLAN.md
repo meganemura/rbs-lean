@@ -9,30 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Keeping both attribute annotations and correcting
-the singleton default preserved the 80 observed access decisions. The
-candidate emits explicit modifiers even when the surrounding markers
-already give the intended visibility. A preliminary corpus comparison
-showed many changed files.
+**What changed.** Omitting redundant visibility modifiers kept all
+80 fixture decisions and reduced changed output files from 67 to one.
+Three bundled signatures lost their use directives in the original
+sorter. Type comparisons had to restore imports to build definitions.
 
-**Next action.** Compare the corrected rule with an emission policy
-that writes a modifier only when omission would produce the wrong
-visibility. Check the surrounding marker at the actual emission site.
-Measure written differences on the bundled signatures.
+**Next action.** Isolate the missing directives in the unmodified
+Sorter#run. Trace parser output into the writer, then compare a local
+edit that carries directives alongside the sorted declarations. Keep
+this comparison separate from visibility and alias bucket repairs.
 
-**Claim and risk.** An omitted modifier can be safe for one position
-and incorrect at another. A smaller textual change need not preserve
-access. Keep the existing two class alias failures separate from the
-visibility experiment.
+**Claim and risk.** Reparsed files can be syntactically valid while an
+unqualified type fails to resolve or silently resolves to another type.
+Preserving directive objects is only sufficient under explicit assumptions
+on name lookup, declaration contents and the writer.
 
-**Exit test.** State the necessary and sufficient condition to omit
-a modifier under the model. Compare both policies against the 34
-fixtures. On the bundled signatures distinguish identical bytes,
-changed bytes and failing inputs. Check concrete method contracts
-where the environments can be built.
+**Exit test.** Exercise a missing name and a competing definition.
+Compare resolved names before and after running the sorter on temporary
+files. Check the three bundled use cases without restoring imports by
+hand. Reproduce any remaining unrelated failures separately.
 
-**Then decide.** Evaluate whether any remaining difference concerns
-visibility, ordering, formatting or another piece of the model.
+**Then decide.** Use the observed name lookup difference to choose
+between a wider directive model and a more focused resolution check.
 
 ## Parallel experiment on mutable tuples
 

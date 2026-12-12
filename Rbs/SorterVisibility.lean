@@ -136,4 +136,45 @@ theorem aliases_preserved (singleton : Bool) (markers : List Access) (declared :
       observe (contract singleton markers declared) target aliases :=
   (observe_iff ..).mpr (corrected_compatible singleton markers declared emitted)
 
+/-- Omit the inline modifier exactly when its absence gives the
+desired visibility at this output position. -/
+def minimal (singleton : Bool) (emitted : List Access) (desired : Access) :=
+  if contract singleton emitted none = desired then none else some desired
+
+theorem omit_iff (singleton : Bool) (emitted : List Access) (desired : Access) :
+    contract singleton emitted none = desired ↔
+      (if singleton then pub else scan pub emitted) = desired := by
+  cases singleton <;> rfl
+
+theorem modifier_iff (singleton : Bool) (emitted : List Access)
+    (desired : Access) (modifier : Option Access) :
+    contract singleton emitted modifier = desired ↔
+      modifier = some desired ∨ (modifier = none ∧ minimal singleton emitted desired = none) := by
+  cases modifier with
+  | none => simp [minimal]
+  | some v => cases singleton <;> simp [contract, effective]
+
+/-- Correctness plus omitting every redundant modifier determines the
+policy uniquely. This minimizes the presence of a modifier at one site. -/
+theorem minimal_iff (singleton : Bool) (emitted : List Access)
+    (desired : Access) (modifier : Option Access) :
+    (contract singleton emitted modifier = desired ∧
+      (contract singleton emitted none = desired → modifier = none)) ↔
+      modifier = minimal singleton emitted desired := by
+  rw [modifier_iff]
+  unfold minimal
+  split <;> simp_all
+
+theorem minimal_preserves (singleton : Bool) (emitted : List Access) (desired : Access) :
+    contract singleton emitted (minimal singleton emitted desired) = desired :=
+  ((minimal_iff ..).mpr rfl).1
+
+theorem minimal_aliases (singleton : Bool) (markers emitted : List Access)
+    (declared : Option Access) (target : α) (aliases : List α) :
+    observe (contract singleton emitted
+      (minimal singleton emitted (annotate corrected singleton markers declared))) target aliases =
+      observe (contract singleton markers declared) target aliases := by
+  rw [observe_iff, minimal_preserves]
+  cases singleton <;> rfl
+
 end Rbs.SorterVisibility

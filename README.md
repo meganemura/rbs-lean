@@ -1105,6 +1105,12 @@ as well preserves the 80 tested access decisions. The
 [Lean replay](test/VisibilityEdit.lean) checks which policy works for
 all input and output marker sequences within the three-edit model.
 
+[Omitting redundant modifiers](SORTER_VISIBILITY.md#emitting-only-necessary-modifiers)
+reduces the affected files from 67 to one among 90 successful sorts.
+The proof checks when omission preserves access at a given output
+position. The corpus comparison separately records missing imports
+and the difference between declared and runtime access.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

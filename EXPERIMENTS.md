@@ -1088,3 +1088,22 @@ proof bytes. The proof trusts the mapping from source to policy.
 A preliminary replay on the bundled signatures changed 67 successful
 outputs at the byte level. A public modifier can be redundant. Check
 whether it can safely be omitted in each output context next.
+
+## Fifty-second review • 2026-12-12
+
+[Minimal visibility modifiers](SORTER_VISIBILITY.md#emitting-only-necessary-modifiers)
+are determined by the desired access and the default at the output site.
+Lean proves the unique choice that preserves access and omits a modifier
+whenever possible. The 30 attribute fixtures omitted 18 modifiers and
+kept nine private and three public. All 80 access decisions matched.
+
+Among 90 successful bundled files the always-explicit policy changed
+67 outputs relative to the original sorter. The conditional policy
+changed one. Both kept the three private TypeNameResolver reader
+declarations, though public_send can access all three in CRuby.
+
+DefinitionBuilder compared 542 methods from the sorted files and 83
+from the two unchanged files that hit the class alias failure. The raw
+output comparison exposed missing use directives in three signatures.
+Type resolution was compared with those imports restored. Investigate
+their omission independently next.

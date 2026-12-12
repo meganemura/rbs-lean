@@ -90,7 +90,7 @@ module SorterVisibility
     end
   end
 
-  def sort(input, klass: RBS::Sorter)
+  def sort(input, klass: RBS::Sorter, &check_emission)
     annotated = buckets = nil
     sorter = klass.new(Pathname("."))
     trace = TracePoint.new(:return) do |event|
@@ -104,8 +104,15 @@ module SorterVisibility
       xs.any? { _1.respond_to?(:name) && _1.name == :f }
     }.to_a, "target bucket")
     stored = locate(values)
-    raise "wrong emitted node" unless stored.equal?(locate(result.members))
-    [result, { markers: markers(input.members), inline: locate(input.members).visibility,
+    written = locate(result.members)
+    observed = {}
+    if check_emission
+      check_emission.call(stored, written, markers(result.members))
+      observed[:written] = written.visibility
+    else
+      raise "wrong emitted node" unless stored.equal?(written)
+    end
+    [result, { **observed, markers: markers(input.members), inline: locate(input.members).visibility,
                annotated: locate(annotated).visibility, bucket: key, stored: stored.visibility,
                private_singletons: !buckets[:private_singleton_methods].empty?,
                public_instances: !buckets[:public_instance_methods].empty?, emitted: markers(result.members) }]
@@ -142,11 +149,11 @@ module SorterVisibility
     end
   end
 
-  def report(klass: RBS::Sorter)
+  def report(klass: RBS::Sorter, &check_emission)
     rows = cases
     source = rows.map { declaration(_1) }.join
     inputs = RBS::Parser.parse_signature(source).last
-    results = inputs.map { sort(_1, klass:) }
+    results = inputs.map { sort(_1, klass:, &check_emission) }
     out = StringIO.new
     RBS::Writer.new(out: out).write(results.map(&:first))
     reparsed = RBS::Parser.parse_signature(out.string).last
@@ -156,7 +163,7 @@ module SorterVisibility
       stage = results[i].last
       emitted = reparsed.fetch(i)
       raise "writer changed visibility" unless markers(emitted.members) == stage[:emitted] &&
-                                               locate(emitted.members).visibility == stage[:stored]
+                                               locate(emitted.members).visibility == stage.fetch(:written, stage[:stored])
       a, b = before[i], after[i]
       runtime(row, a)
       raise "signature changed" unless a.transform_values(&:last) == b.transform_values(&:last)
