@@ -820,3 +820,23 @@ The generator supplies the argument origins. The same output cannot
 authenticate an edit history. A verifier taking actual before and after
 files should expose ambiguous histories while still checking the
 concrete property.
+
+## Thirty-ninth review • 2026-12-12
+
+[File replay](GENERIC_READERS.md#rechecking-files-and-proof-scope)
+checks all 64 permitted output variants against an actual pair of
+signature files. It independently compares the resolved reader types
+and the order choices each pair admits. Lean returned every compatible
+order in 108 projections and rejected an unrelated change.
+
+A concrete proof of the equal-argument control replayed on both
+byte-identical outputs. The check reported GlobalEntry as ambiguous.
+The omission record failed the all-arguments criterion while preserving
+the concrete types. The coordinated operation reproduced the committed
+[proof file](test/SingleEntryProof.lean). Changed inputs, contradictory
+orders, altered proofs and a scope mismatch failed verification.
+
+The current verifier trusts Ruby to discover the seven pairs of source
+spans, reassemble the edited files and compare unmodified text. The
+enumeration cost doubles per additional use site. Check how much of
+that boundary a per-site check can cover before expanding the corpus.

@@ -32,3 +32,15 @@ rows = out.lines.map { JSON.parse(_1) }
 abort out unless status.success? && rows.size == bad.size + 1 && rows.pop.fetch("ok") &&
                  rows.all? { _1.keys.sort == %w[error id] }
 puts "Passed #{queries.size} reader reorder checks and #{bad.size} invalid requests."
+
+without_history = queries.map { _1.except(:origins) }
+oracle(without_history, "--reader-swap").zip(without_history).each do |row, query|
+  compatible = orders.select { query[:before].values_at(*_1) == query[:after] }
+  abort row.inspect unless row["possible"].sort == compatible.sort && row["ok"] == compatible.include?([1, 0]) &&
+    !row.key?("universal")
+end
+unexpected = base.except(:origins).merge(after: %w[Unrelated Type])
+out, status = Open3.capture2(File.expand_path("../.lake/build/bin/rbs-check", __dir__), "--reader-swap",
+                            stdin_data: JSON.generate(unexpected) + "\n")
+abort out unless status.success? && JSON.parse(out).keys.sort == %w[error id]
+puts "Reconstructed all possible orders for #{without_history.size} file projections and rejected an unrelated edit."

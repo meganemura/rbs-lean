@@ -9,28 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Reordering the two formals and all six subclasses
-preserved both inherited readers in the real RBS files. When the two
-actual arguments are the same, the output bytes do not determine which
-operation occurred.
+**What changed.** File verification reports concrete reader changes
+and ambiguous orders independently of the specified operation. It
+checks the source bytes by enumerating all 64 permitted combinations
+for these six child declarations. Ruby still supplies and checks the
+source spans and unchanged text.
 
-**Next action.** Recheck an actual pair of signature files. For each
-child determine the possible argument orders consistent with those files.
-Bind a replayable Lean proof to the concrete reader comparison. Separate
-any stronger assertion that depends on a supplied edit record.
+**Next action.** Investigate checking the per-site source substitutions
+and the preservation of surrounding text in Lean. Retain the existing
+byte enumeration as an independent oracle for the bounded example.
 
-**Claim and risk.** Concrete lookup and substitution can be compared
-from parsed signatures. A file comparison cannot identify an operational
-history when multiple orders give the same result. The checker must
-avoid claiming that an arbitrary operation is safe for all future inputs.
+**Claim and risk.** Each site can be checked separately if the spans
+cover the two inputs in order and the non-edited regions match. Edits
+can move later offsets. A verifier that reuses old offsets or compares
+only resolved types could miss a change elsewhere.
 
-**Exit test.** Recheck the coordinated edit, an omitted child and the
-equal-argument pair. Require an explicit ambiguous case. Reject stale
-proofs, unexpected changes and contradictory origin records. Keep the
-proof scope to the inherited readers and the accepted two-slot rewrite.
+**Exit test.** Compare the independent check with all 64 accepted edit
+choices and the equal-argument control. Reject changed surrounding bytes,
+missing sites and contradictory evidence. Explicitly retain parser and
+name-resolution assumptions.
 
-**Then decide.** Review which source facts still rely on trusted
-extraction before extending the supported edits.
+**Then decide.** Assess the value of checking more source evidence
+against moving to another real RBS or Steep use case.
 
 ## Parallel experiment on mutable tuples
 

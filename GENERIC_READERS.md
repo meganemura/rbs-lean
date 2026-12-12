@@ -174,3 +174,96 @@ or a malformed layout give an input error. The proof is limited to
 the two inherited reader substitutions under a common owner. It does
 not establish compatibility of constructors, other generic uses or
 arbitrary edits to the RBS files.
+
+## Rechecking files and proof scope
+
+[The verifier](script/verify_reader_swap.rb) accepts the exact RBS
+4.2.0 `environment.rbs` above or its equal-argument control as input.
+The other file must match a reversal of the two formals and one of the
+64 combinations of leaving or exchanging the actual arguments at the
+six child sites. All other bytes must stay fixed. This deliberately
+bounded check rejects a changed comment, a different superclass or
+an unrelated edit.
+
+Generate the examples in a fresh directory. The command writes
+signatures and a JSON order record for each generated edit.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+out=$(mktemp -d)
+d="$out/files"
+bundle exec ruby script/reader_swap.rb "$d" > "$out/report.json"
+v=script/verify_reader_swap.rb
+before="$d/original.rbs"
+after="$d/original_coordinated.rbs"
+orders="$d/original_coordinated.json"
+```
+
+### Compare the two signatures
+
+```sh
+bundle exec ruby "$v" check "$before" "$after"
+bundle exec ruby "$v" check "$d/equal_control.rbs" "$d/equal_control_coordinated.rbs"
+```
+
+With two files, `scope` is `concrete`. The verifier reports every changed
+reader and the possible argument orders for each subclass. In the
+second command, `changed` is empty and `ambiguous` contains
+`::RBS::Environment::GlobalEntry`. The orders `[0,1]` and `[1,0]` both
+match. There is no claim about which operation happened.
+
+The byte comparison is independent of the type check. The verifier
+rebuilds each projected signature using RBS::DefinitionBuilder and
+compares it with Lean. For these accepted inputs, the orders permitted
+by the bytes must agree with the orders computed from the resolved
+types. [ReaderSwap.ambiguous_iff](Rbs/ReaderSwap.lean) proves exactly
+when both orders are possible for a given type pair.
+
+### Issue and verify a concrete proof
+
+```sh
+bundle exec ruby "$v" issue "$before" "$after" > "$out/concrete.lean"
+bundle exec ruby "$v" verify "$before" "$after" "$out/concrete.lean"
+```
+
+Each child has a theorem about compatible orders and another about the
+preservation of both concrete reader results. The equal-argument control
+also admits a concrete proof despite its ambiguity.
+
+### Include a specified operation
+
+```sh
+bundle exec ruby "$v" issue "$before" "$after" "$orders" > "$out/operation.lean"
+bundle exec ruby "$v" verify "$before" "$after" "$out/operation.lean" "$orders"
+lake env lean -DwarningAsError=true test/SingleEntryProof.lean
+```
+
+With a complete order record, `scope` is `operation`. The
+[checked-in example](test/SingleEntryProof.lean) includes six additional
+pairs of theorems. Each pair verifies that the specified operation
+produces the edited arguments and preserves both readers for **every**
+argument pair. The verifier checks consistency of the record. The
+meaning of an externally supplied record remains conditional on its
+accuracy. A matching hash cannot authenticate a historical operation.
+
+These two checks intentionally exit 1 for different reasons.
+
+```sh
+bundle exec ruby "$v" check "$before" "$d/original_missed_GlobalEntry.rbs"
+bundle exec ruby "$v" check "$d/equal_control.rbs" "$d/equal_control_missed_GlobalEntry.rbs" "$d/equal_control_missed_GlobalEntry.json"
+```
+
+The first reports `changed` with two affected readers. The second reports
+`not_universal` with no concrete type change. Malformed or contradictory
+input exits 2. A proof that differs from regeneration exits 1. Successful
+checks exit 0.
+
+### Trust boundary
+
+The file adapter checks hashes and inventory, enumerates allowed byte
+changes, resolves names and generates Lean declarations. Lean proves
+facts about those projections. Running a generated proof directly checks
+the theorems only. To bind them to the original and edited files, use
+`verify`. It regenerates the proof with file digests, compares every byte
+and runs Lean only on the regenerated source. Changing the record bytes
+requires reissuing an operation proof. The two proof scopes are distinct.

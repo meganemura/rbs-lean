@@ -72,4 +72,29 @@ theorem family_iff (owner x y : String) (ne : x ≠ y) (swapped : ι → Bool)
     | false => exact .inr (h i e)
     | true => exact .inl rfl
 
+/-- Orders compatible with two projected argument lists. This does not
+assert which operation actually occurred. -/
+def possible [DecidableEq α] (before after : α × α) : List Bool :=
+  [false, true].filter fun move => decide (applyEdit move before = after)
+
+theorem possible_iff [DecidableEq α] (before after : α × α) (move : Bool) :
+    move ∈ possible before after ↔ applyEdit move before = after := by
+  cases move <;> simp [possible]
+
+theorem ambiguous_iff [DecidableEq α] (before after : α × α) :
+    false ∈ possible before after ∧ true ∈ possible before after ↔
+      before = after ∧ before.1 = before.2 := by
+  simp only [possible_iff, applyEdit, Bool.false_eq_true, ↓reduceIte]
+  constructor
+  · rintro ⟨rfl, swapped⟩
+    exact ⟨rfl, (congrArg Prod.snd swapped)⟩
+  · rintro ⟨rfl, eq⟩
+    exact ⟨rfl, Prod.ext eq.symm eq⟩
+
+theorem possible_preserves_iff [DecidableEq α] (owner x y : String) (ne : x ≠ y)
+    (before after : α × α) :
+    Preserves owner x y before after ↔ true ∈ possible before after := by
+  rw [preserves_iff _ _ _ ne, possible_iff]
+  exact eq_comm
+
 end Rbs.ReaderSwap

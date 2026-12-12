@@ -607,7 +607,8 @@ private def judgeGenericReader (id : String) (req : Json) : Except String Json :
       ("owner", toJson owner), ("index", toJson i), ("type", toJson t)]
 
 private def judgeReaderSwap (id : String) (req : Json) : Except String Json := do
-  if (← req.getObj?).size != 7 then throw "expected id, owner, parameters, reordered, before, after and origins"
+  let recorded := (← req.getObj?).contains "origins"
+  if (← req.getObj?).size != (if recorded then 7 else 6) then throw "unexpected reader swap fields"
   let owner ← req.getObjValAs? String "owner"
   let [x, y] ← req.getObjValAs? (List String) "parameters" | throw "expected two parameters"
   let reordered ← req.getObjValAs? (List String) "reordered"
@@ -615,14 +616,19 @@ private def judgeReaderSwap (id : String) (req : Json) : Except String Json := d
   let [a, b] ← req.getObjValAs? (List String) "before" | throw "expected two original arguments"
   let [c, d] ← req.getObjValAs? (List String) "after" | throw "expected two edited arguments"
   if [owner, x, y, a, b, c, d].any String.isEmpty then throw "expected nonempty names and arguments"
+  let orders := ReaderSwap.possible (a, b) (c, d)
+  if orders.isEmpty then throw "expected a permutation of existing arguments"
+  let ok := orders.contains true
+  let common := [("id", toJson id), ("ok", toJson ok), ("failed", toJson (if ok then [] else [x, y]))]
+  unless recorded do
+    let options := orders.map fun move => if move then [1, 0] else [0, 1]
+    return Json.mkObj (common ++ [("possible", toJson options)])
   let swapped ← match ← req.getObjValAs? (List Nat) "origins" with
     | [0, 1] => pure false
     | [1, 0] => pure true
     | _ => throw "expected the two argument origins"
   if ReaderSwap.applyEdit swapped (a, b) != (c, d) then throw "inconsistent argument origins"
-  let ok := decide ((c, d) = (a, b).swap)
-  return Json.mkObj [("id", toJson id), ("ok", toJson ok), ("universal", toJson swapped),
-    ("failed", toJson (if ok then [] else [x, y]))]
+  return Json.mkObj (common ++ [("universal", toJson swapped)])
 
 private inductive Mode where
   | readerSwap

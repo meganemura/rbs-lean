@@ -70,11 +70,11 @@ module ReaderSwap
     end
   end
 
-  def compare(before, after, origins)
-    expected = origins.keys.product(%w[name decl]).map { _1.join("#") }.sort
+  def project(before, after, receivers)
+    expected = receivers.product(%w[name decl]).map { _1.join("#") }.sort
     raise "reader inventory changed" unless before.keys.sort == expected && after.keys.sort == expected
     changes = {}
-    queries = origins.map do |receiver, order|
+    queries = receivers.map do |receiver|
       names = %w[name decl].map { "#{receiver}##{_1}" }
       originals, edited = [before, after].map { _1.values_at(*names) }
       [originals, edited].each do |pair|
@@ -91,8 +91,14 @@ module ReaderSwap
         { reader: old[:id], before: old[:type], after: new[:type] }
       end
       { id: receiver, owner: a[:owner], parameters: a[:parameters], reordered: b[:parameters],
-        before: a[:arguments], after: b[:arguments], origins: order }
+        before: a[:arguments], after: b[:arguments] }
     end
+    [queries, changes]
+  end
+
+  def compare(before, after, origins)
+    queries, changes = project(before, after, origins.keys)
+    queries.each { _1[:origins] = origins.fetch(_1[:id]) }
     rows = oracle(queries, "--reader-swap")
     rows.each do |row|
       diff = changes.fetch(row.fetch("id"))
@@ -101,12 +107,16 @@ module ReaderSwap
     { origins:, changed: changes.values.flatten, not_universal: rows.reject { _1.fetch("universal") }.map { _1.fetch("id") } }
   end
 
+  def equal_control(original)
+    a, b = layout(original).fetch("#{SingleEntry::PREFIX}GlobalEntry")
+    replace(original, [[b, a.source]])
+  end
+
   def run(output: nil)
     original = SingleEntry::SIGNATURE.read
     hash = Digest::SHA256.hexdigest(original)
     global = "#{SingleEntry::PREFIX}GlobalEntry"
-    a, b = layout(original).fetch(global)
-    equal = replace(original, [[b, a.source]])
+    equal = equal_control(original)
     Dir.mkdir(output) if output
     files = {}
     summaries = {}
@@ -125,6 +135,7 @@ module ReaderSwap
           edited, origins = edit(text, omit:)
           name = omit ? "missed_#{omit.split('::').last}" : "coordinated"
           key = "#{label}_#{name}"
+          (Pathname(output) + "#{key}.json").write(JSON.pretty_generate(origins) + "\n") if output
           after = record.call(key, edited)
           summaries[key] = compare(before, after, origins)
         end

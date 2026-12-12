@@ -1021,6 +1021,12 @@ edit histories produce the same bytes. [Lean](Rbs/ReaderSwap.lean)
 distinguishes preserving these concrete types from preserving every
 possible pair under the recorded operation.
 
+[Recheck an actual pair of signatures](GENERIC_READERS.md#rechecking-files-and-proof-scope)
+with `script/verify_reader_swap.rb`. It reports ambiguous orders when
+only the files are available. Supplying an order record also checks the
+specified operation for all type arguments. The [example proof](test/SingleEntryProof.lean)
+can be replayed directly with Lean.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

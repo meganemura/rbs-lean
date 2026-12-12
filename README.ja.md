@@ -887,6 +887,11 @@ BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_e
 [Lean](Rbs/ReaderSwap.lean) では、今回の型が保たれる条件と、記録された編集が
 任意の型引数に対して型を保つ条件を分けて証明しました。
 
+[編集前後のシグネチャを再検証する手順](GENERIC_READERS.md#rechecking-files-and-proof-scope)
+では、ファイルだけから更新の有無を判別できないクラスを `ambiguous` に表示します。
+操作記録も渡すと、指定した操作が任意の型引数について型を保つかも確認します。
+[Lean で再検証できる証明ファイル](test/SingleEntryProof.lean) を収録しました。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。
