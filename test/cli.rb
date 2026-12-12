@@ -23,8 +23,40 @@ types.product(types).each_with_index do |((source, before), (target, after)), in
   expected << response
 end
 
+# Compute the product of admitted values for two independent keys.
+# Keep the JSON key order opposite on each side to detect positional pairing.
+pairs = types.product(types).map do |(id_type, id_rows), (age_type, age_rows)|
+  rows = id_rows.product(age_rows).map do |id_row, age_row|
+    id_row.merge(age_row.transform_keys { :age }).transform_values { |n| n && 0 }
+  end
+  [{ id: id_type, age: age_type }, rows]
+end
+candidates = {
+  "age:missing_key" => { id: 0 },
+  "age:nil_value" => { id: 0, age: nil },
+  "id:missing_key" => { age: 0 },
+  "id:nil_value" => { age: 0, id: nil }
+}
+pairs.product(pairs).each_with_index do |((source, before), (target, after)), index|
+  id = "pair-#{index}"
+  requests << JSON.generate(id:, source: { fields: source }, target: { fields: target.to_a.reverse.to_h })
+  differences = before - after
+  reasons = candidates.select { |_, row| differences.include?(row) }
+  response = { id:, ok: differences.empty?, failed: reasons.keys }
+  response[:witness] = reasons.values.first unless differences.empty?
+  expected << response
+end
+
+# An arbitrary number of keys may be filled with zero around a witness.
+wide = %i[amount cost count id price].to_h { |key| [key, types.first.first] }
+requests << JSON.generate(id: "wide", source: { fields: wide.merge(price: types[1].first) },
+                          target: { fields: wide })
+expected << { id: "wide", ok: false, failed: ["price:nil_value"],
+              witness: { amount: 0, cost: 0, count: 0, id: 0, price: nil } }
+
 # Put bad inputs first so the same process must recover before valid cases.
 valid = JSON.parse(requests.first, symbolize_names: true)
+multi = JSON.parse(requests.last, symbolize_names: true)
 bad = [
   ["{", nil],
   ["", nil],
@@ -32,7 +64,13 @@ bad = [
   [JSON.generate(valid.except(:target)), valid[:id]],
   [JSON.generate(valid.merge(source: { required: "false", nullable: false })), valid[:id]],
   [JSON.generate(valid.merge(target: valid[:target].merge(type: "String"))), valid[:id]],
-  [JSON.generate(valid.merge(unknown: true)), valid[:id]]
+  [JSON.generate(valid.merge(unknown: true)), valid[:id]],
+  [JSON.generate(multi.merge(target: valid[:target])), "wide"],
+  [JSON.generate(multi.merge(source: { fields: {} })), "wide"],
+  [JSON.generate(multi.merge(target: { fields: wide.except(:id) })), "wide"],
+  [JSON.generate(multi.merge(target: { fields: wide.except(:id).merge(amount2: types.first.first) })), "wide"],
+  [JSON.generate(multi.merge(target: { fields: wide.merge(id: {}) })), "wide"],
+  [JSON.generate(multi.merge(target: { fields: wide, ignored: true })), "wide"]
 ]
 input = (bad.map(&:first) + requests).join("\n")
 bin = File.expand_path("../.lake/build/bin/rbs-check", __dir__)

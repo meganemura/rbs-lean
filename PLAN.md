@@ -38,6 +38,25 @@ satisfies the source when other keys are required. Test that next.
   original 16. Verify the oracle against independent examples and test
   field permutations.
 
+## Second review • 2026-12-12
+
+The checker now handles nonempty matching key sets. Lean proves order
+invariance, decision equivalence and validity of the whole-row witness.
+The latter two results use the assumption that each key determines one pair
+of field types. The adapter tests exercised 273 valid inputs, including a
+five-key case, and 13 malformed inputs.
+
+With Steep 2.1.0, RBS 4.2.0 and Prism 2.1.0, all the differences had the
+same direction. Steep accepted three more substitutions out of 16 for one
+key and 63 more out of 256 for two. The second count follows from the first
+if choices are independent (12² − 9² = 63). The same key-presence distinction
+accounts for these differences.
+
+Filling other keys with zero is sound because every field in this model
+admits zero. Before adding strings, replace zero with a value admitted by
+the source field and prove that the construction works. An empty type would
+need a separate argument. Keep exhaustive tests for this finite fragment.
+
 ## Later decisions
 
 - For unequal key sets, first distinguish exact records from open records

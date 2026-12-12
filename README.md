@@ -1,7 +1,8 @@
 # rbs-lean
 
 Can every record of a source type be passed to a method expecting the target type?
-This experiment checks one **read-only** key, the Ruby symbol `:id`.
+This experiment checks **read-only** records with the same keys on both sides.
+Each key is a Ruby symbol, such as `:id`.
 It distinguishes a missing key from a present `nil`, as `Hash#key?` does.
 
 | RBS | required | nullable | admitted rows |
@@ -12,6 +13,8 @@ It distinguishes a missing key from a present `nil`, as `Hash#key?` does.
 | `{ ?id: Integer? }` | false | true | `{id: n}`, `{}`, `{id: nil}` |
 
 Here `n` ranges over all integers. Mutation, extra keys and other RBS types are outside this model.
+
+See the [plan and experiment reviews](PLAN.md) for the scope of each result.
 
 ## Build and run
 
@@ -33,21 +36,47 @@ The latter represents Ruby `{id: nil}`, with a symbol key.
 A valid substitution returns `ok: true`, an empty `failed` array and no witness.
 Malformed requests return `error` with the request ID if available, otherwise `null`, and processing continues.
 
+## Multiple keys
+
+Use `fields` on both sides to compare any nonempty set of keys. Each key has its own required and nullable flags.
+The checker aligns the two sides by key, so the order may differ.
+
+```json
+{"id":"case","source":{"fields":{"id":{"required":true,"nullable":false},"age":{"required":false,"nullable":true}}},"target":{"fields":{"age":{"required":true,"nullable":false},"id":{"required":true,"nullable":false}}}}
+```
+
+```json
+{"id":"case","ok":false,"failed":["age:missing_key","age:nil_value"],"witness":{"id":0}}
+```
+
+Each diagnostic starts with the key and a colon. Keys are sorted lexicographically.
+For the first failing key, the witness omits that key or sets it to `null`, filling every other key with zero.
+In this example, Ruby `{id: 0}` fits the source and lacks the required `:age` at the target.
+A different set of keys, an empty map, an empty key name or mixed request formats give an input error.
+Use unique JSON property names. Lean's JSON parser retains the last value of a repeated name.
+
 ## What Lean checks
 
 In [Rbs.lean](Rbs.lean), `Spec` defines substitution by inclusion of accepted rows.
 The theorems `required_preserved` and `nullable_preserved` derive the two constraints from that definition.
 The executable checks flags directly. `checkSpec_iff` proves that it accepts exactly the substitutions satisfying `Spec`.
 `failure_iff` proves each diagnostic corresponds to its counterexample.
-The JSON adapter, Ruby scripts and Steep itself are outside the proofs.
+
+In [Rbs/Multi.lean](Rbs/Multi.lean), a row assigns an observation to every key.
+`Multi.Spec` quantifies over whole rows. `Multi.spec_perm` proves the order of the aligned fields is irrelevant.
+`Multi.checkSpec_iff` shows that checking each key independently decides this whole-row contract.
+`Multi.failure_witness` proves that every reported field failure extends to a whole-row counterexample.
+These last two results assume `Multi.WellFormed`, meaning each key determines a unique pair of field types.
+The adapter aligns keys using JSON maps. This adapter, the Ruby scripts and Steep itself are outside the proofs.
 
 ```sh
-printf 'import Rbs\n#print axioms Rbs.checkSpec_iff\n#print axioms Rbs.failure_iff\n' | lake env lean --stdin
+printf 'import Rbs.Multi\n#print axioms Rbs.checkSpec_iff\n#print axioms Rbs.failure_iff\n#print axioms Rbs.Multi.checkSpec_iff\n#print axioms Rbs.Multi.failure_witness\n' | lake env lean --stdin
 ruby test/cli.rb
 ```
 
-Both proofs use only Lean's standard `propext` axiom.
-The CLI test uses Ruby's standard library to exercise all 16 substitutions and seven invalid inputs.
+The listed proofs depend only on Lean's standard `propext` and `Quot.sound` axioms.
+The CLI test uses Ruby's standard library to exercise 16 single-key substitutions, 256 two-key substitutions,
+one five-key example and 13 invalid inputs.
 
 ## Compare with Steep
 
@@ -58,8 +87,11 @@ ruby script/compare_steep.rb
 ```
 
 The script generates real Ruby calls and RBS declarations, runs Steep and reports differences.
-On these versions Steep accepts three substitutions that fail here.
+For a single key Steep accepts three substitutions that fail here.
 All three pass an optional key to a required key and have the witness `{}`.
 For a required `Integer`, reading the absent key yields `nil`, which can break arithmetic.
 For a required `Integer?`, a plain `[]` read hides the difference, while `key?` reveals it.
+For two keys Steep accepts 63 of the 256 substitutions that the model rejects.
+For example, `{ id: Integer, ?age: Integer }` admits `{id: 0}`, which lacks
+the required `:age` in `{ id: Integer, age: Integer }`.
 The comparison measures agreement with this presence-sensitive interpretation.

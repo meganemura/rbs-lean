@@ -12,7 +12,9 @@ TYPES = [true, false].product([false, true]).map do |required, nullable|
 end
 
 def record(type)
-  "{ #{'?' unless type[:required]}id: Integer#{'?' if type[:nullable]} }"
+  fields = type.fetch(:fields) { { id: type } }
+  items = fields.map { |key, t| "#{'?' unless t[:required]}#{key}: Integer#{'?' if t[:nullable]}" }
+  "{ #{items.join(', ')} }"
 end
 
 def oracle(cases)
@@ -69,17 +71,27 @@ def steep(cases)
   end
 end
 
-cases = TYPES.each_index.to_a.repeated_permutation(2).map do |i, j|
-  { id: "#{i}to#{j}", source: TYPES[i], target: TYPES[j] }
+def matrix(types, prefix)
+  types.each_index.to_a.repeated_permutation(2).map do |i, j|
+    { id: "#{prefix}#{i}to#{j}", source: types.fetch(i), target: types.fetch(j) }
+  end
 end
-results = oracle(cases)
-rejected = steep(cases)
-differences = cases.zip(results).count do |c, result|
-  accepted = !rejected.include?(c[:id])
-  next false if accepted == result["ok"]
 
-  puts "#{record(c[:source])} -> #{record(c[:target])}: Steep=#{accepted}, " \
-       "Lean=#{result['ok']}, witness=#{JSON.generate(result['witness'])}"
-  true
+pairs = TYPES.product(TYPES).map { |id, age| { fields: { id:, age: } } }
+groups = { "one key" => matrix(TYPES, ""), "two keys" => matrix(pairs, "pair") }
+cases = groups.values.flatten
+results = oracle(cases).to_h { |r| [r.fetch("id"), r] }
+rejected = steep(cases)
+puts "Steep 2.1.0, RBS 4.2.0, Prism 2.1.0"
+groups.each do |label, group|
+  differences = group.count do |c|
+    result = results.fetch(c[:id])
+    accepted = !rejected.include?(c[:id])
+    next false if accepted == result["ok"]
+
+    puts "#{record(c[:source])} -> #{record(c[:target])}: Steep=#{accepted}, " \
+         "Lean=#{result['ok']}, witness=#{JSON.generate(result['witness'])}"
+    true
+  end
+  puts "#{label}: #{differences} differences in #{group.size} cases."
 end
-puts "#{differences} differences in #{cases.size} cases (Steep 2.1.0, RBS 4.2.0)."
