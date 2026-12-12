@@ -12,7 +12,7 @@ module BoundStages
 
   # Restrict the intervention to the explicit upper-bound comparison.
   # An independent call/return trace records the actual operands and verdict.
-  def measure(apply)
+  def comparisons(apply)
     method = Steep::TypeConstruction.instance_method(:try_method_type)
     comparison = Steep::TypeConstruction.instance_method(:no_subtyping?)
     file, first = method.source_location
@@ -27,7 +27,7 @@ module BoundStages
       binding = ev.binding
       get = binding.method(:local_variable_get)
       id = get.call(:tapp).line
-      raise "unexpected comparison" if rows.key?(id) || pending || active
+      raise "unexpected comparison" if pending || active
       bound = get.call(:upper_bound)
       names = get.call(:type_param_names).take(get.call(:index))
       earlier = get.call(:args_)
@@ -35,7 +35,8 @@ module BoundStages
         subst = Steep::Interface::Substitution.build(names, earlier)
         binding.local_variable_set(:upper_bound, bound.subst(subst))
       end
-      pending = rows[id] = { original: bound.to_s, prefix: earlier.map(&:to_s) }
+      pending = { original: bound.to_s, prefix: earlier.map(&:to_s) }
+      (rows[id] ||= []) << pending
     end
     probe = TracePoint.new(:call, :return) do |ev|
       if ev.event == :call && pending
@@ -47,8 +48,14 @@ module BoundStages
       end
     end
     step.enable(target: method) { probe.enable(target: comparison) { yield } }
-    raise "incomplete comparison trace" if active || pending || rows.size != 36
+    raise "incomplete comparison trace" if active || pending
     rows
+  end
+
+  def measure(apply, &block)
+    rows = comparisons(apply, &block)
+    raise "unexpected comparison count" unless rows.size == 36 && rows.values.all? { _1.size == 1 }
+    rows.transform_values(&:first)
   end
 
   def worker(mode)

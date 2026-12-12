@@ -101,13 +101,13 @@ module BoundCall
 
   # Observe the pinned Steep service independently of the CLI verdicts.
   # Locate execution points by source statements so drift fails loudly.
-  def trace(dir, text)
+  def trace(dir, text, signature: SIGNATURE)
     require "steep"
     path = Pathname(dir) + "Steepfile"
     project = Steep::Project.new(steepfile_path: path)
     Steep::Project::DSL.parse(project, CONFIG, filename: path.to_s)
     service = Steep::Services::TypeCheckService.new(project:)
-    change = Steep::Services::ContentChange.string(SIGNATURE)
+    change = Steep::Services::ContentChange.string(signature)
     service.update(changes: { Pathname("sig/probe.rbs") => [change] })
     subtyping = service.signature_services.fetch(:app).current_subtyping or raise "no typing context"
     source = Steep::Source.parse(text, path: Pathname("probe.rb"), factory: subtyping.factory)

@@ -1293,3 +1293,20 @@ An independent run of the stock Scarp CLI matched the installed worker.
 The earlier arguments in this matrix were all valid. When an earlier
 argument violates its own bound, Steep can replace it with untyped.
 Next compare the declared dependency with the type used during recovery.
+
+## Sixty-second review • 2026-12-12
+
+[Two successive bounds](TYPE_BOUNDS.md#recovery-after-a-failed-first-bound)
+showed why the first decision must remain available. The Steep worker
+applying earlier arguments let six dependent comparisons proceed through
+`untyped`. Three would have failed against the original first argument.
+A fixed second bound still supplied an independent decision. Lean
+characterizes these cases and checks the combined decision against both
+declared constraints. The replay covers 96 actual comparisons.
+
+The provider called `upcase` on its first argument and returned the
+second. Both installed checkers accepted this provider and produced
+no default diagnostics on the eight original calls. Four failed in
+CRuby before returning. A concrete return type after recovery can
+therefore accompany a call that fails inside the method. Next compare
+which operation is reached when a client uses the return value.

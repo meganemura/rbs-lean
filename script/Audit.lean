@@ -14,6 +14,7 @@ import Rbs.BoundTree
 import Rbs.BoundRename
 import Rbs.BoundCall
 import Rbs.BoundStages
+import Rbs.BoundRecovery
 import Rbs.SourcePosition
 
 open Lean
@@ -104,6 +105,8 @@ run_cmd do
                  ``Rbs.BoundRename.check_iff, ``Rbs.BoundRename.renamed_iff,
                  ``Rbs.BoundCall.arity_iff, ``Rbs.BoundCall.accepted_iff, ``Rbs.BoundCall.capture_iff,
                  ``Rbs.BoundStages.applied_iff, ``Rbs.BoundStages.both_iff, ``Rbs.BoundStages.fixed,
+                 ``Rbs.BoundRecovery.valid_iff, ``Rbs.BoundRecovery.gap_iff,
+                 ``Rbs.BoundRecovery.unsupported_iff, ``Rbs.BoundRecovery.supported_iff,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

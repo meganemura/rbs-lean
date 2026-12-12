@@ -9,29 +9,26 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Applying earlier arguments to a bound matched the
-generated signature on 32 calls. Correcting the variable selected by
-the generated constructor as well matched the source on all 32.
-All preceding arguments in these comparisons satisfied their bounds.
+**What changed.** Recovery through untyped can allow the second type
+argument and retain a concrete return type after the first constraint
+failed. A provider using the first bound can fail before returning.
 
-**Next action.** Check a two-step dependency such as
-`[P < String, B < P] (P, B) -> B`. Vary both arguments and observe
-the earlier type supplied, the one retained during recovery and the
-one used to check the dependent argument.
+**Next action.** Compare providers that use the first argument, use
+the second argument or directly return the second. Keep the signatures
+and supplied arguments fixed. Pass the result to an operation requiring
+String and record which operation actually fails.
 
-**Claim and risk.** A concrete result after recovery can come from a
-call which violated the first bound. Separate the evidence needed to
-accept the full application from the checker's ability to continue
-checking later arguments.
+**Claim and risk.** The consumer receives a value only if the provider
+returns. The same overall exception can hide a change in which operation
+failed. Keep the projected operations and their execution order explicit.
 
-**Exit test.** Compare the source contract, the installed checker and
-the isolated application worker on both valid and invalid prefixes.
-Trace the two comparisons, the resulting method type, and diagnostics
-on actual values. Check in Lean when a successful later comparison
-establishes acceptance of the whole call.
+**Exit test.** Observe the checks on providers and clients, including
+the installed tools and Steep's application worker. Replay the exact
+calls in CRuby, recording the failing receiver and whether the
+consumer ran. Characterize the conditions for each outcome in Lean.
 
-**Then decide.** Use any discrepancy in observed return types to choose
-a downstream consumer or move on to nested bounds.
+**Then decide.** Use the observed effects of moving a check across
+the call boundary to choose a concrete edit or explore nested bounds.
 
 ## Parallel experiment on mutable tuples
 

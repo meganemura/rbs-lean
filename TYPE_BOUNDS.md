@@ -460,3 +460,99 @@ bundle exec ruby test/method/bound_stages.rb
 
 Pass `--lean` to the report script to print the replay of the observed
 comparisons.
+
+## Recovery after a failed first bound
+
+Consider these two method signatures and the corresponding calls.
+
+```rbs
+class Plain
+  def self.chain: [P < String, B < P] (P, B) -> B
+  def self.fixed: [P < String, B < String] (P, B) -> B
+end
+```
+
+```ruby
+Plain.chain(1, "a") # $ Integer, String
+Plain.fixed(1, "a") # $ Integer, String
+```
+
+Both violate the first bound. The first method also requires String
+to fit Integer. The second method has an independent String bound.
+
+[The experiment](script/bound_recovery.rb) records both comparisons
+per call. In the installed Steep 2.1.0 worker the first failure puts
+`untyped` in the substitution. The second argument of `chain` is
+compared with the variable `P` and rejected. In the separate worker
+that applies the earlier substitution, the comparison succeeds against
+`untyped`. This leaves the instantiated signature
+`(untyped, ::String) -> ::String`. For `fixed` both workers obtain this
+same signature by comparing String with String.
+
+These are all four cases with an invalid first type in the worker
+that applies earlier arguments. Each row has a failed first comparison.
+
+| Method | B | Bound using supplied P | Second decision using supplied P | Observed upper | Observed second decision |
+| --- | --- | --- | --- | --- | --- |
+| chain | Integer | Integer | pass | untyped | pass |
+| chain | String | Integer | fail | untyped | pass |
+| fixed | Integer | String | fail | String | fail |
+| fixed | String | String | pass | String | pass |
+
+Following a failure, a successful comparison with `untyped` can coincide
+with either answer under the original arguments. The fixed constraint
+still has enough information to determine its own answer.
+
+### What the comparison establishes
+
+[BoundRecovery](Rbs/BoundRecovery.lean) models two supplied reader
+domains and an arbitrary fixed first bound. The second bound can
+reference the first slot or hold another fixed domain. A pending
+variable rejects the comparison, a recovered operand lets it proceed,
+and a concrete bound uses domain inclusion. These are the comparison
+policies observed in the two Steep workers on this fixture.
+
+* `valid_iff` proves that keeping the first decision and the result after
+  applying the earlier substitution suffices to decide both original
+  constraints. Each constraint quantifies over all admitted values.
+* `gap_iff` proves that after the second comparison succeeds in this
+  model, the complete application fails exactly when the first check fails.
+* `unsupported_iff` characterizes success without a concrete upper bound.
+  It requires a dependent bound and a failed first check.
+* `supported_iff` identifies when the observed upper supplies evidence
+  for the original second constraint, including a fixed bound after a
+  failed first check.
+
+The model takes the declared dependency, domains and substitution
+policy as inputs. Diagnostics, instantiated signatures and runtime
+outcomes come from the following separate measurements.
+
+### Calls, diagnostics and execution
+
+[The test](test/method/bound_recovery.rb) covers the eight combinations
+of two methods and two Integer or String arguments. It repeats the
+matrix with a Float replacing each value argument in turn. Lean replays
+96 comparisons across two workers. The worker applying the arguments
+continued through `untyped` six times. Three of these six would have
+passed the original second comparison. Both workers retained every
+first comparison result.
+
+The unmodified Steep and Scarp CLIs each emitted 30 type argument hints
+and six Float errors across 24 calls. The experimental Steep worker
+recorded 21 type argument mismatches and nine Float errors. The worker
+changes run in an isolated Ruby process.
+
+Both CLIs accepted a separate provider even with hints enabled. Each
+method executes `p.upcase` before returning `b`. In the eight original
+calls without Float replacements, neither CLI emitted default diagnostics.
+In CRuby all four calls with Integer first raised `NoMethodError` on
+`upcase` before returning. The other four returned the second argument.
+
+```sh
+lake build Rbs.BoundRecovery
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/bound_recovery.rb
+bundle exec ruby test/method/bound_recovery.rb
+```
+
+Use `--lean` on the report command to print the generated replay.

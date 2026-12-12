@@ -1168,6 +1168,14 @@ but still disagreed with the source signature on four of 32 calls.
 With both changes, all 32 decisions matched. Lean proves why the
 shadowing example needs both operations in the model.
 
+[Recovery after an earlier type error](TYPE_BOUNDS.md#recovery-after-a-failed-first-bound)
+let six dependent comparisons proceed against `untyped` in the experimental
+Steep worker. Three would have failed with the original type argument.
+Lean shows why retaining the first result matters and when a fixed
+second bound gives independent evidence. Both installed checkers accepted
+the method implementation. Four calls without default diagnostics failed
+in CRuby before the method returned.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before
