@@ -1,7 +1,8 @@
 # rbs-lean
 
-Can every record of a source type be passed to a method expecting the target type?
-This experiment checks **read-only** records with the same keys on both sides.
+A Lean 4 checker for Ruby RBS types. It proves when one record type can replace another and gives counterexamples when substitution fails.
+
+The record checker compares **read-only** records with the same keys on both sides.
 Each key is a Ruby symbol, such as `:id`.
 It distinguishes a missing key from a present `nil`, as `Hash#key?` does.
 
