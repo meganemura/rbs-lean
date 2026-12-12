@@ -77,3 +77,17 @@ The CLI passed 274 valid inputs and 20 malformed inputs. Steep disagreements
 stayed at 3 of 16 and 63 of 256. This is a tested adapter safeguard.
 The next gap is the link between two input maps and the list that Lean
 validates. Prove that link before adding more field types.
+
+## Fifth review • 2026-12-12
+
+The alignment proof covers each key exactly once with both declared
+types. The decision and witness theorems now start with separate maps.
+The CLI uses this proof to avoid a second consistency pass over the pairs.
+All six Lean alignment examples passed, including removing either key,
+changing case, and reversing insertion order. The original 274 valid and
+20 invalid requests passed. Steep differences stayed at 3/16 and 63/256.
+The decoder and serialization still need tests outside that proof.
+
+A probe of RBS::Test 4.2.0 accepted an explicit nil at an optional Integer
+and even a present string. The parser put id in optional_fields. This
+makes a second scalar and direct value comparison the next useful test.

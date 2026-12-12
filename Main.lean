@@ -1,4 +1,4 @@
-import Rbs.Multi
+import Rbs.Alignment
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -27,26 +27,25 @@ private def result (id : String) (ok : Bool) (failed : List String)
   | none => Json.mkObj fields
   | some row => Json.mkObj (("witness", row) :: fields)
 
-private def readFields (side : Json) : Except String Json := do
+private def readFields (side : Json) : Except String Alignment.Fields := do
   let fields ← side.getObjVal? "fields"
   if (← side.getObj?).size != 1 then throw "unexpected field alongside fields"
-  if (← fields.getObj?).isEmpty then throw "expected a nonempty field map"
-  return fields
+  let keys := (← fields.getObj?).keys
+  if keys.isEmpty then throw "expected a nonempty field map"
+  let mut types : Alignment.Fields := ∅
+  for key in keys do
+    if key.isEmpty then throw "expected a nonempty key"
+    types := types.insert key (← readRecord fields key)
+  return types
 
 private def judgeMulti (id : String) (source target : Json) : Except String Json := do
   let s ← readFields source
   let t ← readFields target
-  -- Lean's JSON objects use ordered maps, so the keys are distinct and sorted.
-  let keys := (← s.getObj?).keys
-  if keys != (← t.getObj?).keys then throw "source and target need the same keys"
-  let fields ← keys.mapM fun key => do
-    if key.isEmpty then throw "expected a nonempty key"
-    return Multi.Field.mk key (← readRecord s key) (← readRecord t key)
-  let some failed := Multi.verdict fields
-    | throw "conflicting field types for the same key"
+  let some failed := Alignment.verdict s t
+    | throw "source and target need the same keys"
   let labels := failed.map fun d => d.field.key ++ ":" ++ reasonName d.reason
   let witness := failed.head?.map fun d =>
-    Json.mkObj (keys.filterMap fun key => entry key (d.witness key))
+    Json.mkObj (s.keys.filterMap fun key => entry key (d.witness key))
   return result id failed.isEmpty labels witness
 
 private def judge (req : Json) (id : String) : Except String Json := do

@@ -70,25 +70,47 @@ In [Rbs/Multi.lean](Rbs/Multi.lean), a row assigns an observation to every key.
 `Multi.failure_witness` proves that every reported field failure extends to a whole-row counterexample.
 These two results require `Multi.WellFormed`, meaning each key determines a unique pair of field types.
 
-The CLI uses `Multi.verdict` on the aligned fields. It checks this premise with `Multi.validate`,
-which `Multi.validate_iff` proves equivalent to `WellFormed`.
-`Multi.verdict_spec` covers every input list without a uniqueness assumption.
-Conflicting entries produce an input error, an empty list of failures proves inclusion,
-and each reported failure yields a row the source accepts and the target rejects.
-An identical pair appearing twice is consistent at the level of this theorem.
+For an arbitrary list of pairs, `Multi.verdict` checks consistency with `Multi.validate`.
+Contradictory pairs for one key produce an input error. Repeating an identical pair satisfies
+the consistency rule.
 
-The CLI enforces the stricter wire rule before judging the parsed maps.
-It scans the original line with Lean's JSON string decoder and tracks keys separately inside each object.
-The standard parser checks JSON syntax. The duplicate scan, parsing, alignment of keys and rendering of
-witnesses are tested separately and remain outside the proofs, as do the Ruby scripts and Steep itself.
+The CLI starts with two independently decoded maps and calls [`Alignment.verdict`](Rbs/Alignment.lean).
+`Alignment.Spec` defines substitution on the original maps. For every decoded pair of maps, Lean proves the following.
+
+- `input_error_iff` gives an input error exactly when the key sets differ.
+- `aligned_keys`, `aligned_unique` and `aligned_field` show that each key occurs once
+  and carries the source and target types stored under that name.
+- `verdict_iff` says an empty failure list is equivalent to equal key sets and row inclusion.
+- `verdict_witness` proves each diagnostic supplies a row accepted by the original source map
+  and rejected by the original target map.
+
+The alignment proof establishes `Multi.WellFormed` directly, saving a second, quadratic consistency check.
+Raw JSON decoding remains outside this proof. The CLI checks for duplicate names, empty maps and empty keys
+when reading a request. The decoder, witness rendering, Ruby scripts and Steep itself are tested separately.
 
 ```sh
-printf 'import Rbs.Multi\n#print axioms Rbs.checkSpec_iff\n#print axioms Rbs.failure_iff\n#print axioms Rbs.Multi.checkSpec_iff\n#print axioms Rbs.Multi.failure_witness\n#print axioms Rbs.Multi.validate_iff\n#print axioms Rbs.Multi.verdict_spec\n' | lake env lean --stdin
+lake env lean --stdin <<'LEAN'
+import Rbs.Alignment
+#print axioms Rbs.checkSpec_iff
+#print axioms Rbs.failure_iff
+#print axioms Rbs.Multi.checkSpec_iff
+#print axioms Rbs.Multi.failure_witness
+#print axioms Rbs.Multi.validate_iff
+#print axioms Rbs.Multi.verdict_spec
+#print axioms Rbs.Alignment.input_error_iff
+#print axioms Rbs.Alignment.aligned_keys
+#print axioms Rbs.Alignment.aligned_unique
+#print axioms Rbs.Alignment.aligned_field
+#print axioms Rbs.Alignment.verdict_iff
+#print axioms Rbs.Alignment.verdict_witness
+LEAN
 lake env lean test/Validation.lean
+lake env lean test/Alignment.lean
 ruby test/cli.rb
 ```
 
-The listed proofs depend only on Lean's standard `propext` and `Quot.sound` axioms.
+The listed proofs use only Lean's standard axioms `propext`, `Classical.choice` and `Quot.sound`.
+[The alignment test](test/Alignment.lean) changes insertion order, removes keys and changes a spelling.
 [The validation test](test/Validation.lean) constructs conflicting entries that would otherwise
 report a missing-key witness even though every source row has that key.
 The CLI test uses Ruby's standard library to exercise 16 single-key substitutions, 256 two-key substitutions,

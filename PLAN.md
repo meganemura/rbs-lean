@@ -9,27 +9,27 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**Why the order changed.** Adding String was the next type-system goal.
-Checking aligned entries exposed a lost-input problem first. Reversing
-contradictory JSON fields reversed the verdict. Both orders now give input
-errors, including escaped duplicates. The scanner is tested, but it is
-outside the proof. The [experiment log](EXPERIMENTS.md) records both steps.
+**What changed.** The checker now proves key alignment, row inclusion
+and witness validity for two independent decoded maps. The next test
+exposed a difference that the Integer-only model cannot express.
+RBS::Test 4.2.0 accepts `{id: "s"}` against `{ ?id: Integer }`. It also
+accepts an explicit nil. Check the value contract independently before
+attributing these results to a parser or runtime checker.
 
-**Next action.** Prove the alignment step. Start with two separately
-decoded key-to-type maps. Define their meanings independently. Construct
-the aligned field list in Lean and prove that the list covers each key
-exactly once with the correct source and target types. Route the checker
-through that function. Leave raw JSON decoding outside the claim.
+**Next action.** Introduce String alongside Integer. Construct a value
+from each source field to fill the rest of a counterexample. Prove the
+single-field and map decisions and witnesses for both types. Retain the
+default Integer input and replay the old corpus.
 
-**Exit test.** Show that substitution on the original maps is equivalent to
-the aligned decision for equal domains. A reversed order must give the same
-answer. Removing a key or changing one side's spelling must give an input
-error. Replay the current 274 valid and 20 invalid requests.
+**Exit test.** Cross the two scalar types with required and nullable flags.
+Check missing, explicit nil, integer and string values at each type against
+the actual RBS parser and RBS::Test. Require a concrete one-key reproducer
+for every new class of disagreement. Include a failing two-key substitution
+whose non-failing key requires a String.
 
-**Then decide.** If the proof and replay agree, add String with a typed
-witness constructor. If a map drops evidence, reduce the failure to a
-two-key example and change the adapter first. Avoid a second independent
-parser unless a test shows the existing boundary cannot be enforced.
+**Then decide.** If discrepancies survive the parser, separate runtime
+value checks from static substitution and test each with the same witness.
+If a witness fails its source, fix construction before adding other types.
 
 ## Route to a usable checker
 
