@@ -48,8 +48,11 @@ after both stores caught a second-slot violation. Local copy tracking now links
 the caller's arguments to the writer's actual store, even across
 reassignments. Replaying a case with a stale name exposed a further
 gap. A preserved array can coexist with a later read of the wrong
-object. Next check the identity and slot of a post-call read before
-using the preserved type to justify an operation on that element.
+object. The optional final read now checks the origin and the exact
+observed element domain. CRuby confirmed that preserving a broad
+tuple can still leave a failing method call. Next replace the fixed
+Integer requirement with a downstream parameter extracted from RBS,
+checking the consumer's origin independently of the array.
 
 ## Route to a usable checker
 

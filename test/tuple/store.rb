@@ -160,3 +160,52 @@ shop = Module.new
 shop.module_eval(reversed_alias)
 values = ["old"]
 abort unless shop::Cart.new.total(4, values) == 3 && values == [4]
+
+# A preserved array type need not justify a particular subsequent send.
+observe = ->(body, contract) { TupleStore.from_caller("Cart#total", body, contract, observe: true) }
+broad = sig.sub("total: ([Integer]", "total: ([Integer | String]")
+abort unless forward.call(copies, broad)[:status] == "preserved"
+failure = observe.call(copies, broad)
+abort failure.inspect unless failure[:status] == "receiver" && failure[:witness] == { value: "" }
+abort unless observe.call(both, refined)[:status] == "preserved"
+# The observed slot can be independent of both writes.
+other = source.sub("amount[0].bit_length", "later = amount\n    later[1].bit_length")
+other_sig = wide.sub("total: ([Integer]", "total: ([Integer | String, Integer]")
+safe = observe.call(other, other_sig)
+abort safe.inspect unless safe[:status] == "preserved" && safe[:read_index] == 1
+shop = Module.new
+shop.module_eval(other)
+abort unless shop::Cart.new.total([1, 8], "") == 4
+abort unless observe.call(other, other_sig.sub(", Integer], String)", ", String], String)"))[:status] == "receiver"
+# Only the preliminary store hits the final read.
+prior_only = other.sub("    change(amount, text)", "    amount[1] = text\n    change(amount, text)")
+ints = other_sig.sub("total: ([Integer | String, Integer], String)", "total: ([Integer | String, Integer | String], Integer)").sub("String) -> void", "Integer | String) -> void")
+abort unless observe.call(other, ints)[:status] == "receiver"
+abort unless observe.call(prior_only, ints)[:status] == "preserved"
+cases = [other, prior_only].map do |body|
+  scope = Module.new
+  scope.module_eval(body)
+  scope::Cart.new
+end
+begin
+  cases.first.total([1, ""], 8)
+  abort "expected a failure on the untouched second element"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && e.receiver == ""
+end
+abort unless cases.last.total([1, ""], 8) == 4
+[
+  copies.sub("saved[0].bit_length", "amount[0].bit_length"),
+  other.sub("later = amount", "later = text"),
+  other.sub("later = amount", "amount.clear; later = amount"),
+  other.sub("later[1]", "later[2]"),
+  other.sub("later[1]", "later[text]"),
+  other.sub(".bit_length", "&.bit_length"),
+  other.sub(".bit_length", ".bit_length; nil")
+].each do |bad_tail|
+  observe.call(bad_tail, other_sig)
+  abort "unexpected observation: #{bad_tail}"
+rescue ArgumentError
+  next
+end
+puts "Checked observed receiver domains and rejected seven unsupported tails."

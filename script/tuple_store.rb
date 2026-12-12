@@ -51,8 +51,29 @@ module TupleStore
     [index.value, Origins.positions(names, copies, [call.receiver.name, rhs.name])]
   end
 
+  # Only the receiver type requirement of Integer#bit_length is modeled.
+  def observation(tail, names, copies, position)
+    last = tail.last
+    unless last.is_a?(Prism::CallNode) && last.name == :bit_length && last.call_operator == "." &&
+           !last.arguments && !last.block
+      raise ArgumentError, "expected a final array[index].bit_length"
+    end
+    read = last.receiver
+    unless read.is_a?(Prism::CallNode) && read.name == :[] && !read.call_operator_loc && !read.block &&
+           read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.depth.zero?
+      raise ArgumentError, "expected a local array read"
+    end
+    index = Reader.only(read.arguments&.arguments, "read index")
+    raise ArgumentError, "expected a nonnegative index" unless index.is_a?(Prism::IntegerNode) && index.value >= 0
+    final = copies + Origins.copies(tail[0...-1])
+    unless Origins.positions(names, final, [read.receiver.name]) == [position]
+      raise ArgumentError, "the read does not refer to the forwarded array"
+    end
+    index.value
+  end
+
   # Inspect the first call, optionally preceded by one store of the same value.
-  def from_caller(selector, ruby, signature)
+  def from_caller(selector, ruby, signature, observe: false)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     body, names = definition(ruby, owner, name)
@@ -84,11 +105,12 @@ module TupleStore
     if prior_order && prior_order != order
       raise ArgumentError, "prior store and call must use the same array and value"
     end
-    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index)
+    read = observation(statements.drop(1), names, copies, order.first) if observe
+    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index, read:)
     result.merge(caller: selector, positions: order, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
   end
 
-  def check(selector, ruby, signature, source, forwarded: nil, prior: nil)
+  def check(selector, ruby, signature, source, forwarded: nil, prior: nil, read: nil)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     i = extract(ruby, owner, name)
@@ -115,11 +137,17 @@ module TupleStore
     inputs[:value_argument] = [rhs, parameter] if forwarded
     inputs[:declared_write] = [rhs, [b.fetch(i)]]
     inputs[:caller_write] = [rhs, [a.fetch(i)]]
+    if read
+      raise ArgumentError, "read outside the fixed tuple" unless read < a.size
+      observed = [i, prior].include?(read) ? rhs : [a.fetch(read)]
+      inputs[:receiver] = [observed, [Reader.domain(Scalars.parse("Integer"))]]
+    end
     rows = oracle(inputs.map { |id, (s, t)| { id: id.to_s, source: s, target: t, access: "read" } }, "--tuple")
     failure = rows.find { !_1.fetch("ok") }
     result = { method: selector, index: i, status: failure ? failure.fetch("id") : "preserved",
                sha256: [ruby, signature].map { Digest::SHA256.hexdigest(_1) } }
     result[:prior_index] = prior if prior
+    result[:read_index] = read if read
     if failure
       xs = failure.fetch("witness")
       result[:witness] = failure.fetch("id") == "read" ? { tuple: xs } : { value: xs.fetch(0) }
@@ -129,11 +157,11 @@ module TupleStore
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby script/tuple_store.rb Owner#method SOURCE.rb SIGNATURE.rbs CALLER_TUPLE or --caller Owner#method SOURCE.rb SIGNATURE.rbs" unless ARGV.size == 4
+  abort "Usage: ruby script/tuple_store.rb Owner#method SOURCE.rb SIGNATURE.rbs CALLER_TUPLE or (--caller | --bit-length) Owner#method SOURCE.rb SIGNATURE.rbs" unless ARGV.size == 4
   begin
-    if ARGV.first == "--caller"
+    if %w[--caller --bit-length].include?(ARGV.first)
       _, selector, ruby, sig = ARGV
-      result = TupleStore.from_caller(selector, File.read(ruby), File.read(sig))
+      result = TupleStore.from_caller(selector, File.read(ruby), File.read(sig), observe: ARGV.first == "--bit-length")
     else
       selector, ruby, sig, caller_type = ARGV
       result = TupleStore.check(selector, File.read(ruby), File.read(sig), caller_type)

@@ -219,3 +219,33 @@ variants include copying via `dup`, conditional rebinding and updating
 a different object. The final read remains outside the verdict. In
 particular, reading `amount` instead of `saved` can now read a scalar
 even when the array contract survives.
+
+## Checking the next read
+
+Use the observation bundle to include a final call to Integer#bit_length.
+
+```sh
+bundle exec ruby script/tuple_store.rb --bit-length 'Cart#total' test/tuple/cart.rb test/tuple/cart.rbs
+```
+
+The original example still fails at `caller_write`. Widening the
+caller's tuple to `[Integer | String]` admits the write but now reports
+`receiver` with the empty string. This witness is an element at the
+reported `read_index`. The normal `--caller` check stops after the write.
+
+The extra mode checks that a final local refers to the forwarded array
+after any intervening local copies, then checks an in-bounds literal
+read against Integer. A different origin or unmodeled statement gives
+`unsupported`. For writes of one scalar, `Tuple.observation_iff` proves
+the read check equivalent to all possible observed elements satisfying
+the consumer domain. A slot touched by either write has the forwarded
+domain. Other slots retain their original domains. The proof assumes
+the modeled writes take place. The adapter checks the earlier contract
+obligations separately. It relies on Ruby extraction and the usual
+Integer method contract and does not prove the method implementation,
+its return value, or the absence of unrelated exceptions.
+
+CRuby reproduced the failure on an untouched second slot. Writing the
+integer to that slot before forwarding made the same call return 4.
+Seven unsupported tails included a stale variable, a dynamic index and
+an intervening clear.

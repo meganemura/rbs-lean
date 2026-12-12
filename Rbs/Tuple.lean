@@ -385,4 +385,72 @@ theorem prepare_iff {a b : Shape} {j i : Nat} {dj da db : Domain}
       have h := single v hv
       exact (set_iff hx sa v).mpr ((set_iff h.1 sa v).mp h.2.2.2.2)
 
+
+private theorem read_slot {a : Shape} {k : Nat} {d : Domain} {xs : Values}
+    (slot : a[k]? = some d) (h : Accepts a xs) :
+    ∃ w, xs[k]? = some w ∧ Reader.Accepts d w := by
+  induction a generalizing k xs with
+  | nil => simp at slot
+  | cons head tail ih =>
+    cases xs with
+    | nil => contradiction
+    | cons x xs =>
+      cases k with
+      | zero =>
+        simp at slot
+        subst d
+        exact ⟨x, rfl, h.1⟩
+      | succ k => exact ih (k := k) slot h.2
+
+def commit (xs : Values) (writes : List Nat) (v : Return) : Values :=
+  writes.foldl (fun ys i => ys.set i v) xs
+
+private theorem read_commit {xs : Values} {k : Nat} (bound : k < xs.length)
+    (writes : List Nat) (v : Return) :
+    (commit xs writes v)[k]? = if k ∈ writes then some v else xs[k]? := by
+  induction writes generalizing xs with
+  | nil => simp [commit]
+  | cons i rest ih =>
+    change (commit (xs.set i v) rest v)[k]? = _
+    rw [ih (by simpa using bound)]
+    by_cases eq : i = k
+    · subst i
+      simp [List.getElem?_set_self bound]
+    · simp [List.getElem?_set_ne eq, Ne.symm eq]
+
+/-- A read observes the actual argument if either store hit its slot.
+    Otherwise all original elements remain possible at that position. -/
+theorem observation_iff {a : Shape} {k : Nat} {d : Domain}
+    (slot : a[k]? = some d) (writes : List Nat) (actual consumer : Domain) :
+    check .read [if k ∈ writes then actual else d] [consumer] = .ok ↔
+    ∀ xs, Accepts a xs → ∀ v, Reader.Accepts actual v →
+      ∃ w, (commit xs writes v)[k]? = some w ∧ Reader.Accepts consumer w := by
+  rw [check_iff]
+  constructor
+  · intro h xs hx v hv
+    obtain ⟨x, eq, good⟩ := read_slot slot hx
+    obtain ⟨bound, _⟩ := List.getElem?_eq_some_iff.mp eq
+    rw [read_commit bound, eq]
+    by_cases hit : k ∈ writes
+    · simp only [if_pos hit] at *
+      exact ⟨v, rfl, (h.1 [v] ⟨hv, trivial⟩).1⟩
+    · simp only [if_neg hit] at *
+      exact ⟨x, rfl, (h.1 [x] ⟨good, trivial⟩).1⟩
+  · intro post
+    refine ⟨?_, by simp⟩
+    rintro (_ | ⟨x, xs⟩) ok
+    · contradiction
+    have initial := samples_ok a
+    obtain ⟨_, eq, _⟩ := read_slot slot initial
+    obtain ⟨bound, _⟩ := List.getElem?_eq_some_iff.mp eq
+    refine ⟨?_, ok.2⟩
+    by_cases hit : k ∈ writes
+    · rw [if_pos hit] at ok
+      obtain ⟨w, hw, good⟩ := post _ initial x ok.1
+      rw [read_commit bound, if_pos hit] at hw
+      exact Option.some.inj hw ▸ good
+    · rw [if_neg hit] at ok
+      obtain ⟨w, hw, good⟩ := post _ ((set_iff initial slot x).mpr ok.1) _ (sample_ok actual)
+      rw [read_commit (by simpa using bound), if_neg hit, List.getElem?_set_self bound] at hw
+      exact Option.some.inj hw ▸ good
 end Rbs.Tuple
