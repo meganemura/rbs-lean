@@ -6,6 +6,7 @@ module IndexedAssignment
   module_function
 
   ANCESTOR_SITE = "RBS::AncestorGraph#register"
+  FACTORY_SITE = "Steep::AST::Types::Factory#method_type"
 
   def statements(source, selector)
     owner, name = Reader.selector(selector)
@@ -86,14 +87,18 @@ module IndexedAssignment
     end
   end
 
-  def graph_receiver(source)
+  def pinned_body(source, name)
     parsed = Prism.parse(source)
-    raise ArgumentError, "invalid ancestor graph Ruby" unless parsed.success?
-    method = parsed.value.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name == :register }
+    raise ArgumentError, "invalid Ruby" unless parsed.success?
+    method = parsed.value.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name == name }
     unless method&.body.is_a?(Prism::StatementsNode)
-      raise ArgumentError, "expected the ancestor graph registration method"
+      raise ArgumentError, "expected #{name} with an ordinary body"
     end
-    call = method.body.body.first
+    method.body
+  end
+
+  def graph_receiver(source)
+    call = pinned_body(source, :register).body.first
     unless call.is_a?(Prism::CallNode) && call.name == :<< && !call.call_operator && !call.block &&
            local?(Reader.only(call.arguments&.arguments, "parent node"), :parent) &&
            call.receiver.is_a?(Prism::ParenthesesNode) && call.receiver.body.is_a?(Prism::StatementsNode)
@@ -102,12 +107,15 @@ module IndexedAssignment
     Reader.only(call.receiver.body.body, "parent append receiver")
   end
 
-  def validate_graph(before, after)
-    spec = Gem.loaded_specs.fetch("rbs")
-    original = File.join(spec.full_gem_path, "lib/rbs/ancestor_graph.rb")
-    unless spec.version.to_s == "4.2.0" && before.b == File.binread(original)
-      raise ArgumentError, "expected the installed RBS 4.2.0 ancestor graph"
+  def require_installed_source(before, gem_name, version, path)
+    spec = Gem.loaded_specs.fetch(gem_name)
+    unless spec.version.to_s == version && before.b == File.binread(File.join(spec.full_gem_path, path))
+      raise ArgumentError, "expected #{path} from the installed #{gem_name} #{version}"
     end
+  end
+
+  def validate_graph(before, after)
+    require_installed_source(before, "rbs", "4.2.0", "lib/rbs/ancestor_graph.rb")
     original = graph_receiver(before)
     edited = graph_receiver(after)
     unless original.is_a?(Prism::IndexOrWriteNode) && original.slice == "parents[child] ||= Set[]" &&
@@ -120,9 +128,28 @@ module IndexedAssignment
     expansion(before, edited.statements.body, original.receiver, index, original.value)
   end
 
+  def validate_factory(before, after)
+    require_installed_source(before, "steep", "2.1.0", "lib/steep/ast/types/factory.rb")
+    original = pinned_body(before, :method_type)
+    edited = pinned_body(after, :method_type)
+    assign = Reader.only(original.body, "method type cache assignment")
+    unless assign.is_a?(Prism::IndexOrWriteNode) && !assign.call_operator && !assign.block &&
+           assign.receiver.is_a?(Prism::InstanceVariableReadNode) && assign.receiver.name == :@method_type_cache &&
+           outside(before, original) == outside(after, edited)
+      raise ArgumentError, "expected only the method type cache assignment to change"
+    end
+    key = Reader.only(assign.arguments&.arguments, "method type key")
+    raise ArgumentError, "expected the method type parameter" unless local?(key, :method_type)
+    expansion(before, edited.body, assign.receiver, key, assign.value)
+  end
+
   def render(before, after, selector)
     graph = selector == ANCESTOR_SITE
-    graph ? validate_graph(before, after) : validate(before, after, selector)
+    case selector
+    when ANCESTOR_SITE then validate_graph(before, after)
+    when FACTORY_SITE then validate_factory(before, after)
+    else validate(before, after, selector)
+    end
     theorem = if graph
       <<~LEAN
         theorem preserves (op : Operations σ ε ρ α ι) (append : α → Run σ ε β) (state : σ) :
@@ -162,13 +189,14 @@ module IndexedAssignment
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      scope = selector == ANCESTOR_SITE ? "ancestor_graph_append" : "indexed_assignment"
+      scope = { ANCESTOR_SITE => "ancestor_graph_append", FACTORY_SITE => "method_type_cache" }
+        .fetch(selector, "indexed_assignment")
       puts JSON.generate(status: "verified", scope:, sha256: Digest::SHA256.hexdigest(proof))
     else
       $stdout.write(proof)
     end
     0
-  rescue ArgumentError, SystemCallError => error
+  rescue ArgumentError, KeyError, SystemCallError => error
     warn JSON.generate(status: "unsupported", reason: error.message)
     2
   end

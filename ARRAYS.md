@@ -177,11 +177,19 @@ exception. The observation suite replays the proof and rejects changes
 to the append argument, the key, or the placement of the receiver
 evaluation. The proof still excludes observation of the extra locals.
 
-Steep's `AST::Types::Factory#method_type` is the next cache to examine.
-Its indexed `||=` builds a result using several calls and a block. A
-CRuby control shows what the adapter must preserve if calculation
-rebinds the cache: the original assignment and the saved receiver
-write to the old Hash, while delaying the receiver read writes to the
-new Hash. The synthetic control does not claim that Steep rebinds its
-cache. Verify the shape of the whole right-hand side before accepting
-the real method.
+The adapter also recognizes the installed Steep 2.1.0
+`Steep::AST::Types::Factory#method_type` cache. It requires the entire
+constructor expression, including its nested calls and block, to
+remain byte-identical. The test obtains the same converted method
+type from the original and the rewrite and confirms that a second
+lookup returns the cached object in both.
+
+A test subclass rebinds the cache during the constructor expression.
+The original and the saved-address rewrite write to the old Hash.
+Moving the receiver read after the calculation writes to the new Hash.
+The verifier rejects that edit. This experiment injects the rebinding
+in a subclass to test the rewrite's behavior under callbacks.
+
+Next compare other read–modify–write forms against this evaluation
+model. In particular, test `&&=` on truthy and falsey entries before
+extending the source adapter.

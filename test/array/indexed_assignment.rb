@@ -163,3 +163,86 @@ cache = ReboundCache.new
 abort unless cache.original == [{ name: :computed }, {}] && cache.saved == cache.original &&
              cache.reread == [{}, { name: :computed }]
 puts "A right-hand side that rebinds its cache distinguishes a saved receiver from a delayed read."
+
+require "steep"
+
+factory = Steep::AST::Types::Factory
+factory_source = File.read(factory.instance_method(:method_type).source_location.first)
+factory_body = IndexedAssignment.pinned_body(factory_source, :method_type)
+factory_assignment = Reader.only(factory_body.body, "factory assignment")
+factory_edit = <<~RUBY.chomp
+  cache_table = @method_type_cache
+          cache_key = method_type
+          cache_table[cache_key] || (cache_table[cache_key] = #{factory_assignment.value.slice})
+RUBY
+factory_updated = factory_source.sub(factory_assignment.slice, factory_edit)
+factory_selector = IndexedAssignment::FACTORY_SITE
+factory_proof = IndexedAssignment.render(factory_source, factory_updated, factory_selector)
+ArithmeticCertificate.replay(factory_proof)
+delayed_factory_source = factory_source.sub(factory_assignment.slice, <<~RUBY.chomp)
+  if result = @method_type_cache[method_type]
+            result
+          else
+            converted = #{factory_assignment.value.slice}
+            @method_type_cache[method_type] = converted
+          end
+RUBY
+
+[
+  delayed_factory_source,
+  factory_updated.sub("cache_table[cache_key] =", "@method_type_cache[cache_key] ="),
+  factory_updated.sub("type_params: method_type.type_params.map", "type_params: [].map"),
+  factory_updated.sub("return_type: type(method_type.type.return_type)", "return_type: type(method_type.type)")
+].each do |mutant|
+  abort "mutation did not change factory input" if mutant == factory_updated
+  IndexedAssignment.render(factory_source, mutant, factory_selector)
+  abort "accepted a changed factory"
+rescue ArgumentError
+  next
+end
+
+def factory_subclass(source)
+  definition = Prism.parse(source).value.breadth_first_search do |node|
+    node.is_a?(Prism::DefNode) && node.name == :method_type
+  end
+  eval(<<~RUBY, TOPLEVEL_BINDING, __FILE__, __LINE__)
+    module Steep
+      module AST
+        module Types
+          ::Class.new(Factory) do
+            #{definition.slice}
+          end
+        end
+      end
+    end
+  RUBY
+end
+factory_variant = factory_subclass(factory_updated)
+factory_delayed = factory_subclass(delayed_factory_source)
+environment = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+builder = RBS::DefinitionBuilder.new(env: environment)
+method_type = RBS::Parser.parse_method_type("(Integer) { (String) -> Symbol } -> String")
+factory_results = [factory, factory_variant].map do |klass|
+  instance = klass.new(builder:)
+  result = instance.method_type(method_type)
+  [result.to_s, result.equal?(instance.method_type(method_type))]
+end
+abort factory_results.inspect unless factory_results == [["(Integer) { (String) -> Symbol } -> String", true]] * 2
+
+rebound_results = [factory, factory_variant, factory_delayed].map do |klass|
+  subtype = Class.new(klass) do
+    def params(type)
+      @method_type_cache = {}
+      super
+    end
+  end
+  instance = subtype.new(builder:)
+  previous = instance.instance_variable_get(:@method_type_cache)
+  result = instance.method_type(method_type)
+  current = instance.instance_variable_get(:@method_type_cache)
+  [result.to_s, previous[method_type].equal?(result), current.empty?]
+end
+converted = "(Integer) { (String) -> Symbol } -> String"
+expected_rebinding = [[converted, true, true], [converted, true, true], [converted, false, false]]
+abort rebound_results.inspect unless rebound_results == expected_rebinding
+puts "Verified Steep's method type cache with its block, warm hits, and an injected cache rebinding."
