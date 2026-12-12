@@ -81,6 +81,19 @@ Dir.mktmpdir("payable") do |dir|
     abort "changed result" unless clients.map { _1.payable(n, **kw) }.uniq.size == 1
   end
 
+  # The proof covers the returned integer. A debugger can still
+  # distinguish the binding on a return event.
+  locals = clients.first(2).map do |client|
+    observed = []
+    tracer = TracePoint.new(:return) do |event|
+      next unless event.method_id == :payable && event.self.equal?(client)
+      observed << event.binding.local_variables.sort
+    end
+    abort "unexpected payable result" unless tracer.enable { client.payable(200, tax: 20) } == 220
+    observed
+  end
+  abort locals.inspect unless locals == [[%i[tax yen]], [%i[surcharge tax yen]]]
+
   # Deliberately change the fallback. Both static checkers still pass.
   mutant = extracted.sub("surcharge = tax || 0", "surcharge = tax || 1")
   File.write(path, mutant)

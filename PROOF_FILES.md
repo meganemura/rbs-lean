@@ -56,3 +56,12 @@ The [integration test](test/method/arithmetic_edit.rb) compares the
 example byte for byte with the output from the pinned Tydy checkout.
 It also checks the reverse inline and a type-correct edit that changes
 the fallback from zero to one.
+
+## What can still change?
+
+A debugger can observe local variables. The integration test uses a
+CRuby return event for `Invoice#payable(200, tax: 20)`. Both executions
+return 220. The original binding exposes `yen` and `tax`. The extracted
+one also exposes `surcharge`. This is outside the result equality
+proved by `PriceCertificate.preserves`. A client relying on that local
+environment needs a different guarantee.
