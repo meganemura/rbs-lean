@@ -27,3 +27,26 @@ private def insertLine : Replacement :=
 example : slice (before insertLine) 5 2 = slice (after insertLine) 6 2 :=
   transport_preserves_bytes insertLine 5 2 6 (by decide)
 example : sourceLine (before insertLine) 5 = 2 ∧ sourceLine (after insertLine) 6 = 3 := by decide
+
+private def firstEdit : Replacement := ⟨[1], [], [10], [2, 10, 3]⟩
+private def secondEdit : Replacement := ⟨[1, 10, 2], [10], [], [3]⟩
+
+example : after firstEdit = before secondEdit := by decide
+
+-- The final position sees both edits and the line shifts cancel.
+example : sourceLine (after secondEdit) 3 = sourceLine (before firstEdit) 3 := by
+  have inserted := sourceLine_transport_delta firstEdit 3 1 4 (by decide)
+  have removed := sourceLine_transport_delta secondEdit 4 1 3 (by decide)
+  have connected : after firstEdit = before secondEdit := by decide
+  rw [connected] at inserted
+  simp [firstEdit, secondEdit, newlineCount] at inserted removed ⊢
+  omega
+
+-- A position between the edits only sees the insertion.
+example : sourceLine (after secondEdit) 2 ≠ sourceLine (before firstEdit) 1 := by
+  have inserted := sourceLine_transport_delta firstEdit 1 1 2 (by decide)
+  have stillPrefix := sourceLine_transport_delta secondEdit 2 1 2 (by decide)
+  have connected : after firstEdit = before secondEdit := by decide
+  rw [connected] at inserted
+  simp [firstEdit, secondEdit, newlineCount] at inserted stillPrefix ⊢
+  omega

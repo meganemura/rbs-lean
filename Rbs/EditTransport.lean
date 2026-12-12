@@ -83,6 +83,14 @@ private theorem sourceLine_append (leading replaced suffix : List UInt8) (offset
   simp only [sourceLine, List.take_length_add_append, newlineCount, List.count_append]
   omega
 
+theorem sourceLine_suffix_delta (edit : Replacement) (offset : Nat) :
+    sourceLine (after edit) (edit.keptBefore.length + edit.inserted.length + offset) +
+        newlineCount edit.removed =
+      sourceLine (before edit) (edit.keptBefore.length + edit.removed.length + offset) +
+        newlineCount edit.inserted := by
+  rw [before, after, sourceLine_append, sourceLine_append]
+  omega
+
 /-- A corresponding position in the unchanged suffix keeps its line
     exactly when the removed and inserted bytes contain the same number
     of line breaks. -/
@@ -90,19 +98,23 @@ theorem sourceLine_suffix_iff (edit : Replacement) (offset : Nat) :
     sourceLine (after edit) (edit.keptBefore.length + edit.inserted.length + offset) =
       sourceLine (before edit) (edit.keptBefore.length + edit.removed.length + offset) ↔
       newlineCount edit.inserted = newlineCount edit.removed := by
-  rw [before, after, sourceLine_append, sourceLine_append]
+  have delta := sourceLine_suffix_delta edit offset
   omega
 
-theorem transport_preserves_source_line (edit : Replacement) (first count later : Nat)
-    (transported : transport edit first count = some later)
-    (balanced : newlineCount edit.inserted = newlineCount edit.removed) :
-    sourceLine (after edit) later = sourceLine (before edit) first := by
+/-- A transported prefix has no line shift. In the suffix, the inserted
+    LF count increases the line and the removed count decreases it. -/
+theorem sourceLine_transport_delta (edit : Replacement) (first count later : Nat)
+    (transported : transport edit first count = some later) :
+    let inPrefix := first + count ≤ edit.keptBefore.length
+    sourceLine (after edit) later + (if inPrefix then 0 else newlineCount edit.removed) =
+      sourceLine (before edit) first + (if inPrefix then 0 else newlineCount edit.inserted) := by
+  dsimp only
   unfold transport at transported
   split at transported <;> rename_i fits
   · simp only [Option.some.injEq] at transported
     subst later
     have inside : first ≤ edit.keptBefore.length := by omega
-    simp [sourceLine, after, before, List.append_assoc, List.take_append_of_le_length inside]
+    simp [fits, sourceLine, after, before, List.append_assoc, List.take_append_of_le_length inside]
   · split at transported <;> rename_i inSuffix
     · simp only [Option.some.injEq] at transported
       subst later
@@ -110,11 +122,22 @@ theorem transport_preserves_source_line (edit : Replacement) (first count later 
       have original : first = edit.keptBefore.length + edit.removed.length + offset := by
         dsimp [offset]
         omega
+      simp only [fits, ↓reduceIte]
       calc
-        sourceLine (after edit) (edit.keptBefore.length + edit.inserted.length + offset) =
-            sourceLine (before edit) (edit.keptBefore.length + edit.removed.length + offset) :=
-          (sourceLine_suffix_iff edit offset).mpr balanced
-        _ = sourceLine (before edit) first := congrArg (sourceLine (before edit)) original.symm
+        sourceLine (after edit) (edit.keptBefore.length + edit.inserted.length + offset) +
+            newlineCount edit.removed =
+          sourceLine (before edit) (edit.keptBefore.length + edit.removed.length + offset) +
+            newlineCount edit.inserted := sourceLine_suffix_delta edit offset
+        _ = _ := by rw [← original]
     · simp at transported
+
+theorem transport_preserves_source_line (edit : Replacement) (first count later : Nat)
+    (transported : transport edit first count = some later)
+    (balanced : newlineCount edit.inserted = newlineCount edit.removed) :
+    sourceLine (after edit) later = sourceLine (before edit) first := by
+  have delta := sourceLine_transport_delta edit first count later transported
+  dsimp only at delta
+  rw [balanced] at delta
+  exact Nat.add_right_cancel delta
 
 end Rbs.EditTransport

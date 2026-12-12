@@ -1524,3 +1524,13 @@ bundle exec ruby test/method/extract_context.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+`sourceLine_transport_delta` computes the change at each transported
+position. A prefix contributes zero. A suffix adds the inserted LF
+count and subtracts the removed count. These equations can be chained
+when one replacement's output bytes are the next one's input bytes.
+
+The two-replacement test balances the total number of line breaks.
+It preserves an observation in the final suffix and shifts one
+between the edits. The client checks each observed position against
+the sequence of replacements that reaches it.
