@@ -20,3 +20,4 @@ ruby test/tuple_cli.rb
 ruby test/origins_cli.rb
 ruby test/binding_cli.rb
 ruby test/call_shape_cli.rb
+ruby test/arithmetic_cli.rb

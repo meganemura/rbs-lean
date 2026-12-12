@@ -936,6 +936,22 @@ Omission and a supplied nil are distinct. The [experiment](BINDINGS.md#compare-a
 includes eight replayed witnesses and two methods that share a
 signature but return 220 and 200 for `payable(200, tax: 20)`.
 
+## Do two methods compute the same integer?
+
+[The arithmetic checker](ARITHMETIC.md) compares the actual shop bodies.
+Lean found `payable(0, tax: 1)`. CRuby confirmed that Invoice returns
+1 and Estimate returns 0. Both results satisfy the same RBS.
+
+```sh
+shop=../tydy/test/fixtures/shop
+bundle exec ruby script/arithmetic.rb Invoice#payable Estimate#payable "$shop/lib/pricing.rb" "$shop/sig/pricing.rbs"
+```
+
+[Lean](Rbs/Arithmetic.lean) proves that agreement on five calls suffices
+for every integer input in this fragment. It covers addition, integer
+literals, the amount and a literal keyword fallback. The proof assumes
+correct extraction and ordinary integer operations without effects.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

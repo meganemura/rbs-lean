@@ -805,6 +805,21 @@ bundle exec ruby script/call_shape.rb Ticket#show "$dir/required_name.rbs" "$dir
 [実験](BINDINGS.md#compare-all-admitted-calls-across-two-signatures)では、同じ型を持つ 2 メソッドに `payable(200, tax: 20)` を渡すと 220 と 200 が返りました。
 この比較は戻り値が型に入るかを扱い、計算結果の一致は保証しません。
 
+## 同じ整数を計算するか
+
+`Invoice#payable` は金額に `tax || 0` を加え、`Estimate#payable` は金額だけを返します。
+[計算式の比較](ARITHMETIC.md)では、両方の RBS が受け取れる `payable(0, tax: 1)` を反例として生成します。
+実際に CRuby でも戻り値は 1 と 0 でした。
+
+```sh
+shop=../tydy/test/fixtures/shop
+bundle exec ruby script/arithmetic.rb Invoice#payable Estimate#payable "$shop/lib/pricing.rb" "$shop/sig/pricing.rbs"
+```
+
+整数リテラル、位置引数、キーワード引数の `||` による整数へのフォールバック、加算を扱います。
+[Lean](Rbs/Arithmetic.lean) で省略・明示的な nil・整数を区別した 5 入力での一致が、負の数を含む任意の整数での一致に必要十分だと証明しました。
+Ruby と RBS の読み取りと組み込みの整数加算を前提とし、演算子の再定義や副作用は扱いません。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

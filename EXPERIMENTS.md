@@ -633,3 +633,23 @@ Use this distinction to choose a small computation model next. The
 observations suggest an arithmetic fragment with an optional tax and
 literal defaults. The signature check alone cannot answer whether two
 implementations compute the same result.
+
+## Thirtieth review • 2026-12-12
+
+[The arithmetic experiment](ARITHMETIC.md) distinguishes two methods
+that passed both directions of the signature comparison. The checker
+translated the two shop implementations and returned payable(0, tax: 1).
+CRuby returned 1 and 0. RBS::Test accepted both calls and returns.
+
+Structural induction showed that one positional coefficient works
+across all keyword states. Five probes determine agreement for all
+integer inputs. Each has a pair of expressions that differ on just
+that probe within the set. The input representation is in one-to-one
+correspondence with the calls admitted by the signature model.
+
+The independent evaluator compared 7,744 pairs and exercised all
+five kinds of witnesses. The adapter replayed the five differences
+and 40 equal-result cases, including negative and large integers.
+It rejected 32 unsupported inputs. Parsing and the behavior of
+ordinary integer addition remain trusted. Extend the proof to a
+fresh pure local next and compare the actual editing output.

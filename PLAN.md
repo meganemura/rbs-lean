@@ -9,30 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** We can compare all accepted calls and promised results
-for a signature with one positional argument and one keyword. Eight
-counterexamples replayed with RBS::Test, Steep and Scarp. In the shop,
-Invoice and Estimate shared the same payable signature. Both returned
-Integers for 200 with tax 20, one 220 and the other 200.
+**What changed.** An affine calculation model distinguished two
+implementations with compatible signatures. The checker emitted
+payable(0, tax: 1) and the shop returned 1 and 0. Five observations
+suffice for all calls in the current arithmetic language. Each can
+be the unique distinguishing probe among those five.
 
-**Next action.** Compare the computations in these two method bodies.
-Use an Integer argument, an optional nullable Integer keyword and a
-small expression language with integer literals, addition and literal
-fallbacks for the keyword. Check the real Ruby and RBS before translating.
+**Next action.** Compare an actual extract-local and inline-local
+edit of the Invoice tax expression. Model a fresh local bound to a
+pure integer expression before the result. Justify replacing its
+reads by that expression in the arithmetic model.
 
-**Claim and risk.** For each case of omission, explicit nil and an
-explicit Integer, the result is affine in the numeric inputs. A finite
-set of observations should determine agreement on all admitted inputs.
-Checking only zero tax can hide a difference. Ruby operator dispatch
-and defaults with side effects are outside this arithmetic model.
+**Claim and risk.** A fresh binding can preserve the calculation
+for every admitted call when its value has no effects and its
+dependencies cannot change. A change to the captured expression
+can pass both static checks but alter the result. Rebinding and
+capture of a different local would invalidate simple substitution.
 
-**Exit test.** Prove the decision and a replayable counterexample
-without a bound on the integers. Compare both actual methods, replay a
-failure in CRuby and include equivalent expressions, different defaults
-and a negative input. Reject syntax outside the fragment.
+**Exit test.** Check real output bytes from both editing commands.
+Replay a typed mutant with a distinguishing input. Reject shadowing,
+rewrites of a dependency, unsupported initializers and multiple
+assignments. Retain the direct-method controls.
 
-**Then decide.** Consider other operations after measuring how much
-of the method body and its RBS assumptions the adapter establishes.
+**Then decide.** Consider wider expression languages after verifying
+the local binding and its assumptions against emitted code.
 
 ## Parallel experiment on mutable tuples
 

@@ -3,7 +3,7 @@ import Rbs.Tuple
 import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
-import Rbs.CallShape
+import Rbs.Arithmetic
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -368,12 +368,14 @@ private def callIssue : CallShape.Issue → String
   | .label => "keyword_name"
   | .result => "result"
 
-private def encodeCall (w : CallShape.Witness) : Json :=
-  let p := w.args.positional.map fun v => ("positional", encodeValue v)
-  let k := w.args.keyword.map fun (name, v) =>
+private def encodeArguments (args : Binding.Call) (fields : List (String × Json)) : Json :=
+  let p := args.positional.map fun v => ("positional", encodeValue v)
+  let k := args.keyword.map fun (name, v) =>
     ("keyword", Json.mkObj [("name", toJson name), ("value", encodeValue v)])
-  let r := w.result.map fun v => ("result", encodeValue v)
-  Json.mkObj (p.toList ++ k.toList ++ r.toList)
+  Json.mkObj (p.toList ++ k.toList ++ fields)
+
+private def encodeCall (w : CallShape.Witness) : Json :=
+  encodeArguments w.args (w.result.map fun v => ("result", encodeValue v)).toList
 
 private def judgeCallShape (id : String) (req : Json) : Except String Json := do
   if (← req.getObj?).size != 3 then throw "expected id, source and target"
@@ -383,7 +385,39 @@ private def judgeCallShape (id : String) (req : Json) : Except String Json := do
   | none => return result id true [] none
   | some w => return result id false [callIssue w.issue] (some (encodeCall w))
 
+private partial def readArithmetic : Json → Except String Arithmetic.Expr
+  | .str "amount" => return .amount
+  | j@(.num _) => do return .literal (← j.getInt?)
+  | .obj fields => do
+    let some x := fields.get? "or" | throw "expected a keyword fallback"
+    if fields.size != 1 then throw "unexpected keyword fallback fields"
+    return .keywordOr (← x.getInt?)
+  | .arr xs => do
+    let [.str "+", a, b] := xs.toList | throw "expected a binary addition"
+    return .add (← readArithmetic a) (← readArithmetic b)
+  | _ => throw "unsupported integer expression"
+
+private def readComputation (req : Json) (key : String) : Except String Arithmetic.Method := do
+  let obj ← req.getObjVal? key
+  if (← obj.getObj?).size != 2 then throw "expected default and body"
+  let d ← obj.getObjVal? "default"
+  let fallback ← if d == .null then pure none else some <$> d.getInt?
+  return ⟨fallback, ← readArithmetic (← obj.getObjVal? "body")⟩
+
+private def judgeArithmetic (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 4 then throw "expected id, name, before and after"
+  let name ← readBindingName req
+  let a ← readComputation req "before"
+  let b ← readComputation req "after"
+  match Arithmetic.witness a b with
+  | none => return result id true [] none
+  | some i =>
+    let output := [("before", toJson (Arithmetic.run a i)), ("after", toJson (Arithmetic.run b i))]
+    let witness := encodeArguments (Arithmetic.call name i) output
+    return result id false ["result"] (some witness)
+
 private inductive Mode where
+  | arithmetic
   | callShape
   | bindingEdit
   | origins
@@ -399,6 +433,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .arithmetic := mode then return ← judgeArithmetic id req
   if let .callShape := mode then return ← judgeCallShape id req
   if let .bindingEdit := mode then return ← judgeBinding id req
   if let .origins := mode then return ← judgeOrigins id req false
@@ -464,6 +499,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--arithmetic"] => some Mode.arithmetic
     | ["--call-shape"] => some Mode.callShape
     | ["--binding-edit"] => some Mode.bindingEdit
     | ["--origins"] => some Mode.origins
@@ -478,7 +514,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--call-shape | --binding-edit | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--arithmetic | --call-shape | --binding-edit | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

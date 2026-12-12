@@ -41,3 +41,20 @@ invoice = "Invoice#payable"
   abort w.inspect unless Invoice.new.payable(w.fetch("positional"), **kwargs).is_a?(Integer)
 end
 puts "Pricing: both signatures substitute, payable(200, tax: 20) returned 220 vs 200. Replayed three signature changes."
+
+require_relative "../../script/arithmetic"
+
+source = File.read(File.join(root, "lib/pricing.rb"))
+cases = names.map { [_1, source, signature] }
+report = Arithmetic.compare(*cases)
+witness = report.dig(:check, "witness")
+expected = { "positional" => 0, "keyword" => { "name" => "tax", "value" => 1 }, "before" => 1, "after" => 0 }
+abort report.inspect unless report.fetch(:status) == "different" && witness == expected
+[Invoice.new, Estimate.new].zip(names, %w[before after]).each do |receiver, selector, side|
+  _, fn = CallShape.parse(signature, selector)
+  kw = witness.fetch("keyword")
+  actual = receiver.payable(witness.fetch("positional"), **{ kw.fetch("name").to_sym => kw.fetch("value") })
+  abort witness.inspect unless actual == witness.fetch(side) && ShapeReplay.arguments(fn, witness) &&
+                               ShapeReplay.runtime.value(actual, fn.return_type)
+end
+puts "Arithmetic: Lean distinguished the two checked implementations at payable(0, tax: 1), CRuby returned 1 and 0."
