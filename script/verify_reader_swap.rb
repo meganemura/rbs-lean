@@ -14,45 +14,58 @@ module VerifyReaderSwap
     Digest::SHA256.hexdigest(text)
   end
 
-  # Independently enumerate all 64 in-scope file rewrites. An equal
-  # pair can yield two histories. Do not parse unexpected input files.
-  def histories(before, after)
+  # The parser supplies the spans in the accepted original only. Lean
+  # reconstructs it, then checks each complete span and both surroundings.
+  def layout(before)
     original = SingleEntry::SIGNATURE.read
     raise ArgumentError, "expected pinned RBS 4.2.0" unless RBS::VERSION == "4.2.0" && hash_bytes(original) == ORIGINAL
     unless [original, ReaderSwap.equal_control(original)].include?(before)
       raise ArgumentError, "expected the pinned original or the equal-argument control"
     end
-    slots = ReaderSwap.layout(before)
-    names = slots.keys.compact
-    raise ArgumentError, "expected six children" unless names.size == 6
-    matches = ORDERS.repeated_permutation(names.size).filter_map do |orders|
-      edit = names.zip(orders).to_h
-      replacements = slots.flat_map do |receiver, pair|
-        order = receiver ? edit.fetch(receiver) : [1, 0]
-        pair.zip(pair.values_at(*order).map(&:source))
+    slots = ReaderSwap.layout(before).sort_by { |_, (left, _)| left.start_pos }
+    names = slots.map(&:first)
+    raise ArgumentError, "expected formals then six children" unless names.size == 7 && names.shift.nil?
+    start = 0
+    sites = slots.map do |_, (left, right)|
+      unless start <= left.start_pos && left.end_pos < right.start_pos && right.end_pos <= before.length
+        raise ArgumentError, "unordered source spans"
       end
-      edit if ReaderSwap.replace(before, replacements) == after
+      site = [before[start...left.start_pos], left.source, before[left.end_pos...right.start_pos], right.source]
+      start = right.end_pos
+      site
     end
-    raise ArgumentError, "unexpected changes outside the accepted reorder" if matches.empty?
-    matches
+    [names, { before:, sites:, tail: before[start..] }]
+  end
+
+  def choices(before, after)
+    raise ArgumentError, "expected UTF-8 files" unless before.valid_encoding? && after.valid_encoding?
+    names, input = layout(before)
+    row = oracle([input.merge(id: "sites", after:)], "--swap-sites").first
+    raise ArgumentError, "unexpected changes outside the accepted reorder" unless row.fetch("ok")
+    formal, *groups = row.fetch("choices")
+    raise ArgumentError, "incomplete site check" unless formal == [true] && groups.size == names.size
+    names.zip(groups).to_h.transform_values { |flags| flags.map { _1 ? ORDERS.last : ORDERS.first } }
   end
 
   def check(before, after, record)
-    matches = histories(before, after)
+    candidates = choices(before, after)
     orders = JSON.parse(record, object_class: Reader::UniqueKeys) if record
-    if record && !matches.any? { _1.eql?(orders) }
-      raise ArgumentError, "order record contradicts the files"
+    if record
+      unless orders.is_a?(Hash) && orders.keys.sort == candidates.keys.sort &&
+             candidates.all? { |name, options| options.any? { _1.eql?(orders.fetch(name)) } }
+        raise ArgumentError, "order record contradicts the files"
+      end
     end
     sources = Dir.mktmpdir do |tmp|
       dir = Pathname(tmp) + "sig"
       FileUtils.cp_r(SingleEntry::ROOT + "sig", dir)
       [before, after].map { ReaderSwap.snapshot(dir, _1) }
     end
-    queries, changes = ReaderSwap.project(*sources, matches.first.keys)
+    queries, changes = ReaderSwap.project(*sources, candidates.keys)
     possible = oracle(queries, "--reader-swap").to_h do |row|
       name = row.fetch("id")
       compatible = row.fetch("possible")
-      unless compatible.sort == matches.map { _1.fetch(name) }.uniq.sort && row.fetch("ok") == changes.fetch(name).empty?
+      unless compatible.sort == candidates.fetch(name).sort && row.fetch("ok") == changes.fetch(name).empty?
         raise ArgumentError, "byte, lookup and substitution checks disagree"
       end
       [name, compatible]

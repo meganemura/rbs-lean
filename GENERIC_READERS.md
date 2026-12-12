@@ -260,10 +260,68 @@ checks exit 0.
 
 ### Trust boundary
 
-The file adapter checks hashes and inventory, enumerates allowed byte
-changes, resolves names and generates Lean declarations. Lean proves
-facts about those projections. Running a generated proof directly checks
-the theorems only. To bind them to the original and edited files, use
+The file adapter checks hashes and inventory, identifies source spans,
+resolves names and generates Lean declarations. The verifier runs the
+[Lean source check](#checking-source-edits-one-site-at-a-time) before
+loading the edited signatures. Running a generated proof directly checks
+the reader theorems only. To bind them to the original and edited files, use
 `verify`. It regenerates the proof with file digests, compares every byte
 and runs Lean only on the regenerated source. Changing the record bytes
 requires reissuing an operation proof. The two proof scopes are distinct.
+
+## Checking source edits one site at a time
+
+The verifier used to generate all 64 whole files for each comparison.
+It now asks Lean which operations are possible at each site. A site
+contains four text fragments in order.
+
+| Part | Example |
+| --- | --- |
+| Text after the preceding site up to the first slot | `class GlobalEntry < SingleEntry[` |
+| Left slot | `Symbol` |
+| Separator | `, ` |
+| Right slot | `AST::Declarations::Global` |
+
+The leading fragment also contains every intervening byte, including
+comments and newlines. One final fragment holds the rest of the file.
+The two slots can have different lengths. Exchanging them moves the
+separator but leaves the total width of that site unchanged. This is
+why the verifier can consume one site at a time without assuming that
+the original slot offsets still apply to the output.
+
+The [source model](Rbs/SwapSites.lean) reconstructs the original from
+the supplied fragments. At the first site it requires the two formals
+to exchange places. At each subsequent site the arguments may stay
+in place or change places. All remaining text must match exactly.
+
+* `width` proves that swapping two slots preserves their combined span.
+* `scan_iff` proves that the complete operation lists represented by
+  the individual choices are exactly the histories that generate the
+  supplied output under whole-file enumeration. It covers arbitrary
+  numbers of sites, including ambiguous choices.
+* `check_iff` requires both exact original reconstruction and an allowed
+  edit producing the complete output. `choices_iff` characterizes every
+  compatible operation list returned by a successful check.
+
+For example, this JSON Lines request to `--swap-sites` returns
+`choices: [[true],[false,true]]`. The first site swaps. Both orders
+at the second site produce the same text.
+
+```json
+{"id":"example","before":"Base[X, YY] Child[T, T]","after":"Base[YY, X] Child[T, T]","sites":[["Base[","X",", ","YY"],["] Child[","T",", ","T"]],"tail":"]"}
+```
+
+The [independent file test](test/method/swap_sites.rb) retains the
+whole-file Ruby enumerator. The 64 histories for the unmodified input
+produce 64 distinct outputs. The 64 for the equal-argument control
+produce 32. The test recovers the exact histories of all 96 files
+from the returned choices. Further tests reject changed separators,
+comments, labels, line endings, missing sites and stale originals.
+
+The file interface requires valid UTF-8 and applies no normalization.
+Lean compares lists of Unicode characters, so reconstruction and exact
+comparison also preserve the UTF-8 bytes on this input domain. The
+original RBS parser still determines which spans denote type arguments
+and which child owns them. The source theorem assumes this segmentation
+and does not verify the parser. The verifier separately checks that
+the possible orders agree with those derived from the resolved types.

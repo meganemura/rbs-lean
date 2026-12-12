@@ -892,6 +892,11 @@ BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_e
 操作記録も渡すと、指定した操作が任意の型引数について型を保つかも確認します。
 [Lean で再検証できる証明ファイル](test/SingleEntryProof.lean) を収録しました。
 
+[ソースの検査](GENERIC_READERS.md#checking-source-edits-one-site-at-a-time)
+では、型引数の組とその前後の文字列を位置ごとに照合します。
+その結果から得られる操作の組み合わせが、許容される編集をすべて列挙して
+ファイル全体を比較した結果と一致することを Lean で証明しました。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

@@ -9,28 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** File verification reports concrete reader changes
-and ambiguous orders independently of the specified operation. It
-checks the source bytes by enumerating all 64 permitted combinations
-for these six child declarations. Ruby still supplies and checks the
-source spans and unchanged text.
+**What changed.** The source check for reordering inherited reader
+types now covers all unchanged text under the supplied segmentation.
+The type proofs still assume correctly constructed objects. In RBS
+4.2.0 the implementation of SingleEntry assigns three required keyword
+values to instance variables that three readers expose.
 
-**Next action.** Investigate checking the per-site source substitutions
-and the preservation of surrounding text in Lean. Retain the existing
-byte enumeration as an independent oracle for the bounded example.
+**Next action.** Check the mapping from constructor keyword through
+instance variable to reader in the real SingleEntry source. Keep this
+construction claim separate from generic type substitution.
 
-**Claim and risk.** Each site can be checked separately if the spans
-cover the two inputs in order and the non-edited regions match. Edits
-can move later offsets. A verifier that reuses old offsets or compares
-only resolved types could miss a change elsewhere.
+**Claim and risk.** Each reader should return the object supplied for
+its keyword regardless of keyword order. A changed assignment can
+preserve the declared owner and every type expression while routing
+the wrong object to a reader. Equal concrete arguments can hide it.
 
-**Exit test.** Compare the independent check with all 64 accepted edit
-choices and the equal-argument control. Reject changed surrounding bytes,
-missing sites and contradictory evidence. Explicitly retain parser and
-name-resolution assumptions.
+**Exit test.** Compare the original constructor with a mutation assigning
+decl to the name field. Exercise reordered keywords, distinct values
+and an equal-value control in CRuby. Verify which required keywords
+occur in the signatures and reject unsupported construction paths.
+State what is assumed about input types and post-construction writes.
 
-**Then decide.** Assess the value of checking more source evidence
-against moving to another real RBS or Steep use case.
+**Then decide.** Evaluate how to combine the construction result with
+the reader type proof without assuming unchecked input conformance.
 
 ## Parallel experiment on mutable tuples
 

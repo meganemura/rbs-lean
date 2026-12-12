@@ -840,3 +840,28 @@ The current verifier trusts Ruby to discover the seven pairs of source
 spans, reassemble the edited files and compare unmodified text. The
 enumeration cost doubles per additional use site. Check how much of
 that boundary a per-site check can cover before expanding the corpus.
+
+## Fortieth review • 2026-12-12
+
+[SwapSites](GENERIC_READERS.md#checking-source-edits-one-site-at-a-time)
+proves that per-site choices recover exactly the histories that produce
+the same complete text under enumeration. The production path scans
+sites in order. The whole-file enumerator now runs only in the test.
+
+Both methods agreed for all 128 operation histories across the two
+starting files. The ordinary case yielded 64 distinct outputs and the
+equal-argument control yielded 32. The real-file test rejected 22
+unsupported changes. A separate CLI test covered 16 histories with
+Unicode, CRLF and delimiter collisions, eleven rejected changes and
+six malformed requests.
+
+The verifier now delegates exact reconstruction and matching of the
+surrounding text to Lean. It still relies on RBS for the original slot
+boundaries, class names and type resolution. Generated proof files
+continue to cover the two reader types and the optional operation.
+Source checking runs when the verifier binds the proofs to the files.
+
+There is also a behavioral assumption separate from type substitution.
+A declaration for an inherited reader does not establish which value
+the constructor stored. Check that link in the actual SingleEntry
+implementation next.

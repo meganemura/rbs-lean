@@ -7,6 +7,7 @@ import Rbs.ArithmeticLocal
 import Rbs.GuardedReceiver
 import Rbs.PriceLookup
 import Rbs.ReaderSwap
+import Rbs.SwapSites
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -630,7 +631,25 @@ private def judgeReaderSwap (id : String) (req : Json) : Except String Json := d
   if ReaderSwap.applyEdit swapped (a, b) != (c, d) then throw "inconsistent argument origins"
   return Json.mkObj (common ++ [("universal", toJson swapped)])
 
+private def judgeSwapSites (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 5 then throw "expected id, before, after, sites and tail"
+  let before ← req.getObjValAs? String "before"
+  let after ← req.getObjValAs? String "after"
+  let tail ← req.getObjValAs? String "tail"
+  let rows ← req.getObjValAs? (List (List String)) "sites"
+  if rows.isEmpty then throw "expected a formal site"
+  let sites ← rows.zipIdx.mapM fun (row, i) => do
+    let [leading, x, sep, y] := row | throw "expected leading, left, separator and right"
+    if x.isEmpty || sep.isEmpty || y.isEmpty then throw "empty slot or separator"
+    let choices := if i = 0 then [true] else [false, true]
+    return SwapSites.Site.mk leading.toList x.toList sep.toList y.toList choices
+  match SwapSites.check sites tail.toList before.toList after.toList with
+  | none => return result id false ["source"] none
+  | some plans => return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
+      ("choices", toJson plans)]
+
 private inductive Mode where
+  | swapSites
   | readerSwap
   | genericReader
   | guardedPrice
@@ -652,6 +671,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .swapSites := mode then return ← judgeSwapSites id req
   if let .readerSwap := mode then return ← judgeReaderSwap id req
   if let .genericReader := mode then return ← judgeGenericReader id req
   if let .guardedPrice := mode then return ← judgeGuardedPrice id req
@@ -723,6 +743,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--swap-sites"] => some Mode.swapSites
     | ["--reader-swap"] => some Mode.readerSwap
     | ["--generic-reader"] => some Mode.genericReader
     | ["--guarded-price"] => some Mode.guardedPrice
@@ -743,7 +764,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

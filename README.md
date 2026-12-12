@@ -1027,6 +1027,11 @@ only the files are available. Supplying an order record also checks the
 specified operation for all type arguments. The [example proof](test/SingleEntryProof.lean)
 can be replayed directly with Lean.
 
+[The source check](GENERIC_READERS.md#checking-source-edits-one-site-at-a-time)
+compares each edited pair and all surrounding text. Lean proves that
+the reported options give exactly the same histories as enumerating
+the permitted files. The verifier no longer needs to build each one.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before
