@@ -310,3 +310,6 @@ Tydyの二つの実出力から、利用側の呼び出しと配列を生成す�
 [ローカル変数への抽出と期待型](../../TYPE_BOUNDS.md#expected-types-and-empty-arrays-in-extract-local)では、
 空配列の要素型が呼び出しの文脈から得られる場合と、得られない場合を比較しました。
 空の実行結果だけでは、それぞれの要素型の違いを判別できません。
+
+[ネストした呼び出しの明示型引数](../../TYPE_BOUNDS.md#explicit-array-arguments-in-a-nested-identity-call)では、
+`id` の明示型引数が、適用後のメソッド型と内側の空配列の推論型にどう反映されるかを照合しました。

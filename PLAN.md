@@ -9,37 +9,36 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** An empty literal in a String-array consumer
-has a known element type until Tydy extracts it into a local.
-Both checkers diagnose the proposed edit, and Tydy rolls it
-back. A generic call around the empty array already leaves
-its element untyped before the extraction. The nonempty String
-control preserves the producer type. Each comparison keeps
-the consumer method type and Ruby result.
+**What changed.** Tydy preserved the explicit application when
+extracting `id([])`. The bare form leaves the nested literal's
+element unknown. Giving id `Array[String]` supplies String
+to the literal and to the selected method's argument and result.
+Giving it `Array[Integer]` instead preserves the existing consumer
+mismatch on both sides of extraction. Removing the argument in
+a separate control loses the String type and leaves diagnostics
+unchanged.
 
-**Shared with tydy.** Keep a stable consumer contract separate
-from the inferred producer type. A matching untyped result is
-evidence about what the checker observed. When the type
-projection carries an unknown element, preserve that status
-in addition to reporting unchanged diagnostics.
+**Shared with tydy.** Keep distinct evidence for the explicit
+argument, selected contract and context seen by the literal.
+Diagnostic equality can coexist with an unresolved array element
+or with an existing consumer error.
 
-**Next action.** Compare contextual inference at one nested
-argument boundary where an explicit application can provide
-the missing element type. Trace the expected type, the generic
-method's resolved argument and the first value expression with
-a concrete domain.
+**Next action.** Move the same typed producer through a second
+generic call and observe where the resolved argument stops
+propagating. Keep the set of affected call identities and
+the producer expression distinct.
 
-**Claim and risk.** These are the checker outcomes of three
-captured extraction candidates. Lean proves that empty array
-observations conform to every projected element domain. The
-comparison uses the actual producer type rather than inferring
-an element domain from an empty runtime result.
+**Claim and risk.** The model specializes the observed identity
+signature for explicit Array arguments. The replay checks the
+actual selected parameter and result plus the nested literal's
+type. An empty runtime result does not distinguish the String
+and Integer specializations.
 
-**Exit test.** Reproduce nested and direct collection values,
-including an explicit argument that resolves a previously
-unknown domain. Retain a concrete nonempty control and reject
-a replay that fills a gap in observed checker knowledge from
-an empty array sample.
+**Exit test.** Compare a chain with an explicit argument that
+reaches the literal, one whose inner argument remains unknown,
+and a concrete nonempty probe. Record the first stage with a
+different contract and reject a replay that promotes an
+unresolved argument to a known array element type.
 
 ## Parallel experiment on mutable tuples
 

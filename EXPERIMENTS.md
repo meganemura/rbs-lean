@@ -1548,3 +1548,11 @@ untyped element on both sides of the nested generic control.
 The Lean replay uses the observed producer types and verifies
 that the empty runtime array alone cannot distinguish the
 projected element domains.
+
+## Explicit type arguments and a nested literal
+
+[The explicit context replay](TYPE_BOUNDS.md#explicit-array-arguments-in-a-nested-identity-call)
+tracked an Array argument to the selected id contract and
+its nested empty array. Tydy preserved all three original
+forms when extracting. Dropping the String annotation changed
+the producer type while default diagnostics stayed stable.

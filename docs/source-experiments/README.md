@@ -344,6 +344,10 @@ tracks a contextual element type through an edit. The same
 consumer can coexist with an untyped producer, and the empty
 runtime array conforms to both tested domains.
 
+[Explicit Array arguments](../../TYPE_BOUNDS.md#explicit-array-arguments-in-a-nested-identity-call)
+trace a type argument into an identity call's parameter,
+result and nested empty array.
+
 ---
 
 [Japanese](README.ja.md)

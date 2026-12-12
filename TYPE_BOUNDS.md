@@ -1534,3 +1534,39 @@ The two-replacement test balances the total number of line breaks.
 It preserves an observation in the final suffix and shifts one
 between the edits. The client checks each observed position against
 the sequence of replacements that reaches it.
+
+### Explicit Array arguments in a nested identity call
+
+[The explicit context probe](script/explicit_context.rb) replays
+three outputs captured from Tydy `e45893a`. It compares the
+nested literal in `id([])` before and after extraction, with
+a bare call or an explicit Array type argument. It identifies
+id independently of its source line and reads the selected
+`[A] (A) -> A` declaration and instantiated contract from
+Steep.
+
+With the explicit `Array[String]`, String remains the element
+type of the nested literal. The instantiated id takes and
+returns `Array[String]`. The bare call and a deliberately
+detached comment both leave the nested element untyped. The
+detached control retains the original default diagnostics.
+With `Array[Integer]`, id takes and returns that type, and
+both checkers retain the preexisting mismatch at the
+String-array consumer.
+
+CRuby returns an empty array in all these cases. RBS::Test
+accepts the observed value under both element signatures.
+[IdContext](Rbs/IdContext.lean) proves that in the modeled
+identity specialization the explicit Array argument supplies
+both positions of the selected contract. The replay compares
+the actual argument vectors, the selected parameter and result,
+and the literal's inferred type.
+
+```sh
+lake build Rbs.IdContext
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/explicit_context.rb
+bundle exec ruby test/method/explicit_context.rb
+```
+
+Use `--lean` on the probe to print the replay.

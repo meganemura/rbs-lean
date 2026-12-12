@@ -50,8 +50,8 @@ module ExtractContext
     case element
     when Steep::AST::Types::Any then nil
     when Steep::AST::Types::Name::Instance
-      raise "unsupported element type" unless element.name.to_s == "::String" && element.args.empty?
-      "String"
+      raise "unsupported element type" unless element.args.empty?
+      { "::String" => "String", "::Integer" => "Integer" }.fetch(element.name.to_s)
     else raise "unsupported element type"
     end
   end
