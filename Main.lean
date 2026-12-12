@@ -11,6 +11,7 @@ import Rbs.SwapSites
 import Rbs.ConstructedReader
 import Rbs.KeywordUpdate
 import Rbs.UpdatePair
+import Rbs.TypeArgumentPairs
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -740,11 +741,33 @@ private def judgeKeywordReaders (id : String) (req : Json) : Except String Json 
   return Json.mkObj [("id", toJson id), ("ok", toJson ok), ("sources", toJson sources),
     ("failed", toJson (if ok then [] else ["routing"]))]
 
+-- Each side reports every inventoried call. Null is an observed absence
+-- of explicit arguments, while an omitted row means the evidence is incomplete.
+private def judgeTypeArgumentPairs (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 4 then throw "expected id, sites, before and after"
+  let sites ← req.getObjValAs? (List String) "sites"
+  if sites.any String.isEmpty then throw "expected nonempty call site names"
+  unless sites.Nodup do throw "duplicate call site in inventory"
+  let readSide (key : String) : Except String TypeArgumentPairs.Entries := do
+    let rows ← req.getObjValAs? (List (String × Option (List String))) key
+    unless sites.Perm (rows.map Prod.fst) do
+      throw s!"{key} must report each inventoried call site exactly once"
+    return rows.filterMap fun (site, observed) => observed.map fun args => (site, args)
+  let before ← readSide "before"
+  let after ← readSide "after"
+  match TypeArgumentPairs.compare before after with
+  | .preserved => return result id true [] none
+  | .ambiguous => throw "ambiguous call site observations"
+  | .different site old new =>
+    let witness := Json.mkObj [("site", toJson site), ("before", toJson old), ("after", toJson new)]
+    return result id false ["type_arguments"] (some witness)
+
 private inductive Mode where
   | keywordUpdate
   | constructedReader
   | keywordReaders
   | swapSites
+  | typeArgumentPairs
   | readerSwap
   | genericReader
   | guardedPrice
@@ -770,6 +793,7 @@ private def judge (mode : Mode) (req : Json) (id : String) : Except String Json 
   if let .constructedReader := mode then return ← judgeConstructedReader id req
   if let .keywordReaders := mode then return ← judgeKeywordReaders id req
   if let .swapSites := mode then return ← judgeSwapSites id req
+  if let .typeArgumentPairs := mode then return ← judgeTypeArgumentPairs id req
   if let .readerSwap := mode then return ← judgeReaderSwap id req
   if let .genericReader := mode then return ← judgeGenericReader id req
   if let .guardedPrice := mode then return ← judgeGuardedPrice id req
@@ -845,6 +869,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--constructed-reader"] => some Mode.constructedReader
     | ["--keyword-readers"] => some Mode.keywordReaders
     | ["--swap-sites"] => some Mode.swapSites
+    | ["--type-argument-pairs"] => some Mode.typeArgumentPairs
     | ["--reader-swap"] => some Mode.readerSwap
     | ["--generic-reader"] => some Mode.genericReader
     | ["--guarded-price"] => some Mode.guardedPrice
@@ -865,7 +890,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--keyword-update | --constructed-reader | --keyword-readers | --swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--keyword-update | --constructed-reader | --keyword-readers | --swap-sites | --type-argument-pairs | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

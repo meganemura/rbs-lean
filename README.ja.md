@@ -21,6 +21,21 @@ echo '{"id":"example","source":{"required":false,"nullable":true},"target":{"req
 {"id":"example","ok":false,"failed":["missing_key","nil_value"],"witness":{}}
 ```
 
+## リファクタリング前後の明示的な型引数を比べる
+
+編集前後で同じ Ruby の呼び出しを対応づけたら、
+`rbs-check --type-argument-pairs` に両方の観測結果を渡せます。
+
+```sh
+echo '{"id":"roundtrip","sites":["use","pick"],"before":[["use",["::Symbol"]],["pick",["::String"]]],"after":[["pick",["::String"]],["use",["::Symbol"]]]}' | .lake/build/bin/rbs-check --type-argument-pairs
+```
+
+各版で `sites` に挙げた呼び出しを一度ずつ報告します。
+観測した呼び出しに明示的な型適用がなければ `null` を使い、
+観測行が欠けていれば入力エラーになります。型引数が変わった場合は、
+該当する呼び出しと前後の型引数を返します。呼び出し内の型引数の順序は区別します。
+呼び出しの対応づけと型名の解決は抽出側で行います。
+
 ## 検査を再現する
 
 Lean と Ruby を用意し、リポジトリのルートで `./script/check_core.sh` を実行すると、証明の監査と CLI のテストが走ります。

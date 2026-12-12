@@ -17,6 +17,21 @@ The source allows an empty record, which the target rejects. The response includ
 {"id":"example","ok":false,"failed":["missing_key","nil_value"],"witness":{}}
 ```
 
+## Compare a refactoring's explicit type arguments
+
+Use `rbs-check --type-argument-pairs` when an extractor has matched the
+same Ruby calls before and after an edit.
+
+```sh
+echo '{"id":"roundtrip","sites":["use","pick"],"before":[["use",["::Symbol"]],["pick",["::String"]]],"after":[["pick",["::String"]],["use",["::Symbol"]]]}' | .lake/build/bin/rbs-check --type-argument-pairs
+```
+
+Each version must report every named call once. Supply `null` for an
+observed call without an explicit type application. An omitted call
+produces an input error. A change produces a witness with the site and
+the two argument lists. Argument order within each call matters. The
+extractor supplies the corresponding sites and already-resolved type names.
+
 ## Run the checks
 
 With Lean and Ruby installed, run `./script/check_core.sh` from the repository root to audit the proofs and test the CLI. See the [checker comparisons](docs/checker-comparison/README.md#repeat-the-checker-observations) to reproduce the external checker results.

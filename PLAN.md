@@ -93,6 +93,14 @@ behavior independently before relying on the shared-callback premise.
    corpus in CI. Add generated cases and shrinking when exhaustive testing
    ceases to fit. Keep every minimized counterexample as a regression.
 
+The JSON Lines entry point for explicit type argument comparison
+requires a complete shared call-site inventory. Otherwise a client could
+submit the same omissions for two different programs. The wire replay
+checks reordered rows, changed argument vectors, duplicate identities and
+missing observations. A client still needs independent evidence that its
+inventory covers the relevant calls and that the two site identities
+correspond. Test this next on tydy's extract and inline round trip.
+
 ## Working agreement
 
 At the start of a work session read the current decision. Take one item,
