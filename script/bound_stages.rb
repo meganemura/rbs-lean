@@ -32,7 +32,16 @@ module BoundStages
       names = get.call(:type_param_names).take(get.call(:index))
       earlier = get.call(:args_)
       if apply
-        subst = Steep::Interface::Substitution.build(names, earlier)
+        # A forward reference needs the supplied later argument. This
+        # experiment uses only complete, explicitly supplied type lists.
+        if apply == :all
+          names = get.call(:type_param_names)
+          supplied = get.call(:type_args).map(&:value)
+          raise "incomplete explicit application" unless supplied.size == names.size
+        else
+          supplied = earlier
+        end
+        subst = Steep::Interface::Substitution.build(names, supplied)
         binding.local_variable_set(:upper_bound, bound.subst(subst))
       end
       pending = { original: bound.to_s, prefix: earlier.map(&:to_s) }

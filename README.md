@@ -1182,6 +1182,13 @@ inside the provider left all eight final values or exception receivers
 unchanged. Four exceptions occurred before the caller received a value.
 Lean distinguishes delivery, the failure site and the final result.
 
+[Array.try_convert in RBS core](TYPE_BOUNDS.md#a-forward-reference-in-arraytry_convert)
+refers to U before declaring it in `[A < Array[U], U]`. Ordinary calls
+exercised all three overloads. With explicit type arguments, the Steep
+worker applying the full list recovered four concrete array results.
+Lean checks the first bound for arbitrary finite arrays and constructs
+a witness for failure.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

@@ -9,35 +9,34 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Comparing three implementations of the same
-signatures exposed four failures that crossed a method boundary.
-A concrete return type describes a normal return. The provider can
-fail before the local receives its value.
+**What changed.** A real forward reference in Array.try_convert
+required the later argument U. Explicit type arguments left the
+result untyped in Steep. Using the whole list recovered four concrete
+array results. CRuby returned the original object for array inputs.
 
-**Shared with tydy.** For edits moving calls across a binding, record
-whether the assignment completed and which frame raised. The same
-exception class, operation and receiver can hide a change of failure
-site. For generic edits, compare the slot selected by each bound even
-when the binder occurs later in the list.
+**Shared with tydy.** Check references to later binders as well as
+earlier ones. For edits moving type application comments, compare
+which overload was used and the resulting local type. Identical
+method names can conceal changes in the operations allowed on the
+result. Preserve delivery and failure-site observations for moved calls.
 
-**Next action.** Examine the first core overload of `Array.try_convert`,
-`[A < Array[U], U] (A array) -> A`. Its upper bound refers forward to
-U. Compare the projected overload in isolation with the full three
-overloads and the actual Ruby operation.
+**Next action.** Follow a write through the result of Array.try_convert
+and read the affected element through the original variable. Compare
+ordinary calls, explicit matching array types and explicit wider types.
+Connect the forward-bound result to the existing array append proof.
 
-**Claim and risk.** Applying only earlier type arguments cannot resolve
-a reference to the second slot from the first. A later overload or
-recovery can hide the difference at the call site. Keep the source
-contract, comparison operands, selected type and runtime identity
-as separate observations.
+**Claim and risk.** A valid read bound can coexist with a write that
+breaks the original element contract. A recovered untyped result can
+also obscure the violation. Distinguish a missing type check from a
+concrete write permitted by a wider element type.
 
-**Exit test.** Inspect the installed core declaration. Vary array
-element types and the explicit U, with a non-array control. Check the
-projected forward dependency in Lean. Observe the two stock CLIs,
-Steep's application path and CRuby outcomes on the same expressions.
+**Exit test.** Keep safe append and separate-array controls. Inspect
+the two installed CLIs, Steep's selected types and the actual aliases
+in CRuby. Prove when allowed appends through the returned array
+preserve the source contract, assuming the observed alias relation.
 
-**Then decide.** Use the first mismatch to choose whether to explore
-overload selection or dependent argument order in more depth.
+**Then decide.** Use the failing alias or conversion path to choose
+a concrete editing example or investigate conversion callbacks.
 
 ## Parallel experiment on mutable tuples
 

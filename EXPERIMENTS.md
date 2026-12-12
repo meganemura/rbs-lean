@@ -1329,3 +1329,23 @@ The next real signature is the first overload of Array.try_convert.
 Its first upper bound uses the second parameter. Applying only earlier
 arguments leaves that dependency unresolved. Compare this overload
 alone with the complete core declaration.
+
+## Sixty-fourth review • 2026-12-12
+
+[Array.try_convert](TYPE_BOUNDS.md#a-forward-reference-in-arraytry_convert)
+in RBS 4.2.0 uses U in the upper bound of A before declaring U.
+Ordinary calls exercised all three overloads. CRuby preserved the
+input array or the result of the single call to to_ary. The String
+control returned nil. Only the single-candidate control rejected
+the box and String arguments.
+
+Explicit type arguments exposed twelve hints in each installed CLI.
+The Steep workers using no substitution or earlier arguments retained
+Array[U]. Using the complete explicit list recovered four concrete
+array results, matching both the core declaration and the isolated
+copy. Lean checked 36 recorded comparisons and six concrete examples
+and provides a counterexample construction for arbitrary reader domains.
+
+A successful array bound permits reads. The observed object identity
+also permits writes to affect the original array. Next check whether
+recovery or a wider explicit type can hide an unsafe append.

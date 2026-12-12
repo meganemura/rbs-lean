@@ -636,3 +636,97 @@ bundle exec ruby test/method/bound_client.rb
 ```
 
 Use `--lean` on the report command to print the generated replay.
+
+## A forward reference in Array.try_convert
+
+[The probe](script/array_convert.rb) reads the singleton method from
+RBS 4.2.0 using `DefinitionBuilder` and checks its source location in
+`core/array.rbs`. It obtains these overloads.
+
+```rbs
+def self.try_convert: [A < ::Array[U], U] (A array) -> A
+                    | [U] (::array[U] ary) -> ::Array[U]?
+                    | (untyped) -> ::Array[untyped]?
+```
+
+The first bound contains a variable referring to the **later**
+parameter U. The probe also copies that first method type into a
+single-overload class called `Plain` to separate bound handling from
+overload selection.
+
+### Ordinary calls
+
+For each call the Steep worker records the candidate declaration,
+the method type actually used and the type of the result expression.
+The three workers agree on all eight ordinary calls.
+
+| Input | Array overload | Array result type | Plain result | CRuby Array.try_convert |
+| --- | --- | --- | --- | --- |
+| `["s"]` | first | Array[String] | Array[String] | same object |
+| `[1]` | first | Array[Integer] | Array[Integer] | same object |
+| `ArrayConvert::Box.new` | second | Array[String]? | argument error | same array returned by to_ary |
+| `"s"` | third | Array[untyped]? | argument error | nil |
+
+The box exposes `to_ary: () -> Array[String]`. CRuby called it once.
+The ordinary core calls produced no diagnostics from either Steep or
+Scarp. Both reported the two argument errors in the isolated control.
+
+### Explicit type arguments
+
+```ruby
+Array.try_convert([1]) # $ Array[Integer], Integer
+```
+
+The first overload requires `Array[Integer]` to fit `Array[U]`. Steep
+compared against the variable U inside the array while checking A.
+The earlier arguments list was empty. After that failed comparison,
+the observed substitution was `[untyped, Integer]` and the selected
+method type was `(untyped) -> untyped`. The recorded declaration
+still identified the first overload.
+
+Each owner receives six calls. A ranges over the three types
+String, Array[String] and Array[Integer]. U ranges over Integer and
+String. The two owner variants gave the same decisions on every pair.
+
+| Steep worker | Operand for the first bound | Accepted comparisons out of 12 | Calls with concrete array result |
+| --- | --- | ---: | ---: |
+| Installed | Array[U] | 0 | 0 |
+| Apply earlier arguments | Array[U] | 0 | 0 |
+| Apply the full explicit list | Array[Integer] or Array[String] | 4 | 4 |
+
+The installed Steep and Scarp CLIs emitted one hint on each explicit
+call and no default diagnostics on these twelve calls. The experimental
+worker applies the supplied arguments to the upper bound at the point
+of comparison. Its four accepted comparisons match the declared array
+element type in both owner variants. This experiment uses a complete
+two-argument list with an unconstrained U. The handling of dependent
+cycles and omitted arguments is open.
+
+### Proof and replay
+
+[ArrayConvert.forward_iff](Rbs/ArrayConvert.lean) characterizes the
+first upper bound for a scalar or array input A. For a supplied U,
+the decision succeeds exactly when every value of A is a readable
+array of U. The proof uses [GenericArray.read_iff](Rbs/GenericArray.lean)
+for arbitrary finite arrays. A failed comparison yields a scalar or
+singleton array witness. `witness_some` and `witness_none_iff` prove
+the witness and its absence correspond to the specification.
+`unresolved_iff` shows when the observed policy of rejecting a pending
+bound agrees with the decision after substitution.
+
+[The test](test/method/array_convert.rb) replays 36 comparisons in Lean.
+It also checks six concrete input examples against the source type and
+instantiated bound with RBS::Test. Each example agrees with the decision
+for its projected type. The Ruby observations cover overload choice,
+inference, object identity and conversion. Lean takes the type shapes
+as inputs and checks the bound for read access. Writes through an
+alias have [additional obligations](ARRAYS.md).
+
+```sh
+lake build Rbs.ArrayConvert
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/array_convert.rb
+bundle exec ruby test/method/array_convert.rb
+```
+
+Pass `--lean` to the report command to print the kernel replay.
