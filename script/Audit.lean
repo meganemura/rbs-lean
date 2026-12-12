@@ -29,6 +29,7 @@ import Rbs.TypeArgumentPairs
 import Rbs.EditTransport
 import Rbs.MapSpecialization
 import Rbs.SourcePosition
+import Rbs.LineEndings
 
 open Lean
 
@@ -161,6 +162,9 @@ run_cmd do
                  ``Rbs.SwapSites.width, ``Rbs.SwapSites.scan_iff, ``Rbs.SwapSites.check_iff, ``Rbs.SwapSites.choices_iff,
                  ``Rbs.SwapSites.byte_width, ``Rbs.SwapSites.byte_split,
                  ``Rbs.SourcePosition.utf16_extra, ``Rbs.SourcePosition.decode_iff,
+                 ``Rbs.LineEndings.raw_roundtrip, ``Rbs.LineEndings.lifts_iff, ``Rbs.LineEndings.lift_some,
+                 ``Rbs.LineEndings.raw_byte_position, ``Rbs.LineEndings.normalized_slice,
+                 ``Rbs.LineEndings.same_on_line, ``Rbs.LineEndings.lifted_one_line,
                  ``Rbs.ReaderSwap.preserves_iff, ``Rbs.ReaderSwap.concrete_iff,
                  ``Rbs.ReaderSwap.possible_iff, ``Rbs.ReaderSwap.ambiguous_iff, ``Rbs.ReaderSwap.possible_preserves_iff,
                  ``Rbs.ReaderSwap.universal_iff, ``Rbs.ReaderSwap.family_iff,

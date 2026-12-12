@@ -9,40 +9,39 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The installed `RBS::Buffer#lines` read the
-same explicit String and selected the same `Array#map` declaration
-under two dependency signatures. Changing the element type
-returned by `ranges` changed the instantiated block argument
-while the method result remained `Array[String]`. The original
-block checked cleanly in both environments. A block that uses
-`Range#begin` exposed the change in both checkers, and RBS::Test
-rejected the altered signature on the real buffer.
+**What changed.** The pinned parser collapses CRLF pairs before
+reporting comment positions. In the observed `RBS::Buffer#lines`
+variants, Steep used those positions in the original buffer and
+lost the explicit String. Projecting the parser span back into
+the original source restored the payload and the attachment in
+an isolated AST replay. The three CRLF variants and their LF
+controls returned the same CRuby result and passed default
+diagnostics.
 
-**Shared with tydy.** Keep a stable call identity through an edit
-and compare the explicit arguments and instantiated contract
-at that site. The receiver can change the block parameter
-even when the explicit argument, chosen declaration and result
-type agree.
+**Shared with tydy.** Keep the original source bytes distinct
+from the parser's normalized character coordinates. UTF-8 can
+move a byte offset independently of the CRLF offset. Before
+trusting the old/new argument pairs, check the text actually
+read at each coordinate.
 
-**Next action.** Compare comment recognition and attachment
-with LF and CRLF source. Inventory offsets in the original
-source, its normalized parser view and the buffer passed to
-the type argument parser. Define how coordinates carry through
-the normalization and validate the slices independently.
+**Next action.** Replay the lifted annotations through the
+checker and compare the observed type applications. Use the
+original line breaks for byte anchors and the explicit
+normalization projection for parser offsets. Keep reports on
+the stock checker separate from those from the adapted view.
 
-**Claim and risk.** The specialization proof covers the observed
-block overload of `Array#map`. It projects the distinct receiver
-and method arguments into the block argument, block result and
-method result. Dependency signatures and the identity of the
-overload are supplied as evidence from the runtime and static
-checks.
+**Claim and risk.** The normalization theorem covers CRLF pairs
+and preserves lone carriage returns. It lifts finite character
+spans and relates the resulting raw character and UTF-8
+byte positions. The probe uses the parser's recorded offsets
+and confirms its normalized source. The AST replay isolates
+the one selected annotation.
 
-**Exit test.** Replay an installed-source example whose comment
-slice changes under CRLF. Include an unchanged LF control, a
-comment after multibyte text and a CR outside a CRLF pair.
-Require the original and normalized positions to refer to the
-same comment payload before comparing attachments. Reproduce
-the stale-coordinate slice and have Lean reject that replay.
+**Exit test.** Reproduce a changed argument read or diagnostic
+when the lifted annotation reaches method checking. Retain
+ordinary LF, CRLF, Unicode and lone CR controls. Include an
+argument span after an earlier edit and reject a mixed-coordinate
+or stale-source projection.
 
 ## Parallel experiment on mutable tuples
 

@@ -1332,3 +1332,45 @@ bundle exec ruby test/method/map_specialization.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Lifting type argument comment positions across CRLF
+
+[The line endings probe](script/type_argument_line_endings.rb)
+compares the installed `RBS::Buffer#lines` with LF and CRLF
+source, with a preceding multibyte literal and with a lone
+carriage return. The pinned parser reports comment offsets in
+its normalized character buffer. Steep then uses those offsets
+in an RBS buffer containing the original source.
+
+The multibyte CRLF variant places the comment at original byte
+153 and original character 150. The parser places it at
+normalized character 145. Applying the latter offset to the
+original source produces the wrong slice. Steep attaches
+`#$ String` to map in all three LF variants and reads String
+at the call. It sees neither an attachment nor a method read
+in the three CRLF variants. Both checkers keep the same default
+diagnostics and CRuby returns the same lines and range error.
+
+The probe lifts the parser slice to the original character
+range. It verifies the original byte position independently
+through Prism and preserves the lone carriage return.
+Feeding the lifted comment into Steep's standalone type-node
+insertion recovers the map attachment in each normalized AST.
+These observations use the installed checker independently
+from the isolated insertion replay.
+
+[LineEndings](Rbs/LineEndings.lean) proves original source
+reconstruction, complete lifting of in-range spans and
+agreement with UTF-8 byte positions. A line-local slice has
+the same original and normalized contents. The replay checks
+six inputs with their recorded parser views, and Lean rejects
+an unlifted range in the multibyte CRLF fixture.
+
+```sh
+lake build Rbs.LineEndings
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_line_endings.rb
+bundle exec ruby test/method/type_argument_line_endings.rb
+```
+
+Use `--lean` on the probe to print the replay.

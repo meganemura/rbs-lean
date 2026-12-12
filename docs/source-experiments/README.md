@@ -323,3 +323,8 @@ compares the same explicit argument and result type under two
 receiver signatures. The instantiated block parameter changes,
 and RBS::Test rejects the altered dependency signature on the
 observed original buffers.
+
+[CRLF position lifting](../../TYPE_BOUNDS.md#lifting-type-argument-comment-positions-across-crlf)
+shows when an unchanged type argument disappears after newline
+normalization. The replay checks the raw and normalized ranges
+and recovers the attachment from the lifted comment.

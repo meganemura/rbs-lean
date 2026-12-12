@@ -1502,3 +1502,12 @@ receiver shifted the instantiated block parameter from
 `Range[Integer]` to Integer. Both checkers caught the difference
 once the block called `begin`. RBS::Test rejected the altered
 dependency signature on all three original buffer inputs.
+
+## Type argument positions across CRLF normalization
+
+[The line endings replay](TYPE_BOUNDS.md#lifting-type-argument-comment-positions-across-crlf)
+separates parser character offsets from original character and
+UTF-8 byte offsets. Steep lost the annotation in the three CRLF
+forms, despite matching diagnostics and Ruby results. Lifting the
+range recovered the original comment in the isolated AST.
+Lean rejected the stale normalized coordinates.

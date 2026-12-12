@@ -54,6 +54,10 @@ module TypeArgumentOwner
 
   def attached(text, file, factory)
     source = Steep::Source.parse(text, path: Pathname(file), factory:)
+    attached_nodes(source.node)
+  end
+
+  def attached_nodes(root)
     result = []
     visit = lambda do |node|
       return unless node.is_a?(Parser::AST::Node)
@@ -66,7 +70,7 @@ module TypeArgumentOwner
       end
       node.children.each { visit.call(_1) }
     end
-    visit.call(source.node)
+    visit.call(root)
     result
   end
 

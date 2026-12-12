@@ -291,3 +291,7 @@ Lean は対応が変わった呼び出しを示し、同じ識別子が重複し
 [Array#map の型適用](../../TYPE_BOUNDS.md#an-unchanged-explicit-argument-can-specialize-a-different-block)では、
 明示型引数と戻り型を保ったまま、受け手のシグネチャを変えて比較しました。
 型適用後のブロック引数型が変わり、RBS::Test は実際のバッファに対して変更後のシグネチャを拒否しました。
+
+[CRLFと型引数コメントの位置](../../TYPE_BOUNDS.md#lifting-type-argument-comment-positions-across-crlf)では、
+パーサーの正規化後の文字位置と、原文の文字位置・バイト位置を比較しました。
+原文の範囲に変換すると型引数コメントを復元でき、Lean は変換を省いた位置を拒否します。
