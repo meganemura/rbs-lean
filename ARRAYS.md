@@ -296,5 +296,11 @@ rewrite that shares one object. The CRuby test keeps both versions
 inside the nil guard. Both return nil for an absent receiver, but a
 present receiver using `equal?` can distinguish the pair.
 
-Next evaluate how to recognize a binding preserved by an actual
-tydy edit before relying on this identity model for multiple reads.
+The actual tydy command was also tested on
+`key = "source"; receiver&.same_key(key, key)`, where `same_key`
+calls `equal?`. With frozen literals, `inline-local` wrote both
+substitutions and the program kept its nil and true results. With
+mutable literals, the same command refused to create a different
+string at each read. The identity witness therefore explains an
+existing product check. Next connect that check to a proof on the
+actual before and after snapshots for the permitted case.
