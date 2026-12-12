@@ -160,15 +160,24 @@ arbitrary key types.
 A scan of the pinned libraries found 30 indexed `||=` nodes in 109
 RBS files and 32 in 142 Steep files. The RBS ancestor graph uses
 `(parents[child] ||= Set[]) << parent`, combining a Hash key, an implicit
-receiver call and a use of the result. Use this site next to test how
-to preserve the surrounding expression as well as the indexed
-assignment. Track any observation of the extra locals separately from
-evaluation of the original operands.
+receiver call and a use of the result.
 
 An initial CRuby experiment used the installed RBS method and variants
 loaded into subclasses. With two registrations sharing one child, the
 version that saves the Hash and key left both edge maps and the calls
 to `parents` and `children` unchanged. The version that repeats the
 receiver expression produced the same maps but called `parents` an
-extra time. This gives the wider adapter a concrete positive and
-negative target.
+extra time.
+
+For this site the adapter accepts the installed RBS 4.2.0 source and an
+edit that replaces only the indexed assignment with a `begin` expression.
+`IndexedOrAssign.continued_preserves` proves that the following append
+receives the same result and state, or is skipped on the same
+exception. The observation suite replays the proof and rejects changes
+to the append argument, the key, or the placement of the receiver
+evaluation. The proof still excludes observation of the extra locals.
+
+Next examine a real cache where the result is used after a larger
+expression or control-flow boundary. Keep the exact RBS ancestor graph
+case as a regression test before relaxing how the adapter matches the
+surrounding source.

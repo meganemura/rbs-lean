@@ -88,4 +88,10 @@ theorem cached_preserves (op : Operations σ ε ρ α ι) (s : σ) :
               cases result
               simp [hi, rd, truth, followedBy, rhs, hw]
 
+/-- A subsequent operation receives the same assignment result and state,
+    or is skipped after the same exception. -/
+theorem continued_preserves (op : Operations σ ε ρ α ι) (next : α → Run σ ε β) (s : σ) :
+    followedBy (cached op) next s = followedBy (original op) next s := by
+  simp only [followedBy, cached_preserves]
+
 end Rbs.IndexedOrAssign

@@ -68,3 +68,60 @@ observed = classes.map do |klass|
 end
 abort observed.inspect unless observed == [[7, [7], %i[receiver index rhs]]] * 2
 puts "Rechecked the two Ruby snapshots with Lean and rejected seven edits, stale input and altered proof bytes."
+
+graph = RBS::AncestorGraph
+graph_source = File.read(graph.instance_method(:register).source_location.first)
+site = "parents[child] ||= Set[]"
+updated = graph_source.sub(site, "begin; table = parents; key = child; table[key] || (table[key] = Set[]); end")
+graph_selector = IndexedAssignment::ANCESTOR_SITE
+proof = IndexedAssignment.render(graph_source, updated, graph_selector)
+ArithmeticCertificate.replay(proof)
+[
+  graph_source.sub(site, "parents[child] || (parents[child] = Set[])"),
+  updated.sub("<< parent", "<< child"),
+  updated.sub("table[key] =", "table[child] ="),
+  updated.sub("key = child", "key = parent")
+].each do |mutant|
+  abort "mutation did not change inputs" if mutant == updated
+  IndexedAssignment.render(graph_source, mutant, graph_selector)
+  abort "accepted a changed ancestor graph"
+rescue ArgumentError
+  next
+end
+
+traced_graph = Class.new(graph) do
+  attr_reader :lookups
+
+  def initialize
+    @parents = {}
+    @children = {}
+    @lookups = []
+  end
+
+  def parents
+    @lookups << :parents
+    super
+  end
+
+  def children
+    @lookups << :children
+    super
+  end
+end
+repeated = graph_source.sub(site, "parents[child] || (parents[child] = Set[])")
+edited_graphs = [updated, repeated].map do |ruby|
+  tree = Prism.parse(ruby)
+  method = tree.value.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name == :register }
+  Class.new(traced_graph) { class_eval(method.slice, __FILE__) }
+end
+observed_graphs = [traced_graph, *edited_graphs].map do |klass|
+  instance = klass.new
+  instance.register(parent: :P, child: :C)
+  result = instance.register(parent: :Q, child: :C)
+  [result.to_a, instance.lookups.dup, instance.parents.transform_values(&:to_a), instance.children.transform_values(&:to_a)]
+end
+actual, cached, duplicated = observed_graphs
+abort observed_graphs.inspect unless actual == [%i[C], %i[parents children parents children], { C: %i[P Q] }, { P: [:C], Q: [:C] }] &&
+                                     actual == cached &&
+                                     duplicated == [actual[0], %i[parents parents children parents children], *actual.drop(2)]
+puts "Verified the RBS graph append, rejected four edits and replayed the repeated lookup in CRuby."

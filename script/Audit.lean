@@ -46,6 +46,7 @@ run_cmd do
                  ``Rbs.GenericArray.storeWith_length, ``Rbs.GenericArray.isOverwrite_iff,
                  ``Rbs.GenericArray.store_selector,
                  ``Rbs.IndexedOrAssign.cached_preserves,
+                 ``Rbs.IndexedOrAssign.continued_preserves,
                  ``Rbs.GenericArray.witness_none_iff, ``Rbs.GenericArray.witness_valid,
                  ``Rbs.GenericArray.guardedStore_iff, ``Rbs.GenericArray.guardedStoreSafe_iff,
                  ``Rbs.Tuple.same_cleanup, ``Rbs.Tuple.frozen_exit,

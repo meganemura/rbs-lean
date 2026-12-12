@@ -5,6 +5,8 @@ require_relative "arithmetic_certificate"
 module IndexedAssignment
   module_function
 
+  ANCESTOR_SITE = "RBS::AncestorGraph#register"
+
   def statements(source, selector)
     owner, name = Reader.selector(selector)
     method = Arithmetic.definition(source, owner, name)
@@ -52,9 +54,13 @@ module IndexedAssignment
       raise ArgumentError, "expected direct calls on local operands"
     end
 
-    save_receiver, save_index, expression = edited.body
+    expansion(before, edited.body, receiver, index, rhs)
+  end
+
+  def expansion(before, nodes, receiver, index, rhs)
+    save_receiver, save_index, expression = nodes
     writes = [save_receiver, save_index]
-    unless edited.body.size == 3 && writes.all? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.depth.zero? }
+    unless nodes.size == 3 && writes.all? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.depth.zero? }
       raise ArgumentError, "expected two temporary assignments followed by the short circuit"
     end
     recv, slot = writes.map(&:name)
@@ -80,8 +86,56 @@ module IndexedAssignment
     end
   end
 
+  def graph_receiver(source)
+    parsed = Prism.parse(source)
+    raise ArgumentError, "invalid ancestor graph Ruby" unless parsed.success?
+    method = parsed.value.breadth_first_search { _1.is_a?(Prism::DefNode) && _1.name == :register }
+    unless method&.body.is_a?(Prism::StatementsNode)
+      raise ArgumentError, "expected the ancestor graph registration method"
+    end
+    call = method.body.body.first
+    unless call.is_a?(Prism::CallNode) && call.name == :<< && !call.call_operator && !call.block &&
+           local?(Reader.only(call.arguments&.arguments, "parent node"), :parent) &&
+           call.receiver.is_a?(Prism::ParenthesesNode) && call.receiver.body.is_a?(Prism::StatementsNode)
+      raise ArgumentError, "expected the parent append on the indexed assignment result"
+    end
+    Reader.only(call.receiver.body.body, "parent append receiver")
+  end
+
+  def validate_graph(before, after)
+    spec = Gem.loaded_specs.fetch("rbs")
+    original = File.join(spec.full_gem_path, "lib/rbs/ancestor_graph.rb")
+    unless spec.version.to_s == "4.2.0" && before.b == File.binread(original)
+      raise ArgumentError, "expected the installed RBS 4.2.0 ancestor graph"
+    end
+    original = graph_receiver(before)
+    edited = graph_receiver(after)
+    unless original.is_a?(Prism::IndexOrWriteNode) && original.slice == "parents[child] ||= Set[]" &&
+           edited.is_a?(Prism::BeginNode) && edited.statements.is_a?(Prism::StatementsNode) &&
+           !edited.rescue_clause && !edited.else_clause && !edited.ensure_clause &&
+           outside(before, original) == outside(after, edited)
+      raise ArgumentError, "expected a begin expression replacing just the parent cache assignment"
+    end
+    index = Reader.only(original.arguments&.arguments, "child key")
+    expansion(before, edited.statements.body, original.receiver, index, original.value)
+  end
+
   def render(before, after, selector)
-    validate(before, after, selector)
+    graph = selector == ANCESTOR_SITE
+    graph ? validate_graph(before, after) : validate(before, after, selector)
+    theorem = if graph
+      <<~LEAN
+        theorem preserves (op : Operations σ ε ρ α ι) (append : α → Run σ ε β) (state : σ) :
+            followedBy (cached op) append state = followedBy (original op) append state :=
+          continued_preserves op append state
+      LEAN
+    else
+      <<~LEAN
+        theorem preserves (op : Operations σ ε ρ α ι) (state : σ) :
+            cached op state = original op state :=
+          cached_preserves op state
+      LEAN
+    end
     <<~LEAN
       import Rbs.IndexedOrAssign
 
@@ -90,9 +144,7 @@ module IndexedAssignment
       -- After SHA-256 #{Digest::SHA256.hexdigest(after)}
       open Rbs.IndexedOrAssign
 
-      theorem preserves (op : Operations σ ε ρ α ι) (state : σ) :
-          cached op state = original op state :=
-        cached_preserves op state
+      #{theorem.chomp}
     LEAN
   end
 
@@ -110,7 +162,8 @@ module IndexedAssignment
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      puts JSON.generate(status: "verified", scope: "indexed_assignment", sha256: Digest::SHA256.hexdigest(proof))
+      scope = selector == ANCESTOR_SITE ? "ancestor_graph_append" : "indexed_assignment"
+      puts JSON.generate(status: "verified", scope:, sha256: Digest::SHA256.hexdigest(proof))
     else
       $stdout.write(proof)
     end
