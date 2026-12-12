@@ -9,40 +9,37 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The selector replay now accounts for the argument
-interval of Data.define and Struct.new. Both checkers detected a
-wrong explicit argument when the closing parenthesis shared its line,
-while the same comment on an interior line was ignored. The compared
-variants used fields from two installed declarations and CRuby
-retained the same instances. The Lean replay rejected an incorrect
-guard extension across the closing line.
+**What changed.** The header projection agrees with Steep on sixteen
+controls and four default argument variants. In RBS::Types::Variable
+a reformat changes the type of the Set constructor while CRuby
+returns identical sets and both checkers stay quiet. A minimal
+helper also shows the corresponding suppression of a diagnostic.
 
-**Shared with tydy.** The factory rule tests the spellings and the
-send's interval. It does not mask an attached block's body. A direct
-selector scan should represent uncertain attachment in unmodelled
-forms. A parent call on the same line can also consume the comment.
+**Shared with tydy.** Steep excludes a whole class or module header,
+and excludes one line only from method arguments and the singleton
+receiver. A call in the body can still receive a comment on this line.
+The type list and the final diagnostic count alone cannot detect a
+change in the owning call or its instantiated type.
 
-**Next action.** Compare the distinct rules for default argument
-expressions, singleton method receivers and class headers. Use
-Steep's argument or name span to test which lines are skipped, with
-an independent Ruby AST projection.
+**Next action.** Compare annotated calls inside interpolated
+heredocs. Observe the real parser expression ranges of a heredoc and
+its children alongside the selector coordinates. Account for which
+ancestor can block traversal into the physically later body.
 
-**Claim and risk.** The start and stop lines of a declaration do
-not predict annotation eligibility. Steep removes a line when
-traversing method defaults and bypasses parts of some class headers.
-Moving a call between these positions can change which explicit
-types the checker uses.
+**Claim and risk.** Multiline formatting cannot be reduced to one
+physical line interval per candidate. A heredoc's token header can
+precede both the interpolation and another argument in the same outer
+send. The AST represents those locations with different enclosing
+ranges, and ordinary selector matching disagrees with Steep.
 
-**Exit test.** Compare a default argument on an earlier line and the
-last argument line, a selector in a superclass expression and a
-selector in the body. Include an ordinary method and singleton
-method, a raw owner list counterexample and a real or deliberately
-minimal checked edit. Preserve the previous selector and factory
-controls.
+**Exit test.** Compare a standalone heredoc, an ordinary sibling send,
+a nested factory and a non-heredoc interpolated string. Identify the
+precise rejected traversal in Steep, and keep the existing header and
+factory controls.
 
-**Then decide.** Compare comments inside interpolated heredocs
-separately. Physical lines alone were insufficient even without
-a factory guard.
+**Then decide.** Establish which structural guard should be exposed to
+the source-edit verifier, and which unsupported shapes should remain
+unclassified.
 
 ## Parallel experiment on mutable tuples
 

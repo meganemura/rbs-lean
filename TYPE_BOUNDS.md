@@ -1029,3 +1029,58 @@ bundle exec ruby test/method/type_argument_guard.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+## Explicit annotations around Ruby declarations
+
+[The header probe](script/type_argument_header.rb) separates three
+locations. Steep skips the class or module name expression and the
+superclass expression. In a method declaration it removes the comment
+on the last line of the argument list while visiting the arguments and
+the singleton method receiver. With no argument list it uses the method
+name line. The method body still has the original comments. A
+`class << receiver` expression follows ordinary selector rules in the
+tested controls.
+
+Sixteen controls compare earlier and final lines in optional positional
+and keyword parameters, a singleton receiver with and without
+parentheses, and a class whose superclass and body contain calls on
+the same line. A Data factory nested inside an earlier default also
+checks that the two restrictions compose.
+
+### Two default argument edits
+
+The actual `RBS::Types::Variable#free_variables(set = Set.new)` method
+has the optional parameter `Set[Symbol]`. The probe reformats its
+default into two lines and annotates the factory call with
+`# $ String`. With the closing parenthesis on the next line, Steep
+records an instantiated return type of `Set[String]` for the
+constructor. With the comment on the line of the closing parenthesis,
+Steep does not instantiate the constructor from that explicit argument.
+Both Steep and Scarp returned clean diagnostics in these two variants.
+
+A minimal helper `pick` with signature `[A] (A) -> A` makes the same
+edit visible in diagnostics. Both tools report passing a Symbol to a
+String parameter when the annotation is read, and neither reports it
+when the comment is suppressed. CRuby results agree within each pair.
+The real `free_variables` variants add the same symbol to an explicitly
+provided set and return that set by identity.
+
+### What is checked
+
+[TypeArgumentHeader](Rbs/TypeArgumentHeader.lean) models removing a
+projected header subtree or suppressing one comment line within it.
+It proves that a different line remains eligible under a line
+restriction and that the header and factory filters commute on the
+projected selectors. The replay compares observed owners in all four
+edits and rejects a stale parameter end line. These conclusions concern
+the projected selectors and observed type-checker results. They do
+not derive the behavior of either parser for all Ruby source.
+
+```sh
+lake build Rbs.TypeArgumentHeader
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_header.rb
+bundle exec ruby test/method/type_argument_header.rb
+```
+
+Use `--lean` on the probe to print the replay.

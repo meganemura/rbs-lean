@@ -1434,3 +1434,16 @@ reported argument mismatches while CRuby instances kept the same
 values and fields. Lean rejected extending the guard across that
 last line. Two heredoc controls still disagree with the projection;
 the gap also occurs for an ordinary callee.
+
+## Type argument annotations in declaration headers
+
+[The header probe](TYPE_BOUNDS.md#explicit-annotations-around-ruby-declarations)
+distinguishes the excluded class and module headers from the one
+suppressed line in a method's parameter and singleton receiver scopes.
+Reformatting the default Set constructor in RBS::Types::Variable
+changed its instantiated type while both checkers stayed quiet.
+A minimal helper made the resulting diagnostic difference visible.
+CRuby preserved the Set contents and supplied-argument identity.
+Lean rejected a stale parameter end line and verified that the
+projected factory and header restrictions can be applied in either
+order.

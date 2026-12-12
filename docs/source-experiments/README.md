@@ -285,6 +285,12 @@ The same comment was ignored or produced argument mismatches in both
 checkers after reformatting fields taken from installed declarations.
 The attached Ruby block uses a different interval.
 
+[Explicit annotations around Ruby declarations](../../TYPE_BOUNDS.md#explicit-annotations-around-ruby-declarations)
+compares excluded class headers with one masked line in a method
+header. A reformat of the default Set constructor in
+`RBS::Types::Variable#free_variables` changed the instantiated type
+while both checkers remained quiet and CRuby preserved the result.
+
 ---
 
 [Japanese](README.ja.md)
