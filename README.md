@@ -1072,6 +1072,13 @@ instead of 952. A subclass initializer exposed changes in publication,
 identity and exceptions. The remaining two files hit [a class alias
 failure in the unmodified RBS 4.2.0 gem](ENTRY_CONSTRUCTION.md#a-failure-in-the-unmodified-gem).
 
+[A one-line experiment](SORTER_BUCKETS.md) adds the missing array to
+the original sorter in isolation. All 92 files now sort and reparse.
+The previous 90 successes retain identical RBS and JSON. Lean proves
+the bucket properties for an already classified sequence. Applying
+the proof assumes the sequence matches Ruby's actual branch choices
+and appended values.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

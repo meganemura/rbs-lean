@@ -9,28 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Removing the intermediate declaration kept written
-RBS and JSON equal on 90 installed signature files. Two other files
-failed in the unmodified RBS 4.2.0 sorter. A class alias reaches the
-fallback append to other_decls, which has no initial array.
+**What changed.** Adding one empty array to the original sorter
+recovered the two class alias cases. The other 90 bundled signatures
+kept identical RBS and JSON. Lean starts with classified events and
+assumes their destinations and values match Ruby's actual branch choices.
+RBS::Test rejected the original initializer against the required record.
 
-**Next action.** Work from the original sorter in isolation. Compare
-the existing initialized buckets with append sites, then test adding
-the missing empty array in a local copy. Keep this independent of the
-previous update edit. Leave the installed gem and upstream unchanged.
+**Next action.** Compare how Steep and Scarp diagnose the missing
+required field in the sorter's initialization. Keep the same record
+shape and compare the original and corrected hashes. Separate an
+inline type assertion from a declared variable or method contract.
 
-**Claim and risk.** Initializing every possible destination should
-prevent a missing-bucket failure in the model. Syntactic branch coverage
-alone cannot establish that a concrete runtime path is reachable.
-A new bucket must also deliver the alias to the writer.
+**Claim and risk.** A checker may accept an asserted type or point to
+a different expression. Document which program each checker actually
+checks and distinguish diagnostics from runtime behavior. Do not
+infer coverage of Ruby classification from a type-check result.
 
-**Exit test.** Replay the three-line class alias and both installed
-failures, check the result after writing and reparsing, and compare
-the other 90 signatures. Distinguish the guarantee for arbitrary
-modeled append targets from the observed targets of the real sorter.
+**Exit test.** Compare an unmodified case and the one-array addition.
+Record the diagnostic kind and location for each checker, including
+byte and character positions where available. Use a non-ASCII prefix
+to distinguish units. Keep the concrete class alias failure reproducible.
 
-**Then decide.** Review whether output coverage, order or a separate
-dispatch case is the next gap in the sorter model.
+**Then decide.** Use the observed disagreement or agreement to choose
+whether to address static contracts or the classification premise.
 
 ## Parallel experiment on mutable tuples
 

@@ -994,3 +994,21 @@ Of 92 RBS 4.2.0 signature files, 90 yielded identical RBS and JSON with
 on the other two. A three-line alias reproduces that failure in the
 unmodified gem. Compare the original bucket initialization against its
 append sites next, without combining that change with this refactoring.
+
+## Forty-seventh review • 2026-12-12
+
+[SorterBuckets](SORTER_BUCKETS.md) starts from the original gem. Prism
+found 21 append sites with 19 destinations. The required record has 19
+fields. The Ruby initializer has 18 arrays and RBS::Test rejected it.
+A class alias reached the uninitialized other_decls branch in CRuby.
+
+Lean proves that every classified stream over the listed destinations
+succeeds exactly when all destinations have arrays. Adding an array
+preserves previously successful streams. Ordered delivery assumes the
+fallback bucket is unchanged before emission. The event sequence must
+match the actual Ruby branch choices and appended values.
+
+One isolated addition recovered both failing files. All 92 outputs
+reparsed with the same alias scopes, names and targets. The other 90
+kept byte-identical RBS and JSON. Next compare the static diagnostics
+for the initializer and measure their reported source positions.
