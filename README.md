@@ -838,8 +838,7 @@ The report records zero-based `previous` and `selected` indices.
 An unresolved original skips the second check.
 [StaticEdit.preserves_iff](Rbs/StaticEdit.lean) proves that checking
 against the original selected result suffices for every modeled consumer.
-`distinguishing_consumer` gives an affected consumer on either kind of
-failure with a valid original. These are conditional static checks.
+For either failure with a valid original, the theorem `StaticEdit.distinguishing_consumer` proves that an affected consumer exists. These are conditional static checks.
 The experiment neither authorizes a rewrite nor proves behavior preservation.
 
 ## Check reads and writes on a shared tuple

@@ -422,16 +422,31 @@ bundle exec ruby script/reader.rb Order#note ProductCode#describe \
 
 ## 実測した値を調べる
 
+JSON オブジェクトの `reader` に検査対象と同じ読み取りメソッド名を指定し、`observations` に 1 件以上の観測値を渡します。
+各項目には、空でない一意の文字列 `id` と、整数、文字列、`null` のいずれかを値とする `value` が必要です。
+
 ```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
 bundle exec ruby script/observe_reader.rb Order#status ProductCode#describe \
-  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs test/reader/observations.json
+  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs \
+  test/reader/observations.json
 ```
 
-`static.status` は型同士の比較結果です。
+この例では、静的な比較結果 `static.status` は `compatible` ですが、コマンドの終了コードは 1 です。
+`"paid"` は 3 つの検査すべてに通り、観測した nil はどれも `facts`、`generated`、`parameter` のすべてで拒否されます。
+一方、nil を許す備考欄の値を同じ引数に渡すと、nil を拒否するのは `parameter` だけです。
+この場合、静的な比較に失敗しても、観測値が文字列だけなら実測値の検査には通ります。
+
+結果には `static` の全内容、入力のダイジェスト `observations_sha256`、各観測値の `ok` と `failed` が含まれます。
 各観測値について、属性情報、生成された型、引数型のどれがその値を受け入れないかを `failed` に表示します。
 実測値がすべて通ると `observed_acceptance` で終了コードは 0、拒否された値があると `observed_rejection` で 1、入力を扱えなければ `unsupported` で 2 です。
-観測識別子は一意で、値には整数、文字列、`null` のいずれかが必要です。
-`value` の欠落は明示的な `null` と区別します。
+配列が空の場合や、ID の重複、`value` の欠落、未対応の型がある場合は、部分的な判定も返しません。
+名前とダイジェストで入力を識別できますが、収集方法や出所の正しさは検証しません。
+
+アダプターは `rbs-check --observe` に観測値ごとに JSON を 1 行ずつ渡します。
+各行には `id`、`value` と、必須フィールドとして表した `facts`、`generated`、`parameter` が含まれます。
+[Reader.rejection_iff](Rbs/Reader.lean) はどの条件が値を拒否するかを厳密に示します。
+`Reader.compatible_observation_iff` は、静的な比較に成功した場合、3 つの条件をすべて満たすことと保存された属性情報がその値を許すことが同値だと証明します。
 
 [サンプルを Rails で再現する手順](READER_DEMO.md)では、NOT NULL の列に列挙外の文字列が保存されていると、再読込した注文でも `status` が `nil` になる例を示します。
 `tydy` による変換の前後で同じ例外が発生し、変換が振る舞いを保存しても、元からあるエラーは残ります。
@@ -583,6 +598,10 @@ RBS の `core/process.rbs` から宣言を抜粋した例です。
 置換可能なら `substitutable` で終了コードは 0、反例があれば `incompatible` で 1、範囲外なら `unsupported` で 2 です。
 反例には引数だけの場合と、引数と戻り値の両方を示す場合があります。
 
+戻り値の `null` は nil を表します。
+JSONL モードの `--method` では、`id`、置き換え候補の `source`、要求される型の `target` を指定します。
+両側とも 1 件以上のオーバーロードを配列で渡し、各要素の `argument` と `result` は `--observe` と同じ必須フィールドの形式で表します。
+
 [Method.probes_iff](Rbs/Method.lean) は、引数と戻り値それぞれについて、`nil`、各リテラル、列挙外の整数と文字列を代表値にすれば全域を検査できることを示します。
 `Method.witness_none_iff` と `Method.witness_valid` は判定の必要十分性と反例の妥当性を証明します。
 `Method.singleton_iff` は引数の反変性と戻り値の共変性を、`Method.trans` は置換の推移性を示します。
@@ -640,7 +659,9 @@ RBS::Test を通した実行でも、それぞれ `0.upcase` と `"".bit_length`
 宣言が重なっていても、最初の戻り値の型がほかの結果をすべて含めばこの条件を満たします。
 
 JSONL の `--method` では `source_policy` と `target_policy` に `"first"` か `"union"` を対で指定できます。
-両方省略すると従来どおり結果の和を使います。ここで選択に使うのは引数の値です。
+両方省略すると従来どおり結果の和を使います。
+`Method.Policy.witness_none_iff` と `Method.Policy.witness_valid` は 4 通りの組み合わせすべてを扱います。
+ここで選択に使うのは引数の値です。
 値が 1 でも、変数に Integer という型が付いていると、静的検査の選択とは異なる場合があります。
 
 ## 式に付く型を指定してオーバーロードを選ぶ
@@ -655,7 +676,9 @@ bundle exec ruby script/static_call.rb Choice#pick test/method/choice.rbs Intege
 検査は指定した式の型全体を受け取れる最初の宣言を選び、そこから返り得るすべての値を呼び出し側の要求と照合します。
 
 成功は `accepted` で終了コード 0、戻り値の不一致は `incompatible` で 1、一つの宣言で引数型全体を受けられなければ `no_overload` で 1、入力が範囲外なら `unsupported` で 2 です。
-`selected` は 0 から始まる宣言の位置です。該当する宣言がなければ `null` になります。
+JSONL モードの `--static-call` には、`id`、オーバーロードのリスト `method`、必須フィールドの形式で表した引数の型 `argument` と呼び出し側が要求する型 `consumer` を渡します。
+`selected` は 0 から始まる宣言の位置です。
+該当する宣言がなければ `null` になります。
 [StaticCall.choose_iff](Rbs/StaticCall.lean) はこの選択を、`literal_selection` はリテラル 1 つの型を与えた場合に値での選択と一致することを証明します。
 `accepted_iff` は選択した宣言の戻り値がすべて呼び出し側の要求を満たすかを検証します。
 
@@ -694,8 +717,12 @@ bundle exec ruby script/static_call.rb --edit Choice#pick test/method/choice.rbs
 | `no_baseline` | 2 | 編集前の呼び出しが解決できず、維持すべき型を確定できません。 |
 | `unsupported` | 2 | 入力が対象範囲外です。 |
 
+JSONL モードの `--static-edit` には `id`、`method`、`before`、`after` を渡します。
+`previous` と `selected` は編集前後に選んだ宣言の位置を 0 から数えたものです。
+編集前に宣言を選べなければ編集後の検査は省略します。
+
 [StaticEdit.preserves_iff](Rbs/StaticEdit.lean) は、編集前の戻り値型を基準にした判定が、モデル上のすべての呼び出し側を対象とした判定と同値であることを証明します。
-以前の呼び出しに合う宣言がある場合、失敗時には条件を満たさなくなる呼び出し側が存在することも証明しています。
+`StaticEdit.distinguishing_consumer` は、編集前に宣言が決まっていた場合、`incompatible` と `lost_overload` のどちらでも影響を受ける呼び出し側が存在することを証明します。
 実際にそのような呼び出し箇所があるか、編集が振る舞いを保つかは別の問題です。
 
 ## 共有するタプルの読み書き
