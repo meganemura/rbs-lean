@@ -1421,3 +1421,16 @@ the result. A stale observed owner was rejected in Lean. Four
 additional controls showed where the ordinary-selector projection
 is insufficient, including the interior of Data.define and
 Struct.new arguments. The next iteration investigates those guards.
+
+## Type arguments inside Data and Struct factories
+
+[The factory probe](TYPE_BOUNDS.md#factory-call-arguments-and-explicit-annotations)
+separates a send's argument interval from the block passed to it.
+Fourteen controls distinguish boundary lines, spellings and safe
+navigation. In variants of two installed declarations, the same
+explicit String argument was ignored on an interior line but was
+read on the line of the closing parenthesis. Steep and Scarp then
+reported argument mismatches while CRuby instances kept the same
+values and fields. Lean rejected extending the guard across that
+last line. Two heredoc controls still disagree with the projection;
+the gap also occurs for an ordinary callee.

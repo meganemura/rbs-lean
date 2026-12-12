@@ -9,38 +9,40 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The Prism and Steep comparison agreed on all 44
-installed type application comments. Reformatting RBS::Buffer#lines
-could preserve its argument, detach it or retarget it to an enclosing
-call. Both checkers rejected the retargeting while CRuby retained the
-original result. The Lean replay compared the ordered owner lists.
+**What changed.** The selector replay now accounts for the argument
+interval of Data.define and Struct.new. Both checkers detected a
+wrong explicit argument when the closing parenthesis shared its line,
+while the same comment on an interior line was ignored. The compared
+variants used fields from two installed declarations and CRuby
+retained the same instances. The Lean replay rejected an incorrect
+guard extension across the closing line.
 
-**Shared with tydy.** A single comment can apply to two sibling calls
-and attach only to the outer call for nested selectors on the same
-line. Compare owner positions as well as the resolved type list.
-Changing the shape of a call with a block can also erase or detach
-the annotation.
+**Shared with tydy.** The factory rule tests the spellings and the
+send's interval. It does not mask an attached block's body. A direct
+selector scan should represent uncertain attachment in unmodelled
+forms. A parent call on the same line can also consume the comment.
 
-**Next action.** Specify when a candidate selector is skipped before
-ownership is tested. Four boundary controls in this run exposed
-different traversal rules for Data and Struct arguments, method
-defaults and class headers. Start with the Data and Struct controls.
+**Next action.** Compare the distinct rules for default argument
+expressions, singleton method receivers and class headers. Use
+Steep's argument or name span to test which lines are skipped, with
+an independent Ruby AST projection.
 
-**Claim and risk.** Steep erases the explicit argument comment at
-certain interior lines even when it can identify a matching selector.
-Treating every selector as eligible misidentifies the owning call.
-An outer call can also consume the comment before the nested special
-form is visited, so globally masking the line may be too strong.
+**Claim and risk.** The start and stop lines of a declaration do
+not predict annotation eligibility. Steep removes a line when
+traversing method defaults and bypasses parts of some class headers.
+Moving a call between these positions can change which explicit
+types the checker uses.
 
-**Exit test.** Compare first, interior and last lines of both special
-forms, ordinary methods with the same names and an enclosing selector.
-Replay the scope of a comment deletion independently. Preserve the
-44 corpus observations and require the current ordinary-selector model
-to disagree on the existing boundary controls.
+**Exit test.** Compare a default argument on an earlier line and the
+last argument line, a selector in a superclass expression and a
+selector in the body. Include an ordinary method and singleton
+method, a raw owner list counterexample and a real or deliberately
+minimal checked edit. Preserve the previous selector and factory
+controls.
 
-**Then decide.** Use the observed propagation of removed comments
-to choose whether to model the method and class header cases in
-the same representation.
+**Then decide.** Compare comments inside interpolated heredocs
+separately. Physical lines alone were insufficient even without
+a factory guard.
 
 ## Parallel experiment on mutable tuples
 

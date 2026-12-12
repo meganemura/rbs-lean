@@ -966,3 +966,66 @@ bundle exec ruby test/method/type_argument_owner.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+## Factory call arguments and explicit annotations
+
+[The guard probe](script/type_argument_guard.rb) compares Prism's send
+locations with Steep 2.1.0. At `Data.define` and `Struct.new`, the
+comment is suppressed on lines strictly between the start and end of
+the send expression. The first line can annotate the factory call,
+and the last line can annotate a nested call. The suppression is based
+on spelling and call syntax. It applies to `::Data.define`, while
+`Lib::Data.define`, a different constant holding `Data`, and
+`Data&.define` leave the nested annotation available in the controls.
+
+The end of the send expression excludes the attached Ruby block.
+A comment inside the block can still annotate a call even when the
+factory's multiline argument list suppresses a comment just above it.
+Of fourteen controls, one places both comments on the same factory and
+checks that only the block call receives an annotation.
+
+### Two installed declarations
+
+The probe reads the installed factory calls in
+`Steep::Locator::NodeResult` and `RBS::Test::CallTrace`, and keeps the
+field order and options, including `keyword_init: true`. Each original
+field name remains a symbol at run time. The final field passes through
+a helper with signature `[A] (A) -> A`, then the same
+`# $ String` comment is put inside the argument list or on the line
+that closes it.
+
+| Factory | Comment on an interior line | Comment on the closing line |
+| --- | --- | --- |
+| `Data.define` | No observed annotation and no diagnostics | `pick` receives String and both checkers report two argument mismatches |
+| `Struct.new` | No observed annotation and no diagnostics | `pick` receives String and both checkers report one argument mismatch |
+
+CRuby produced the same field names and values for all four
+variants. The mismatch at the helper occurs only when the explicit
+String argument is read. Data's requirement for a Symbol field also
+raises an argument mismatch in that static type check.
+
+### What the replay checks
+
+[TypeArgumentGuard](Rbs/TypeArgumentGuard.lean) proves the conditions
+for masking a projected descendant. First and last lines are eligible
+with respect to this guard, and so is an independent selector on the
+same line. The previous ownership model then selects recipients among
+the remaining candidates. The replay rejects a mutated guard whose
+last line would incorrectly erase a checked argument.
+
+The projection assumes ordinary contiguous send and selector ranges.
+An interpolated heredoc can place a selector physically inside a
+different, later argument's range. Two controls show that Steep does
+not attach this comment even with an ordinary, unguarded callee. The
+replay records this gap separately to distinguish it from a factory
+rule. Default arguments and superclass expressions also need separate
+traversal rules.
+
+```sh
+lake build Rbs.TypeArgumentGuard
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_guard.rb
+bundle exec ruby test/method/type_argument_guard.rb
+```
+
+Use `--lean` on the probe to print the replay.

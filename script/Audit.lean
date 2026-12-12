@@ -21,6 +21,7 @@ import Rbs.ArrayAlias
 import Rbs.TypeArguments
 import Rbs.TypeArgumentSpan
 import Rbs.TypeArgumentOwner
+import Rbs.TypeArgumentGuard
 import Rbs.SourcePosition
 
 open Lean
@@ -123,6 +124,8 @@ run_cmd do
                  ``Rbs.TypeArgumentSpan.project_bounds, ``Rbs.TypeArgumentSpan.project_eq,
                  ``Rbs.TypeArgumentOwner.owns_iff, ``Rbs.TypeArgumentOwner.descendant_hidden,
                  ``Rbs.TypeArgumentOwner.unmatched, ``Rbs.TypeArgumentOwner.preserves_iff,
+                 ``Rbs.TypeArgumentGuard.eligible_iff, ``Rbs.TypeArgumentGuard.hidden_interior,
+                 ``Rbs.TypeArgumentGuard.boundary_eligible, ``Rbs.TypeArgumentGuard.independent_eligible,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

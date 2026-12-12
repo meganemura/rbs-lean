@@ -279,6 +279,12 @@ retargeted it to an enclosing call. Lean compares the owner lists.
 Four further controls expose traversal rules outside the ordinary
 selector projection.
 
+[Factory call arguments and explicit annotations](../../TYPE_BOUNDS.md#factory-call-arguments-and-explicit-annotations)
+compares the interiors and endpoints of `Data.define` and `Struct.new`.
+The same comment was ignored or produced argument mismatches in both
+checkers after reformatting fields taken from installed declarations.
+The attached Ruby block uses a different interval.
+
 ---
 
 [Japanese](README.ja.md)
