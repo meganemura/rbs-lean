@@ -696,3 +696,26 @@ a third implementation that never returns nil.
 The caller condition was supplied by the fixture, and the proof
 assumes the selected implementation runs. Extract the guard and
 test how an override affects that assumption next.
+
+## Thirty-third review • 2026-12-12
+
+[GuardedPrice](Rbs/GuardedPrice.lean) identifies a failing implementation
+and an input that reaches it, or proves that every supplied implementation
+returns an Integer at every reached call. The independent CLI test covered
+3,504 combinations of guards and ordered lists of one to three methods,
+including duplicate methods. Seven malformed requests and 31 unsupported
+Ruby or RBS variants were rejected.
+
+The original shop method passed the extracted nonnegative guard. Adding
+a direct subclass with the same signature produced a witness at zero.
+In the [isolated fixture](test/method/guarded_price.rb), 20 CRuby traces
+confirmed the actual method owner or the absence of a call. Zero reached
+Seasonal and triggered a missing bit_length on nil. The positive guard
+skipped that call. Both Steep and Scarp reported the same possible missing
+method under both guards.
+
+The theorem explicitly assumes coverage of runtime dispatch. Extraction
+also requires that the amount reaches the call unchanged. The parallel
+array experiment showed how clearing an array invalidates a length check.
+Test whether a local copy of a checked amount survives reassignment of
+the original, and whether checking the wrong value yields a counterexample.

@@ -840,6 +840,16 @@ bundle exec ruby script/piecewise.rb Discount#price "$shop/lib/pricing.rb" "$sho
 `nil_signs` は nil を返す符号の集合、`nonnegative_safe` はすべての非負入力で整数を返すかを示します。
 対象の実装が実際に呼び出され、整数演算が通常どおり動くことが前提です。
 
+## サブクラスでも呼び出し側の条件は十分か
+
+[呼び出し側](test/method/guarded/probe.rb) は負の入力で早期リターンし、
+それ以外では `price(n).bit_length` を呼びます。[検査結果](PIECEWISE.md#does-the-caller-guard-cover-every-supplied-implementation)
+を見ると、同じシグネチャでも `Discount#price(0)` は 0 を、
+`Seasonal#price(0)` は nil を返します。`n <= 0` で早期リターンすれば、
+どちらの実装でも呼び出しに到達した全整数について結果が Integer になることを
+[Lean](Rbs/GuardedPrice.lean) で証明できます。実行時に選ばれる実装が
+検査対象に含まれていることが前提です。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

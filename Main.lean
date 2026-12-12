@@ -4,7 +4,7 @@ import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
 import Rbs.ArithmeticLocal
-import Rbs.Piecewise
+import Rbs.GuardedPrice
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -462,19 +462,20 @@ private def readBranch (j : Json) : Except String Piecewise.Branch := do
   if j == .null then return none
   return some (← readArithmeticTerm false j)
 
-private def readPrice (req : Json) (key : String) : Except String Piecewise.Method := do
-  let obj ← req.getObjVal? key
+private def readZeroTest : String → Except String Piecewise.Test
+  | "<" => pure .lt
+  | "<=" => pure .le
+  | "==" => pure .eq
+  | "!=" => pure .ne
+  | ">=" => pure .ge
+  | ">" => pure .gt
+  | _ => throw "expected a comparison with zero"
+
+private def readPrice (obj : Json) : Except String Piecewise.Method := do
   if (← obj.getObj?).size != 2 then throw "expected guards and last"
   let guards ← (← (← obj.getObjVal? "guards").getArr?).toList.mapM fun g => do
     if (← g.getObj?).size != 2 then throw "expected test and result"
-    let test : Piecewise.Test ← match ← g.getObjValAs? String "test" with
-      | "<" => pure .lt
-      | "<=" => pure .le
-      | "==" => pure .eq
-      | "!=" => pure .ne
-      | ">=" => pure .ge
-      | ">" => pure .gt
-      | _ => throw "expected a comparison with zero"
+    let test ← readZeroTest (← g.getObjValAs? String "test")
     return (test, ← readBranch (← g.getObjVal? "result"))
   return ⟨guards, ← readBranch (← obj.getObjVal? "last")⟩
 
@@ -489,8 +490,8 @@ private def priceReport (m : Piecewise.Method) : Json :=
 
 private def judgePiecewise (id : String) (req : Json) : Except String Json := do
   if (← req.getObj?).size != 3 then throw "expected id, before and after"
-  let a ← readPrice req "before"
-  let b ← readPrice req "after"
+  let a ← readPrice (← req.getObjVal? "before")
+  let b ← readPrice (← req.getObjVal? "after")
   let common := [("id", toJson id), ("before", priceReport a), ("after", priceReport b)]
   match Piecewise.witness a b with
   | none => return Json.mkObj (common ++ [("ok", .bool true), ("failed", .arr #[])])
@@ -499,7 +500,19 @@ private def judgePiecewise (id : String) (req : Json) : Except String Json := do
       ("after", toJson (Piecewise.run b n))]
     return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["result"]), ("witness", witness)])
 
+private def judgeGuardedPrice (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 3 then throw "expected id, guard and methods"
+  let guard ← readZeroTest (← req.getObjValAs? String "guard")
+  let methods ← (← (← req.getObjVal? "methods").getArr?).toList.mapM readPrice
+  if methods.isEmpty then throw "expected at least one implementation"
+  match GuardedPrice.witness guard methods with
+  | none => return result id true [] none
+  | some (i, n) =>
+    let w := Json.mkObj [("index", toJson i), ("amount", toJson n)]
+    return result id false ["nil_result"] (some w)
+
 private inductive Mode where
+  | guardedPrice
   | piecewise
   | arithmetic
   | callShape
@@ -518,6 +531,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .guardedPrice := mode then return ← judgeGuardedPrice id req
   if let .piecewise := mode then return ← judgePiecewise id req
   if let .arithmetic := mode then return ← judgeArithmetic id req
   if let .callShape := mode then return ← judgeCallShape id req
@@ -586,6 +600,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--guarded-price"] => some Mode.guardedPrice
     | ["--piecewise"] => some Mode.piecewise
     | ["--arithmetic"] => some Mode.arithmetic
     | ["--call-shape"] => some Mode.callShape
@@ -603,7 +618,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

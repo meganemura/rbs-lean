@@ -87,3 +87,72 @@ binary sums of integer expressions. Different results give
 The Ruby adapter accepts a single positional parameter, direct
 conditional returns and a final expression. Only comparisons against
 literal zero are supported. It never executes supplied source.
+
+## Does the caller guard cover every supplied implementation?
+
+The [caller](test/method/guarded/probe.rb) returns early on negative
+inputs, then calls `discount.price(n).bit_length`. Its [signature](test/method/guarded/probe.rbs)
+gives the receiver type `::Discount`. The [methods](test/method/guarded/price.rb)
+have matching [signatures](test/method/guarded/price.rbs) and disagree at zero.
+
+```sh
+dir=test/method/guarded
+bundle exec ruby script/guarded_price.rb "$dir/probe.rb" "$dir/probe.rbs" "$dir/price.rb" "$dir/price.rbs"
+```
+
+The example exits 1 with this witness.
+
+```json
+{"selector":"Seasonal#price","amount":0,"result":null}
+```
+
+| Supplied candidates | Early return | Result on zero |
+| --- | --- | --- |
+| Discount | `n < 0` | Safe. The price is 0. |
+| Discount, Seasonal | `n < 0` | Unsafe. Seasonal returns nil. |
+| Discount, Seasonal | `n <= 0` | Safe. The caller skips the price call. |
+
+The [CRuby replay](test/method/guarded_price.rb) observes the defining
+class with TracePoint and verifies the failed call on nil. Steep and
+Scarp report `Ruby::NoMethod` on both guarded uses. The [shop replay](test/method/shape_shop.rb)
+adds only the Seasonal subclass to the existing pricing files in memory.
+
+### How the check works
+
+[GuardedPrice.witness_none_iff](Rbs/GuardedPrice.lean) proves that an
+absent witness is equivalent to an Integer result for every listed
+method and every integer that reaches the call. A single representative
+per sign suffices because the guard and nil outcome are constant within
+a sign. `witness_valid` identifies the implementation by its exact list
+index and proves that the reported amount reaches a nil return.
+`dispatch_safe` allows the implementation to depend on the receiver and
+input, provided every dispatch at a reached call is covered.
+
+The `--guarded-price` JSON Lines mode takes a comparison against zero and
+a nonempty array of methods using the format above. This example reports
+`failed: ["nil_result"]` and `witness: {"index":1,"amount":0}`.
+Indices start at zero.
+
+```json
+{"id":"probe","guard":"<","methods":[{"guards":[{"test":"<","result":null}],"last":0},{"guards":[{"test":"<=","result":null}],"last":1}]}
+```
+
+### What to check before relying on a result
+
+The [adapter](script/guarded_price.rb) requires an isolated caller with
+two distinct required parameters, an early return of 0 and a direct
+call on one parameter passing the other unchanged. It gets the receiver
+class from the matching RBS position and checks the Integer input and
+result. It requires matching files of top-level classes, a root receiver
+class and explicit implementations in every supplied direct subclass.
+It rejects mismatched parent classes, deeper inheritance and missing
+implementations. The report includes character spans, extracted bodies
+and file hashes. Safe exits 0, unsafe exits 1 and unsupported exits 2.
+
+The theorem assumes correct source extraction, ordinary Integer operations
+and a receiver and arguments satisfying the caller's signature. It does
+not discover additional implementations outside the supplied files.
+Reopening classes, singleton methods, mixins, refinements or later changes
+can invalidate coverage. A witness demonstrates a possible failure for
+one supplied implementation. Whether production code can reach that
+implementation on that input is a separate question.

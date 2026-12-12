@@ -1,0 +1,7 @@
+class Discount
+  def price: (Integer) -> Integer?
+end
+
+class Seasonal < Discount
+  def price: (Integer) -> Integer?
+end

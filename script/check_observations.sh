@@ -41,6 +41,7 @@ ruby -S bundle exec ruby test/method/binding.rb
 ruby -S bundle exec ruby test/method/call_shape.rb
 ruby -S bundle exec ruby test/method/arithmetic.rb
 ruby -S bundle exec ruby test/method/piecewise.rb
+ruby -S bundle exec ruby test/method/guarded_price.rb
 ruby -S bundle exec ruby test/method/arithmetic_certificate.rb
 ruby -S bundle exec ruby script/compare_tuples.rb
 ruby -S bundle exec ruby test/tuple/store.rb

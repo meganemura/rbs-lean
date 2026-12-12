@@ -57,6 +57,8 @@ run_cmd do
                  ``Rbs.Tuple.shared_iff, ``Rbs.Tuple.change_none_iff, ``Rbs.Tuple.change_valid,
                  ``Rbs.Origins.initial_at, ``Rbs.Origins.run_map, ``Rbs.Origins.execute_map,
                  ``Rbs.Origins.positions_iff, ``Rbs.Origins.unbound_iff,
+                 ``Rbs.GuardedPrice.witness_valid, ``Rbs.GuardedPrice.witness_none_iff,
+                 ``Rbs.GuardedPrice.dispatch_safe,
                  ``Rbs.Piecewise.select_same, ``Rbs.Piecewise.nil_iff, ``Rbs.Piecewise.nonnegative_iff,
                  ``Rbs.Piecewise.observations_iff, ``Rbs.Piecewise.witness_none_iff,
                  ``Rbs.Piecewise.witness_valid, ``Rbs.Piecewise.calls_iff,

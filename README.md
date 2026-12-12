@@ -973,6 +973,15 @@ bundle exec ruby script/piecewise.rb Discount#price "$shop/lib/pricing.rb" "$sho
 whether a nonnegative input always gives an Integer. This assumes the
 analyzed implementation is called and integer operators behave normally.
 
+## Does the guard work for subclasses?
+
+The [caller](test/method/guarded/probe.rb) calls `price(n).bit_length`
+after returning early on negative inputs. The [guard checker](PIECEWISE.md#does-the-caller-guard-cover-every-supplied-implementation)
+finds that `Seasonal#price(0)` returns nil even though it has the same
+signature as `Discount#price`. Returning early on `n <= 0` covers both.
+[Lean](Rbs/GuardedPrice.lean) checks every integer for each supplied
+implementation. This assumes the actual dispatch is among them.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

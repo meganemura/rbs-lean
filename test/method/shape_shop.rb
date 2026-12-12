@@ -82,3 +82,33 @@ abort "expected a unique negative check" unless source.scan(target).size == 1
   abort actual.inspect unless actual == w.values_at("before", "after")
 end
 puts "Discount: exactly the negative inputs return nil. Replayed changes at 0 and -1 on the shop method."
+
+require_relative "../../script/guarded_price"
+
+probe, probe_sig, extra, extra_sig = %w[probe.rb probe.rbs price.rb price.rbs].map do |file|
+  File.read(File.join(__dir__, "guarded", file))
+end
+base_only = GuardedPrice.check(probe, probe_sig, source, signature)
+abort base_only.inspect unless base_only[:status] == "safe" && base_only[:methods].one?
+# Append only the fixture subclass to the real shop files.
+extended = [source, signature].zip([extra, extra_sig]).map do |body, template|
+  _, marker, child = template.partition("class Seasonal")
+  abort "missing override" if marker.empty?
+  body + "\n" + marker + child
+end
+report = GuardedPrice.check(probe, probe_sig, *extended)
+w = report.fetch(:witness)
+abort report.inspect unless w == { selector: "Seasonal#price", amount: 0, result: nil }
+strict = GuardedPrice.check(probe.sub("n < 0", "n <= 0"), probe_sig, *extended)
+abort strict.inspect unless strict[:status] == "safe"
+env = Module.new
+env.module_eval(extended.first + probe)
+client = env::Probe.new
+abort "expected zero" unless client.run(env::Discount.new, w.fetch(:amount)).zero?
+begin
+  client.run(env::Seasonal.new, w.fetch(:amount))
+  abort "expected bit_length on nil"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && e.receiver.nil?
+end
+puts "Guarded shop: base passed, adding Seasonal broke the call at zero, positive guard passed."

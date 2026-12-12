@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The shop's price method returns nil exactly on
-negative inputs. Changing one comparison to include zero broke a
-caller that returned early on negative amounts. Both static checkers
-reported a possible missing method in that caller with either body.
-The implementation-specific result assumes the chosen method runs.
+**What changed.** The guarded caller is safe on the original Discount
+implementation. A supplied override with the same signature fails at
+zero. The stricter positive guard covers both. This analysis assumes
+that the guarded amount is exactly the amount used by the call.
 
-**Next action.** Identify the guard, passed amount and receiver in
-a restricted Ruby caller. Check the safety of its Integer use for
-each possible implementation supplied for that receiver.
+**Next action.** Track the value passed to the method across local
+copies and reassignment. Combine the existing parameter origin proof
+with the guard and implementation checks.
 
-**Claim and risk.** A caller can safely use every price result if the
-input signs reaching the call avoid the nil cases of every candidate.
-An override can retain the same RBS type yet invalidate the guarantee.
-The list of runtime implementations must be explicit and its coverage
-cannot be inferred from the method's return type.
+**Claim and risk.** A sign check applies to a value at the point where
+the condition is evaluated. A copy made before reassignment keeps the
+checked value. If the argument comes from an independent Integer
+parameter, it can be negative even when the first input passed its
+guard. Equal types alone do not imply equal origins.
 
-**Exit test.** Compare the original nonnegative guard with a stricter
-positive guard. Include an override that fails only at zero and replay
-the failing call in CRuby. Reject a guard on an unrelated expression
-and unresolved receiver types. State the dispatch assumption.
+**Exit test.** Require safety when a saved copy of the guarded amount
+is passed after the original is overwritten. Require a concrete pair
+of inputs when the overwritten amount is used instead. Replay both
+cases in CRuby, including a control where the two inputs happen to
+agree. Retain the explicit dispatch coverage assumption.
 
-**Then decide.** Consider how to establish coverage of implementations
-after testing guard extraction and individual receiver cases.
+**Then decide.** Evaluate whether the next missing link is receiver
+reassignment or inherited implementation lookup.
 
 ## Parallel experiment on mutable tuples
 

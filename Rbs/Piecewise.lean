@@ -34,7 +34,7 @@ def holds : Test → Int → Bool
   | .ge, n => decide (n ≥ 0)
   | .gt, n => decide (n > 0)
 
-private theorem holds_same (g : Test) {x y : Int} (h : sign x = sign y) :
+theorem holds_same (g : Test) {x y : Int} (h : sign x = sign y) :
     holds g x = holds g y := by
   unfold sign at h
   cases g <;> simp only [holds] <;> apply Bool.eq_iff_iff.mpr <;>

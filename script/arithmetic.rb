@@ -8,17 +8,22 @@ require "prism"
 module Arithmetic
   module_function
 
-  def definition(text, owner_name, method_name)
+  def classes(text, base: nil)
     parsed = Prism.parse(text)
     raise ArgumentError, "invalid Ruby" unless parsed.success? && !parsed.data_loc
     classes = parsed.value.statements.body
     flat = classes.all? do |node|
       node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode) &&
-        node.constant_path.name != :Integer && !node.superclass && node.body.is_a?(Prism::StatementsNode) &&
+        node.constant_path.name != :Integer && node.body.is_a?(Prism::StatementsNode) &&
+        (!node.superclass || (node.superclass.is_a?(Prism::ConstantReadNode) && node.superclass.name.to_s == base)) &&
         node.body.body.all? { _1.is_a?(Prism::DefNode) && !_1.receiver }
     end
     raise ArgumentError, "expected flat classes containing ordinary instance methods" unless flat
-    owner = Reader.only(classes.select { _1.constant_path.name.to_s == owner_name }, "class #{owner_name}")
+    classes
+  end
+
+  def definition(text, owner_name, method_name)
+    owner = Reader.only(classes(text).select { _1.constant_path.name.to_s == owner_name }, "class #{owner_name}")
     Reader.only(owner.body.body.select { _1.name.to_s == method_name }, "method #{method_name}")
   end
 

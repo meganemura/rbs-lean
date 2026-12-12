@@ -33,13 +33,18 @@ module Piecewise
     raise ArgumentError, "expected UTF-8" unless source.valid_encoding? && signature.valid_encoding?
     owner, name = Reader.selector(selector)
     klass = Reader.lookup(Reader.declarations(signature), RBS::AST::Declarations::Class, owner)
+    computation = body(Arithmetic.definition(source, owner, name), klass, name)
+    sha256 = { ruby: source, rbs: signature }.transform_values { Digest::SHA256.hexdigest(_1) }
+    { method: selector, sha256:, computation: }
+  end
+
+  def body(method, klass, name)
     f = Reader.method_type(klass, name)
     param = Reader.only(f.required_positionals, "RBS parameter")
     integer = { required: true, nullable: false, type: ["Integer"] }
     unless Reader.domain(param.type) == integer && Reader.domain(f.return_type) == integer.merge(nullable: true)
       raise ArgumentError, "expected (Integer) -> Integer?"
     end
-    method = Arithmetic.definition(source, owner, name)
     arg = Reader.only(method.parameters&.compact_child_nodes, "Ruby parameter")
     unless arg.is_a?(Prism::RequiredParameterNode) && method.body.is_a?(Prism::StatementsNode)
       raise ArgumentError, "expected a required positional argument and a plain body"
@@ -47,8 +52,7 @@ module Piecewise
     nodes = method.body.body.dup
     last = branch(nodes.pop, arg.name)
     guards = nodes.map { guard(_1, arg.name) }
-    sha256 = { ruby: source, rbs: signature }.transform_values { Digest::SHA256.hexdigest(_1) }
-    { method: selector, sha256:, computation: { guards:, last: } }
+    { guards:, last: }
   end
 
   def check(selector, source, signature, proposed = nil, updated = nil)
