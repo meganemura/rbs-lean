@@ -1520,3 +1520,12 @@ original CRLF buffer. Across four Buffer variants, the attached
 calls, applied arguments and diagnostic locations match stock LF.
 The replay distinguishes an attached call, a detached comment
 and an annotation moved to an outer call.
+
+## Multiple lifted comments and value assertions
+
+[The line inventory replay](TYPE_BOUNDS.md#lifting-multiple-annotations-without-conflating-shared-reads)
+restored four comments from one CRLF buffer. One comment fed
+two sibling calls, and their independently identified reads
+both survived. Another preserved the distinction between the
+local read and its asserted array type. A partial lift kept
+the diagnostic while losing one explicit argument vector.

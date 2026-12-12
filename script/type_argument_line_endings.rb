@@ -28,16 +28,20 @@ module TypeArgumentLineEndings
     positions
   end
 
+  def payload_bounds(comment)
+    position = comment.location.expression
+    payload = comment.text.delete_prefix("#")
+    prefix = comment.text.size - payload.lstrip.size
+    suffix = comment.text.size - payload.strip.size - prefix
+    [position.begin_pos + prefix, position.end_pos - suffix]
+  end
+
   def projection(text)
     parser_buffer = Parser::Source::Buffer.new("probe.rb", 1, source: text)
     ast, comments = Steep::Source.new_parser.parse_with_comments(parser_buffer)
     type_comment = comments.find { _1.inline? && _1.text.match?(/\A#\s*\$/) } or raise "missing comment"
     position = type_comment.location.expression
-    payload = type_comment.text.delete_prefix("#")
-    prefix = type_comment.text.size - payload.lstrip.size
-    suffix = type_comment.text.size - payload.strip.size - prefix
-    first = position.begin_pos + prefix
-    last = position.end_pos - suffix
+    first, last = payload_bounds(type_comment)
     raw_positions = raw_boundaries(text)
     raw_first = raw_positions.fetch(first)
     raw_last = raw_positions.fetch(last)

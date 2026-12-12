@@ -298,3 +298,7 @@ Lean は対応が変わった呼び出しを示し、同じ識別子が重複し
 
 [CRLF の型検査の再生](../../TYPE_BOUNDS.md#lifting-a-crlf-annotation-through-method-checking)では、
 補正した位置情報を Steep に渡し、LF版と同じ呼び出しへの付与・型引数・診断位置になることを確認しました。
+
+[複数のCRLFコメント](../../TYPE_BOUNDS.md#lifting-multiple-annotations-without-conflating-shared-reads)では、
+同じ型引数コメントを使う二つの呼び出しと、値式の型アサーションをそれぞれ照合しました。
+診断が同じでも、型引数の読取りが一つ欠けたことを Lean で検出しました。

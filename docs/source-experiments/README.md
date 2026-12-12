@@ -332,3 +332,8 @@ and recovers the attachment from the lifted comment.
 [CRLF checker replay](../../TYPE_BOUNDS.md#lifting-a-crlf-annotation-through-method-checking)
 matches LF attachment, explicit arguments and diagnostic
 locations with a lifted CRLF source view.
+
+[Multiple CRLF comments](../../TYPE_BOUNDS.md#lifting-multiple-annotations-without-conflating-shared-reads)
+checks shared type argument comments and a value assertion in
+the same source. The replay detects a missing argument vector
+even when the diagnostics stay the same.

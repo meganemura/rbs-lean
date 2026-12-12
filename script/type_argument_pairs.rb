@@ -108,6 +108,12 @@ module TypeArgumentPairs
 
   def observe(dir, text, signature, factory, ids: identities(text), &inspect_typing)
     source = TypeArgumentHeredoc.inspect_source(text, factory, "probe.rb")
+    result, attached = trace_sites(dir, text, signature, ids:, &inspect_typing)
+    raise "attachment disagrees with source parse" unless attached == source[:actual]
+    result
+  end
+
+  def trace_sites(dir, text, signature, ids:, project_source: nil, &inspect_typing)
     application_type = Steep::AST::Node::TypeApplication.instance_method(:types)
     construction = Steep::TypeConstruction.instance_method(:try_method_type)
     observations = {}
@@ -146,12 +152,18 @@ module TypeArgumentPairs
                comment: application.line, payload: location.source, resolved:, expanded: }
       raise "inconsistent repeated observation" unless (observations[coord] ||= seen) == seen
     end
+    attached = nil
     enters.enable(target: construction) do
-      reads.enable(target: application_type) { BoundCall.trace(dir, text, signature:, &inspect_typing) }
+      reads.enable(target: application_type) do
+        BoundCall.trace(dir, text, signature:, project_source:) do |typing|
+          attached = TypeArgumentOwner.attached_nodes(typing.source.node)
+          inspect_typing&.call(typing)
+        end
+      end
     end
-    coordinates = source[:actual].map { _1.values_at(:line, :column) }
+    coordinates = attached.map { _1.values_at(:line, :column) }
     raise [coordinates, observations.keys, text].inspect unless coordinates.sort == observations.keys.sort
-    { ids: ids.values, sites: coordinates.map { observations.fetch(_1) } }
+    [{ ids: ids.values, sites: coordinates.map { observations.fetch(_1) } }, attached]
   end
 
   def report

@@ -1407,3 +1407,37 @@ bundle exec ruby test/method/type_argument_line_check.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Lifting multiple annotations without conflating shared reads
+
+[The inventory probe](script/type_argument_line_inventory.rb)
+keeps four inline comments in the same Buffer client. Three
+type application comments supply four reads. Two calls to
+`keep` share one comment, and their literal roles identify
+the distinct receiving calls independently of the comment.
+The probe observes the active call frame to distinguish these
+reads and compares the ordered two-argument vectors.
+
+The fourth comment asserts `Array[String | Integer]` on the
+result expression. In LF and in the lifted CRLF checker view,
+the underlying local read has type `Array[String]`. The
+asserted result has the wider type and Steep reports the
+same method body diagnostic at the same location. Stock
+CRLF drops the explicit reads and the value assertion.
+CRuby returns the same lines and range-error path.
+
+A partial projection skips only the application on
+`keep(items)`. This retains the diagnostic and the value
+assertion but loses that call's explicit vector. The Lean
+replay checks the lifted ranges, the call pairings and the
+value assertion. It finds the missing vector and rejects
+reordering an observed vector or erasing the value assertion.
+
+```sh
+lake build Rbs.LineEndings Rbs.TypeArgumentPairs
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_line_inventory.rb
+bundle exec ruby test/method/type_argument_line_inventory.rb
+```
+
+Use `--lean` on the probe to print the replay.

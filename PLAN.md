@@ -9,37 +9,39 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The source projection now reaches the real
-Steep method checker in four LF/CRLF comparisons. The original
-CRLF reads dropped the explicit String. The lifted view matched
-LF attachment, argument reads and diagnostic locations. A
-closing-line comment remained detached and a transferred comment
-was read by the enclosing call. CRuby returned the same result
-under the two line endings.
+**What changed.** The lifted CRLF view now restores four
+comments in one Buffer client. Three explicit type comments
+supply four method reads, including the two sibling calls
+that share one comment. The fourth comment asserts the result
+expression's array type. Dropping one of the restored method
+applications kept the diagnostics and expression assertion
+while changing the arguments read at its call.
 
-**Shared with tydy.** Normalize the checker's view with an
-explicit coordinate projection and keep original bytes for edits.
-Compare the method reads and diagnostics under the same view.
-A recovered annotation can still be detached or move to another
-call, depending on its Ruby placement.
+**Shared with tydy.** Identify matched calls by their roles or
+an independently validated source interval. Multiple calls
+can share a comment and its coordinates. Keep the ordered
+argument reads, value-expression assertions and diagnostics
+as separate observations on those identities.
 
-**Next action.** Extend the isolated checker replay to a stable
-set of source anchors with more than one explicit type argument
-comment. Include a shared comment and annotations outside the
-rewritten call. Record which spans were lifted and preserve the
-other mappings when rebuilding the AST.
+**Next action.** Compare a refactoring with a moved expression
+assertion. Reuse the call and coordinate checks and identify
+the original expression, the extracted value and the read at
+the edited call. Include a case where the call contract and
+diagnostics agree while the inferred value expression type
+changes.
 
-**Claim and risk.** The replay rebuilds the selected type
-application for a fixture with one comment and no other
-annotation mappings. It verifies the observed checker facts
-for that view against stock LF. It depends on the trusted parser
-view and source projection already checked for the comment.
+**Claim and risk.** The lifted view in this example rebuilds
+only the listed method applications and type assertion. The
+projected source has no other annotation mappings. The
+individual call roles and the operand of the assertion have
+independent fixture evidence. The replay checks these observed
+keys, ordered arguments and value types.
 
-**Exit test.** Retain LF and unmodified CRLF controls. Require
-a two-comment replay to preserve distinct owners and type vectors,
-including the order of arguments at each site. Reject a stale
-or incomplete projection and a replay that drops a neighboring
-annotation.
+**Exit test.** Reproduce a value expression and a local read
+that differ in where the assertion applies. Report the old and
+new operand type with the same call under both versions. Add
+a counterexample to comparing only return type and diagnostics,
+and reject a stale expression pairing in Lean.
 
 ## Parallel experiment on mutable tuples
 
