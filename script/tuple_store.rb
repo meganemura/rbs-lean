@@ -8,7 +8,7 @@ require_relative "tuples"
 module TupleStore
   module_function
 
-  def extract(text, owner, name)
+  def definition(text, owner, name)
     parsed = Prism.parse(text)
     raise ArgumentError, "invalid Ruby" unless parsed.success? && text.valid_encoding?
     klass = Reader.only(parsed.value.statements.body, "class")
@@ -22,9 +22,15 @@ module TupleStore
            params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) } && method.body.is_a?(Prism::StatementsNode)
       raise ArgumentError, "expected two required parameters and a plain body"
     end
-    array, value = params.requireds.map(&:name)
+    names = params.requireds.map(&:name)
+    raise ArgumentError, "ambiguous parameters" unless names.uniq.size == 2
+    [method, names]
+  end
+
+  def extract(text, owner, name)
+    method, (array, value) = definition(text, owner, name)
     call = Reader.only(method.body.body, "assignment")
-    unless array != value && call.is_a?(Prism::CallNode) && call.name == :[]= && !call.block &&
+    unless call.is_a?(Prism::CallNode) && call.name == :[]= && !call.block &&
            !call.call_operator_loc && call.receiver.is_a?(Prism::LocalVariableReadNode) &&
            call.receiver.name == array && call.arguments&.arguments&.size == 2
       raise ArgumentError, "expected an indexed assignment to the first parameter"
@@ -37,7 +43,28 @@ module TupleStore
     index.value
   end
 
-  def check(selector, ruby, signature, source)
+  # Only inspect the entry call. Later statements can observe its effects
+  # but cannot establish its preconditions.
+  def from_caller(selector, ruby, signature)
+    owner, kind, name = MethodContract.selector(selector)
+    raise ArgumentError, "expected an instance method" unless kind == :instance
+    body, names = definition(ruby, owner, name)
+    call = body.body.body.first
+    unless call.is_a?(Prism::CallNode) && !call.receiver && !call.block && call.name.to_s != name &&
+           call.arguments&.arguments&.size == 2 &&
+           call.arguments.arguments.all? { _1.is_a?(Prism::LocalVariableReadNode) && _1.depth.zero? }
+      raise ArgumentError, "expected a direct forwarding call at method entry"
+    end
+    order = call.arguments.arguments.map { names.index(_1.name) }
+    raise ArgumentError, "expected both parameters once" unless [[0, 1], [1, 0]].include?(order)
+    fn = Reader.method_type(MethodContract.owner(signature, owner), name)
+    raise ArgumentError, "expected two caller parameters" unless fn.required_positionals.size == 2
+    tuple, rhs = order.map { fn.required_positionals.fetch(_1).type }
+    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs)
+    result.merge(caller: selector, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
+  end
+
+  def check(selector, ruby, signature, source, forwarded: nil)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     i = extract(ruby, owner, name)
@@ -48,11 +75,15 @@ module TupleStore
       raise ArgumentError, "expected (tuple, value) -> void"
     end
     array, value = fun.required_positionals.map(&:type)
-    a = Tuples.encode(Scalars.parse(source))
+    a = Tuples.encode(source.is_a?(String) ? Scalars.parse(source) : source)
     b = Tuples.encode(array)
     raise ArgumentError, "index outside the fixed tuple" unless i < a.size && i < b.size
-    rhs = [Reader.domain(value)]
-    inputs = { read: [a, b], declared_write: [rhs, [b.fetch(i)]], caller_write: [rhs, [a.fetch(i)]] }
+    parameter = [Reader.domain(value)]
+    rhs = forwarded ? [Reader.domain(forwarded)] : parameter
+    inputs = { read: [a, b] }
+    inputs[:value_argument] = [rhs, parameter] if forwarded
+    inputs[:declared_write] = [rhs, [b.fetch(i)]]
+    inputs[:caller_write] = [rhs, [a.fetch(i)]]
     rows = oracle(inputs.map { |id, (s, t)| { id: id.to_s, source: s, target: t, access: "read" } }, "--tuple")
     failure = rows.find { !_1.fetch("ok") }
     result = { method: selector, index: i, status: failure ? failure.fetch("id") : "preserved",
@@ -66,10 +97,15 @@ module TupleStore
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby script/tuple_store.rb Owner#method SOURCE.rb SIGNATURE.rbs CALLER_TUPLE" unless ARGV.size == 4
+  abort "Usage: ruby script/tuple_store.rb Owner#method SOURCE.rb SIGNATURE.rbs CALLER_TUPLE or --caller Owner#method SOURCE.rb SIGNATURE.rbs" unless ARGV.size == 4
   begin
-    selector, ruby, sig, caller_type = ARGV
-    result = TupleStore.check(selector, File.read(ruby), File.read(sig), caller_type)
+    if ARGV.first == "--caller"
+      _, selector, ruby, sig = ARGV
+      result = TupleStore.from_caller(selector, File.read(ruby), File.read(sig))
+    else
+      selector, ruby, sig, caller_type = ARGV
+      result = TupleStore.check(selector, File.read(ruby), File.read(sig), caller_type)
+    end
     puts JSON.generate(result)
     exit(result[:status] == "preserved" ? 0 : 1)
   rescue SystemCallError, ArgumentError, RBS::ParsingError => e

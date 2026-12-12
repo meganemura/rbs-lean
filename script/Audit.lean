@@ -40,7 +40,7 @@ run_cmd do
                  ``Rbs.Method.first_refines_union, ``Rbs.Method.Policy.probes_iff,
                  ``Rbs.Method.Policy.witness_none_iff, ``Rbs.Method.Policy.witness_valid,
                  ``Rbs.Method.trust_first_iff, ``Rbs.Method.trust_first_witness,
-                 ``Rbs.Tuple.set_iff, ``Rbs.Tuple.store_iff,
+                 ``Rbs.Tuple.forward_iff, ``Rbs.Tuple.set_iff, ``Rbs.Tuple.store_iff,
                  ``Rbs.Tuple.check_iff, ``Rbs.Tuple.read_failure, ``Rbs.Tuple.write_failure,
                  ``Rbs.Tuple.witness_none_iff, ``Rbs.Tuple.witness_valid, ``Rbs.Tuple.writes_iff,
                  ``Rbs.Tuple.shared_iff, ``Rbs.Tuple.change_none_iff, ``Rbs.Tuple.change_valid,

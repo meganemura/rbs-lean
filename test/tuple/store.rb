@@ -35,3 +35,36 @@ rescue ArgumentError
   next
 end
 puts "Checked five direct store cases and rejected #{bad.size} unsupported bodies."
+
+# Only the domain actually forwarded at this call constrains its write.
+forward = ->(body, contract) { TupleStore.from_caller("Cart#total", body, contract) }
+result = forward.call(source, sig)
+abort result.inspect unless result[:method] == "Cart#change" && result[:line] == 11 &&
+                            result[:status] == "caller_write" && result[:witness] == first[:witness]
+narrow = sig.sub("String) -> void", "Integer | String) -> void").sub("String) -> Integer", "Integer) -> Integer")
+abort unless forward.call(source, narrow)[:status] == "preserved"
+abort unless checker.call(source, narrow, "[Integer]")[:status] == "caller_write"
+abort unless forward.call(source, sig.sub("String) -> Integer", "Integer) -> Integer"))[:status] == "value_argument"
+reversed = source.sub("total(amount, text)", "total(text, amount)")
+reordered = narrow.sub("total: ([Integer], Integer)", "total: (Integer, [Integer])")
+abort unless forward.call(reversed, reordered)[:status] == "preserved"
+# Execute only the trusted fixture, checking both sides of the prediction.
+shop = Module.new
+shop.module_eval(source)
+cart = shop::Cart.new
+abort unless cart.total([0], 3) == 2
+begin
+  cart.total([0], result.fetch(:witness).fetch(:value))
+  abort "expected the witnessed failure"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && e.receiver == ""
+end
+calls = ["amount.clear; change(amount, text)", "change(amount, amount)", "other.change(amount, text)",
+         "change(amount, text) {}", "change(amount, text.to_s)", "change(*amount)", "total(amount, text)"]
+calls.each do |call|
+  forward.call(source.sub("    change(amount, text)", "    #{call}"), sig)
+  abort "unexpected call: #{call}"
+rescue ArgumentError
+  next
+end
+puts "Replayed the forwarded witness and a safe integer. Rejected #{calls.size} unsupported calls."

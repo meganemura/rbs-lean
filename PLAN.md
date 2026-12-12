@@ -40,10 +40,12 @@ Keep runtime effects and mutable objects outside this static claim.
 writing through an alias. Nine of 21 accepted calls in a 144-case corpus
 allow an update that invalidates the source type. The direct assignment checker now
 uses the actual position and right-hand parameter type. Two methods
-differing only in the slot can have opposite results. The initial
-caller tuple remains an explicit input. Derive it from an actual
-argument expression next and keep unknown effects separate from
-verified read-only use.
+differing only in the slot can have opposite results. The forwarding
+checker now uses the enclosing method's parameters when the call is
+the first statement. It distinguishes a narrow actual argument from
+the wider writer parameter. A preceding mutation remains unsupported.
+Check whether earlier statements preserve the two inputs before
+extending the analysis beyond method entry.
 
 ## Route to a usable checker
 

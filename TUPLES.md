@@ -121,3 +121,32 @@ Writing at 1 preserved it. CRuby confirmed both outcomes. Ten unsupported
 bodies, including dynamic indices and an additional clear, were rejected.
 Next investigate how to derive the original tuple from a concrete call
 without assuming an unverified return annotation.
+
+## Follow-up on a forwarding call
+
+The caller mode obtains both argument types from a direct call and its
+enclosing method declaration. Run it from the observation bundle.
+
+```sh
+bundle exec ruby script/tuple_store.rb --caller 'Cart#total' test/tuple/cart.rb test/tuple/cart.rbs
+```
+
+The first statement must invoke another instance method in the same
+class on implicit self, passing the two parameters once each in either
+order. No previous statement can change their bindings. The checker
+identifies the assignment method, source line and argument domains.
+It checks the read, the value argument against its parameter, and the
+actual forwarded domain against each view of the written slot.
+A value argument mismatch reports `value_argument` before examining
+the effect of a store.
+
+`Tuple.forward_iff` proves these checks necessary and sufficient for
+admitting both inputs and preserving both array contracts immediately
+after the assignment. It assumes the declared caller inputs, method
+resolution and standard array semantics. It does not certify subsequent
+statements or control flow. The closed example reproduces the failing
+lookup on the witnessed empty string. Restricting the forwarded input
+to Integer preserved the slot even with a broader writer parameter.
+Seven unsupported calls were rejected, including a prior mutation.
+A useful next step is to model updates preceding the call and determine
+whether their effects invalidate the entry contracts.

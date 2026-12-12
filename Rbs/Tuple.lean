@@ -295,4 +295,29 @@ theorem store_iff {shape : Shape} {i : Nat} {d : Domain}
     · contradiction
     · exact ⟨(set_iff (samples_ok shape) slot v).mp (h _ (samples_ok shape) v ok.1), ok.2⟩
 
+/-- A caller forwards its array and scalar to a single indexed store.
+    The actual scalar domain may be narrower than the callee parameter. -/
+theorem forward_iff {a b : Shape} {i : Nat} {da db : Domain}
+    (sa : a[i]? = some da) (sb : b[i]? = some db) (actual param : Domain) :
+    (check .read a b = .ok ∧ check .read [actual] [param] = .ok ∧
+     check .read [actual] [db] = .ok ∧ check .read [actual] [da] = .ok) ↔
+    (∀ xs, Accepts a xs → Accepts b xs) ∧
+    (∀ v, Reader.Accepts actual v → Reader.Accepts param v) ∧
+    (∀ xs, Accepts a xs → ∀ v, Reader.Accepts actual v →
+      Accepts b (xs.set i v) ∧ Accepts a (xs.set i v)) := by
+  rw [check_iff, check_iff, store_iff sb, store_iff sa]
+  constructor
+  · rintro ⟨⟨ab, _⟩, ⟨value, _⟩, writeB, writeA⟩
+    exact ⟨ab, fun v hv => (value [v] ⟨hv, trivial⟩).1,
+      fun xs hx v hv => ⟨writeB xs (ab xs hx) v hv, writeA xs hx v hv⟩⟩
+  · rintro ⟨ab, value, post⟩
+    refine ⟨⟨ab, by simp⟩, ⟨?_, by simp⟩, ?_, fun xs hx v hv => (post xs hx v hv).2⟩
+    · rintro (_ | ⟨v, vs⟩) ok
+      · contradiction
+      · exact ⟨value _ ok.1, ok.2⟩
+    · intro xs hx v hv
+      have sampleOk := samples_ok a
+      have updated := (post _ sampleOk v hv).1
+      exact (set_iff hx sb v).mpr ((set_iff (ab _ sampleOk) sb v).mp updated)
+
 end Rbs.Tuple
