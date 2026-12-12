@@ -9,32 +9,38 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The first matching result always lies in the
-union. The reverse holds exactly when every consumer accepting the
-first is safe for all matching results. Replaying the two failed
-Choice checks reproduced the predicted missing methods. A variable
-typed Integer can select a different alternative from literal 1.
+**What changed.** Given an expression type, Lean selects the first
+alternative admitting the whole type and checks its result against
+the consumer. The four local edits match the predicted write or
+rollback. The comparison checks the same RBS bytes, but the argument
+type and consumer requirement are still supplied by hand.
 
-**Next action.** Select the first clause admitting the entire supplied
-static argument type. Record the selected clause or absence of a match.
-Check its result against the consumer expected at the call site.
-Compare a literal with the same value bound to a broader local.
+A preliminary probe with Tydy::SteepCalls showed contextual typing.
+The argument node for the same literal 1 was typed 1 with the literal
+clause first and Integer with the broad clause first. The local read
+was Integer in both orders. The disjoint case left the call on a
+broad local unresolved.
 
-**Claim and risk.** Prove selection and the consumer check for a supplied
-expression type. Singleton arguments should agree with exact-value
-selection. Extracting or inlining a local can change the supplied type
-without changing the value. Inferring the type of a Ruby expression
-or the safety of the edit is a separate problem.
+**Next action.** Derive argument evidence independently of the selected
+call. Use literal syntax and, for a simple local, the environment
+before the call. Compare identical Ruby bytes across declaration
+orders. Record the argument and result types at the original spans
+as observations only.
 
-**Exit test.** Reproduce literal 1, variable Integer and a disjoint
-control with no broad match. For the Choice edits compare constrained
-String and Integer clients with the broader union client. Keep the
-actual static checker and local-edit results independent of Lean input.
+**Claim and risk.** Reading back a post-selection argument type can
+make a comparison circular. Context-independent evidence must stay
+fixed across permutations. For a local, rule out unsupported or
+ambiguous bindings and check the point at which the type is obtained.
 
-**Then decide.** Investigate how to obtain the argument and consumer
-types from the real checker without assuming the desired outcome.
-Preserve explicit limits for expressions requiring type inference,
-overload heuristics or contextual typing.
+**Exit test.** Compare literal and local arguments for both orders
+and a disjoint control. Hash the source and signature separately.
+Check that the independent evidence stays fixed even when Steep's
+argument type changes. Test missing, ambiguous and stale input.
+Use neither the observed argument nor the result as prediction input.
+
+**Then decide.** Define which additional expressions admit evidence
+independent of the selected overload. Keep the accepted syntax small
+until it can be validated against real edits.
 
 ## Route to a usable checker
 

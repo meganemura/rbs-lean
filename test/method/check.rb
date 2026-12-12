@@ -94,3 +94,29 @@ end
 reader_only = setter.sub("  def", "  attr_reader value: String\n  def")
 abort "reader shadowed a distinct setter" unless run("T#value=", reader_only, setter, 0) == pass
 puts "Unary contracts: 3 version comparisons, 26 decisions and #{bad.size + 2} unsupported declarations."
+
+# This query accepts supplied static types and never evaluates the expression.
+choice = File.join(__dir__, "choice.rbs")
+[
+  ["1", "String", 0, 0, nil],
+  ["Integer", "String", 1, 1, { "result" => 0 }],
+  ["1", "Integer", 1, 0, { "result" => "s" }],
+  ["Integer", "String | Integer", 0, 1, nil],
+  ["String", "String", 1, nil, nil],
+  ["untyped", "Integer", 2, nil, nil],
+  ["1", "String String", 2, nil, nil]
+].each do |argument, consumer, code, selected, witness|
+  script = File.expand_path("../../script/static_call.rb", __dir__)
+  out, err, process = Open3.capture3(Gem.ruby, script, "Choice#pick", choice, argument, consumer)
+  abort "#{err} #{out}" unless process.exitstatus == code
+  row = JSON.parse(out)
+  if code == 2
+    abort out unless row.keys.sort == %w[reason status] && row.fetch("status") == "unsupported"
+    next
+  end
+  status = code.zero? ? "accepted" : (selected.nil? ? "no_overload" : "incompatible")
+  abort out unless row.fetch("status") == status && row.fetch("sha256") == Digest::SHA256.file(choice).hexdigest
+  check = row.fetch("check")
+  abort out unless check.fetch("selected") == selected && check["witness"] == witness
+end
+puts "Static call adapter: 5 decisions, 2 unsupported types."

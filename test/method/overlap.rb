@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "scarp"
-require_relative "../../script/method"
+require_relative "../../script/static_call"
 
 def signature(clauses, return_type)
   <<~RBS
@@ -29,6 +29,21 @@ def typecheck(name, dir, *args)
     file.fetch("diagnostics").map do |diagnostic|
       [file.fetch("file"), diagnostic.dig("range", "start", "line"), diagnostic.fetch("code")]
     end
+  end
+end
+
+# Predict the exact diagnostics independently for a supplied expression
+# type. Check ordinal selection separately from result compatibility.
+def predictions(sig)
+  method = MethodContract.parse(sig, "Choice#pick")
+  probes = ["1", "2", "Integer"].product(["Integer", "String"])
+  requests = probes.map.with_index do |(a, p), index|
+    { id: "p#{index}", method:, argument: Reader.domain(Scalars.parse(a)), consumer: Reader.domain(Scalars.parse(p)) }
+  end
+  oracle(requests, "--static-call").each_with_index.filter_map do |row, i|
+    next if row.fetch("ok")
+    code = row.fetch("selected").nil? ? "Ruby::UnresolvedOverloading" : "Ruby::ArgumentTypeMismatch"
+    ["probe.rb", i + 5, code]
   end
 end
 
@@ -123,7 +138,10 @@ cases.each do |name, clauses|
     else
       expected.concat([["probe.rb", 9, unresolved], ["probe.rb", 10, unresolved]])
     end
-    abort "#{name}: #{steep} / #{scarp}" unless steep == expected && scarp == expected
+    predicted = predictions(sig)
+    unless steep == expected && scarp == expected && predicted == expected
+      abort "#{name}: #{steep} / #{scarp} / #{predicted}"
+    end
     reversed = signature(clauses.reverse, return_type)
     File.write("#{dir}/reversed.rbs", reversed)
     accepted = check_pairs(sig, reversed)

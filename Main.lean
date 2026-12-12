@@ -1,6 +1,6 @@
 import Rbs.Alignment
 import Rbs.EnumCall
-import Rbs.Method
+import Rbs.StaticCall
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -179,14 +179,30 @@ private def judgeMethod (id : String) (req : Json) : Except String Json := do
     let w := Json.mkObj ((entry "argument" x.row).toList ++ (entry "result" y.row).toList)
     return result id false ["result"] (some w)
 
+private def judgeStaticCall (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 4 then throw "expected id, method, argument and consumer"
+  let method ← readMethod (← req.getObjVal? "method")
+  let argument ← readDomain req "argument"
+  let consumer ← readDomain req "consumer"
+  let report := fun (selected : Json) (failures : List String) (extra : List (String × Json)) =>
+    Json.mkObj ([("id", toJson id), ("selected", selected), ("ok", toJson failures.isEmpty),
+      ("failed", toJson failures)] ++ extra)
+  match StaticCall.check method argument consumer with
+  | .noMatch => return report .null ["no_overload"] []
+  | .accepted idx => return report (toJson idx) [] []
+  | .rejected idx row =>
+    return report (toJson idx) ["result"] [("witness", Json.mkObj (entry "result" row).toList)]
+
 private inductive Mode where
   | record
   | scalar
   | observe
   | enumWrite
   | method
+  | staticCall
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .staticCall := mode then return ← judgeStaticCall id req
   if let .enumWrite := mode then return ← judgeEnum req id
   if let .method := mode then return ← judgeMethod id req
   if let .observe := mode then return ← judgeObservation req id
@@ -248,9 +264,10 @@ def main (args : List String) : IO UInt32 := do
     | ["--observe"] => some Mode.observe
     | ["--enum"] => some Mode.enumWrite
     | ["--method"] => some Mode.method
+    | ["--static-call"] => some Mode.staticCall
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--scalar | --observe | --enum | --method]"
+    IO.eprintln "Usage: rbs-check [--scalar | --observe | --enum | --method | --static-call]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

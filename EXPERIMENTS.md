@@ -437,3 +437,23 @@ The selection rule consumes a value. A static checker can distinguish
 the literal 1 from a local typed Integer holding 1. Supply the argument
 type explicitly in the next experiment and test the resulting predictions
 against the local edits.
+
+## Twenty-second review • 2026-12-12
+
+A supplied expression type selects the first clause that accepts
+its whole domain. Lean proves selection, position, absence of a match,
+agreement with exact-value selection at scalar literals, acceptance
+of every selected result and validity of negative result witnesses.
+
+The core compared 4,800 static calls and six malformed requests.
+The adapter exercised five supported queries and two unsupported
+types. In the overlap experiment, 24 consumer predictions matched
+the diagnostics of both static checkers, including the unmatched
+broad input under disjoint literal clauses.
+
+The local edit experiment supplied literal 1 or Integer by hand
+and checked the RBS digest on each prediction. Both constrained edits
+were rolled back. Both edits returning the union were written.
+The original and proposed clients retained all eight Ruby outcomes.
+Predicting this fixture from the chosen input types does not verify
+how an expression acquired its type. Observe that step directly next.

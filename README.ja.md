@@ -642,3 +642,23 @@ RBS::Test を通した実行でも、それぞれ `0.upcase` と `"".bit_length`
 JSONL の `--method` では `source_policy` と `target_policy` に `"first"` か `"union"` を対で指定できます。
 両方省略すると従来どおり結果の和を使います。ここで選択に使うのは引数の値です。
 値が 1 でも、変数に Integer という型が付いていると、静的検査の選択とは異なる場合があります。
+
+## 式に付く型を指定してオーバーロードを選ぶ
+
+```sh
+bundle exec ruby script/static_call.rb Choice#pick test/method/choice.rbs 1 String
+bundle exec ruby script/static_call.rb Choice#pick test/method/choice.rbs Integer String
+```
+
+最初の例は引数の式の型が `1` で、先頭の宣言が選ばれ、戻り値は `String` に収まります。
+次は式の型が `Integer` で、2 番目の宣言が選ばれ、戻り値の反例は `0` です。
+検査は指定した式の型全体を受け取れる最初の宣言を選び、そこから返り得るすべての値を呼び出し側の要求と照合します。
+
+成功は `accepted` で終了コード 0、戻り値の不一致は `incompatible` で 1、一つの宣言で引数型全体を受けられなければ `no_overload` で 1、入力が範囲外なら `unsupported` で 2 です。
+`selected` は 0 から始まる宣言の位置です。該当する宣言がなければ `null` になります。
+[StaticCall.choose_iff](Rbs/StaticCall.lean) はこの選択を、`literal_selection` はリテラル 1 つの型を与えた場合に値での選択と一致することを証明します。
+`accepted_iff` は選択した宣言の戻り値がすべて呼び出し側の要求を満たすかを検証します。
+
+[ローカル変数の導入・展開の実験](READER_DEMO.md#when-the-argument-moves-into-a-local)では、4 件の予測を実際の変更・ロールバックと比較しました。
+引数式の型と呼び出し側の要求は手で指定し、予測と編集で同じ RBS を参照したことを SHA-256 で照合します。
+式の型そのものの推論や、編集の正しさはこの証明の対象外です。

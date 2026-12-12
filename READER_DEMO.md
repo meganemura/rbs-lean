@@ -161,6 +161,20 @@ Steep selects `Integer`. The method and its declarations have not changed.
 | Calls `bit_length` after `pick(key)` | Inline the local | The new String result lacks `bit_length`. The CLI restores the file. |
 | Returns `String \| Integer` without another call | Either edit | The CLI writes the proposed source. |
 
+Before invoking the CLI, the experiment supplies the two argument types
+by hand, `1` for the literal and `Integer` for the local. It supplies
+the consumer requirement separately. The constrained examples use
+String for the receiver of `upcase` or Integer for `bit_length`.
+The other two use the declared union return type. For each original and
+proposed call, [the adapter](script/static_call.rb) parses the same RBS
+file the refactoring CLI will see. Its SHA-256 must match the fixture
+bytes. The test verifies the selected index, compares the proposed
+call's verdict with the actual write or rollback, and checks the RBS
+file is unchanged. Both original calls are tested in both contexts.
+These predictions are conditional on the supplied types. A matching
+digest ties the inputs together without verifying how the types were
+inferred.
+
 For each of the four edits, the probe executes the original and proposed
 client twice, with the same two stub answers. All eight outcomes match,
 including the pre-existing exceptions. The local changes the static

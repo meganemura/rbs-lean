@@ -760,6 +760,45 @@ default. `Method.Policy.witness_none_iff` and
 This selects by exact argument value. For a variable declared Integer
 that happens to hold 1, static selection can differ.
 
+## Select an overload for a supplied expression type
+
+An exact value and the static type of its expression answer different
+questions. Try a literal and a variable typed Integer with the same
+consumer requirement.
+
+```sh
+bundle exec ruby script/static_call.rb Choice#pick test/method/choice.rbs 1 String
+bundle exec ruby script/static_call.rb Choice#pick test/method/choice.rbs Integer String
+```
+
+The first call selects index 0 and fits String. The second selects
+index 1 and fails with a permitted result of 0. The checker looks for
+the first argument domain covering the entire supplied expression type.
+It then checks that this clause's result type fits the supplied consumer.
+If the only clauses accept 1 and 2 separately, neither covers Integer.
+
+| Status | Exit | Check |
+| --- | --- | --- |
+| `accepted` | 0 | The selected clause fits the consumer. |
+| `incompatible` | 1 | Its result has a distinguishing value. |
+| `no_overload` | 1 | No single alternative covers the supplied type. |
+| `unsupported` | 2 | The adapter could not establish the requested contracts. |
+
+The JSONL mode `--static-call` takes `id`, a `method` overload list
+and two required-field domains, `argument` and `consumer`.
+`selected` is a zero-based declaration index or null for no match.
+[StaticCall.choose_iff](Rbs/StaticCall.lean) verifies the first covering
+clause, and `literal_selection` connects singleton types with exact-value
+selection. `accepted_iff` checks all permitted results of the selected
+clause. A rejected result is a model witness, with no claim the
+implementation will return it.
+
+The [local edit experiment](READER_DEMO.md#when-the-argument-moves-into-a-local)
+compares predictions for four actual refactorings. The adapter takes
+the expression type and consumer requirement as **explicit inputs**.
+The result is conditional on those inputs and the first-covering rule.
+The checker does not infer Ruby types or justify the edit itself.
+
 ---
 
 [Japanese](README.ja.md)

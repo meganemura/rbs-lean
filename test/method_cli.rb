@@ -89,3 +89,44 @@ cases.zip(rows).each do |request, row|
                                     (expected ? row == { id:, ok: true, failed: [] } : valid_failure?(source, target, row, s, t))
 end
 puts "Passed #{cases.size} method substitutions and #{bad.size} input errors."
+
+# The static call rule requires a single alternative that accepts the
+# whole argument type. Reuse the domains, overloads and independent values.
+def covered?(a, b, probes)
+  probes.all? { |v| !admits?(a, v) || admits?(b, v) }
+end
+
+calls = methods.product(types, types).map.with_index do |(method, argument, consumer), i|
+  { id: "c#{i}", method:, argument:, consumer: }
+end
+base = calls.first
+bad_calls = [
+  base.merge(method: []), base.except(:consumer), base.merge(typo: 0),
+  base.merge(argument: base[:argument].merge(required: false)),
+  base.merge(consumer: base[:consumer].merge(type: [])), base.merge(method: [nil])
+]
+stream = (bad_calls + calls).map { JSON.generate(_1) }.join("\n")
+out, err, status = Open3.capture3(bin, "--static-call", stdin_data: stream)
+abort err unless status.success?
+rows = out.lines.map { JSON.parse(_1, symbolize_names: true) }
+bad_calls.each do |request|
+  row = rows.shift
+  abort request.inspect unless row.keys.sort == %i[error id] && row[:id] == request[:id] && row[:error].is_a?(String)
+end
+abort "wrong static call count" unless rows.size == calls.size
+calls.zip(rows).each do |request, row|
+  id, method, argument, consumer = request.values_at(:id, :method, :argument, :consumer)
+  selected = method.index { |clause| covered?(argument, clause[:argument], probes) }
+  expected = { id:, selected: }
+  if selected.nil?
+    expected.merge!(ok: false, failed: ["no_overload"])
+  elsif covered?(result = method.fetch(selected).fetch(:result), consumer, probes)
+    expected.merge!(ok: true, failed: [])
+  else
+    y = row.fetch(:witness).fetch(:result)
+    abort row.inspect unless admits?(result, y) && !admits?(consumer, y)
+    expected.merge!(ok: false, failed: ["result"], witness: { result: y })
+  end
+  abort "#{request}: #{row} != #{expected}" unless row == expected
+end
+puts "Passed #{calls.size} static calls and #{bad_calls.size} input errors."

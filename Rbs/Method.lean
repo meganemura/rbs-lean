@@ -72,7 +72,7 @@ theorem adjoin_iff (c : Overload) (m : Contract) :
 
 def literal (v : ScalarExpr.Value) : Domain := ⟨false, .literal v⟩
 
-private theorem literal_iff (v : ScalarExpr.Value) (z : Return) :
+theorem literal_iff (v : ScalarExpr.Value) (z : Return) :
     Reader.Accepts (literal v) z ↔ z = .scalar v := by
   cases z <;> simp [literal, Reader.Accepts, ScalarExpr.Accepts]
 

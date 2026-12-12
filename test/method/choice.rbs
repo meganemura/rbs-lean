@@ -1,0 +1,4 @@
+class Choice
+  def pick: (1) -> String
+          | (Integer) -> Integer
+end
