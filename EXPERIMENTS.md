@@ -1233,3 +1233,23 @@ Variables need their own binding check. A preliminary probe of
 `TypeParam.rename` changed a nested `Array[A]` to `Array[P]` but left
 a direct `A` untouched. Investigate class reopening and generated
 constructor signatures next.
+
+## Fifty-ninth review • 2026-12-12
+
+[Root variable substitution](TYPE_BOUNDS.md#renaming-a-variable-at-the-root)
+exposed two effects of the same stale name in both RBS versions. A class
+reopened with fresh names failed in three direct-variable cases. The
+generated constructor captured the class parameter in two method
+bounds. Both nested shapes, Array and optional, kept the original slot.
+
+The isolated worker applied substitution at the root and preserved all
+15 bindings. Both workers rejected an intentionally changed dependency.
+The method comparison used in the refactoring experiment already applies
+a separate substitution to parameter roots before renaming. Its six
+method-bound controls used the unmodified installed gem.
+
+Lean checks a slot and its enclosing constructors under arbitrary
+interpretations of the arguments and wrappers. It trusts the Ruby scope
+projection. Knowing which variable the generated signature selects
+still leaves the question of how callers instantiate its upper bound.
+Check explicit applications and diagnostic thresholds next.

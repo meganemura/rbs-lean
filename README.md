@@ -1148,6 +1148,12 @@ Recursive traversal found all 14 on both RBS versions. Comparing name
 spans also caught a duplicated Proc argument that masked a missing self
 reference while preserving the counts of each name.
 
+[Renaming type parameters](TYPE_BOUNDS.md#renaming-a-variable-at-the-root)
+left the root variable in `B < A` unchanged in both RBS versions.
+Reopening a class then failed, and a generated `.new` could capture
+the class's `A` in a method bound. Applying substitution to the whole
+root in a separate worker preserved the selected parameter in 15 cases.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

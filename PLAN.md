@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Recursion recovered fourteen nested class references.
-Variable nodes were deliberately excluded from class lookup. A separate
-probe of parameter renaming found the converse risk. A direct variable
-at the root of a bound can remain at its old name even when nested
-variables are updated.
+**What changed.** Renaming a variable at a bound root can leave a stale
+name, including a class parameter captured by a generated constructor.
+A preliminary caller probe found that explicit type applications can
+produce hints even when default diagnostics are empty.
 
-**Next action.** Compare positional binding before and after renaming
-`[A, B < A]` to use `P, Q`. Exercise direct variables, type applications
-and optional types. Verify upper bounds, lower bounds and class defaults
-where supported. Check reopening a class with fresh parameter names and
-inspect the signature built for `.new` from a shadowing initializer.
+**Next action.** Compare calls with explicit type arguments to the
+generated constructor when the class and method parameter names
+coincide and when they differ. Include a fixed upper bound and a
+directly declared method as controls. Test all assignments of Integer
+and String to the three slots.
 
-**Claim and risk.** A stale root variable may become unbound or select
-the wrong owner. Compare binder positions and distinguish class and
-method parameters. A valid spelling alone cannot establish identity.
+**Claim and risk.** Given the observed parameter binding, the bounded
+argument must satisfy the instantiated upper bound. A checker may use
+a different binding or leave an upper bound uninstantiated. A clean
+default diagnostic list cannot settle which happened.
 
-**Exit test.** Compare both installed versions and an isolated local
-alternative that substitutes from the root. Include a changed binder
-as a negative control. Keep the experiments separate from edits to the
-installed gem and from upstream reporting.
+**Exit test.** Compare the original and generated upper bound slots,
+Lean decisions and Steep and Scarp diagnostics at both default and
+hint thresholds. Verify that the explicit applications were parsed.
+Separate mismatched application types from missing or excess arguments.
 
-**Then decide.** Follow the first affected caller or remaining mismatch
-between the binder model and the observed signatures.
+**Then decide.** Investigate the first stage where the inferred or
+reported requirement disagrees with the expected substitution.
 
 ## Parallel experiment on mutable tuples
 

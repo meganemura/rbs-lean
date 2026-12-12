@@ -186,3 +186,106 @@ BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/bound_tree.rb
 
 With either bundle, run `bundle exec ruby script/bound_tree.rb` for
 the observed trees and spans, or add `--lean` to print the examples.
+
+## Renaming a variable at the root
+
+When a parameter name changes, an occurrence should still select the
+same parameter. A class parameter and a method parameter can share the
+same spelling. This makes two outcomes of a stale name possible.
+
+### An unbound variable when reopening a class
+
+```rbs
+class Pair[A, B < A]
+end
+
+class Pair[P, Q < P]
+end
+```
+
+The second declaration uses fresh names and keeps the dependency on
+the first parameter. In RBS 4.2.0 and 4.3.0, building the singleton
+definition raises `RBS::GenericParameterMismatchError`. Calling
+`RBS::AST::TypeParam.rename` directly on the first parameter list with
+new names `P` and `Q` gives `[P, Q < A]`. No parameter named `A`
+remains in that list. The same issue affects the direct lower bound
+`B > A` and the default `B = A`.
+
+### A captured variable in a generated constructor
+
+```rbs
+class Pair[A]
+  def initialize: [A, B < A] (A, B) -> void
+end
+```
+
+In the input, the method's `A` shadows the class's `A`. When building
+`Pair.new`, RBS puts both parameter lists in one scope. A typical
+generated signature is
+
+```text
+[A, A@1, B < A] (A@1, B) -> ::Pair[A]
+```
+
+The fresh name varies per process. The first argument uses the renamed
+method parameter, and the return uses the class parameter as intended.
+The bound on `B` still says `A`, which now selects the class parameter.
+The same capture occurs for the lower bound. The regression test checks
+the generated argument and return slots alongside the bound.
+
+### Comparing substitutions
+
+[The probe](script/bound_rename.rb) runs the installed implementation
+and an experimental replacement in separate Ruby processes. The
+installed `TypeParam.rename` uses `map_type` to apply substitution to
+the children of each parameter type. A variable at the root has no
+children. The experimental worker applies `sub` to each complete
+parameter type using `TypeParam#map_type`. The replacement runs
+in that Ruby worker process. The installed gem stays unchanged.
+
+| Scope | Root `A` on the installed versions | `Array[A]` and `A?` on the installed versions | Experimental worker |
+| --- | --- | --- | --- |
+| Reopened class, upper and lower bounds and default | 3 mismatches | 6 accepted | 9 accepted |
+| Generated `.new`, upper and lower bounds | 2 captures | 4 preserved | 6 preserved |
+
+Both workers rejected a deliberately changed dependency. The first
+declaration used `[A, C, B < A]`, the second `[P, R, Q < R]`. The bound
+moved from the first slot to the second.
+
+The [test](test/method/bound_rename.rb) separately reproduces an
+existing workaround from Tydy's `rename-type-param` comparison. That
+comparison assigns fresh positional names and applies
+`method.map_type_bound { _1.sub(subst) }` before calling
+`TypeParam.rename`. The six method-bound cases retained their original
+slot using the installed gem. The test replays those Ruby operations
+in isolation. Class reopening and constructor generation use the
+separate worker comparison described above.
+
+### What is proved
+
+[BoundRename.check_iff](Rbs/BoundRename.lean) checks one variable
+occurrence with a supplied scope in lookup order and a list of
+enclosing constructors. The check succeeds exactly when the two
+expressions produce the same defined result for every assignment to
+class and method slots and every interpretation of those constructors.
+Choosing the slot itself as the argument witnesses a changed binding.
+An unbound variable fails even when both sides are unbound.
+`renamed_iff` specializes this to a change of name under an unchanged
+constructor context.
+
+Each worker reports the printed name and selected slot separately.
+Generated examples replay the slot checks in Lean. The Ruby adapter
+supplies the scope and constructor context and pairs the corresponding
+occurrences. It assumes the input method parameter shadows the class
+parameter. The observed result is the binding in the signature for
+these direct, Array and optional forms.
+
+```sh
+lake build Rbs.BoundRename
+BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby test/method/bound_rename.rb
+BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/bound_rename.rb
+```
+
+Use `bundle exec ruby script/bound_rename.rb` with either bundle for
+the individual input and output signatures. Add `--lean` to print
+the generated checks.
