@@ -297,10 +297,6 @@ RBS command-line banner from a heredoc to a quoted string made
 the same comment attach to join. CRuby kept the same output and
 both checkers emitted a hint only in the quoted variant.
 
----
-
-[Japanese](README.ja.md)
-
 [Calls paired with their type arguments](../../TYPE_BOUNDS.md#comparing-calls-with-their-resolved-type-arguments)
 compares the ordered, alias-expanded arguments of each identified
 call. Comparing call IDs and argument vectors separately missed
@@ -342,3 +338,7 @@ even when the diagnostics stay the same.
 compares two Tydy outputs with identical consumers. A later
 append distinguishes their local types even though Ruby
 produces the same array.
+
+---
+
+[Japanese](README.ja.md)
