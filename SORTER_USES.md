@@ -256,3 +256,67 @@ observations and `--lean` emits the examples.
 BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby test/method/validate_use.rb
 BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/validate_use.rb
 ```
+
+## Following the result into a client
+
+What happens to a client of `Kept#value` after removing `Lib::Gone`?
+The [client experiment](script/use_client.rb) keeps the wildcard and
+the sibling class. It adds a zero-argument `size` to each class and
+checks this Ruby body against three return requirements.
+
+```ruby
+def read(input)
+  input.value&.size
+end
+```
+
+The receivers are nullable. `input` has type `Kept`, and `read` declares
+`Integer?`. The two controls use the same body with
+`(Integer | String)?` and `Integer`. The original `Lib::Gone#size` and
+the alias control's `Lib::Other#size` return `Integer`.
+
+| Setup | Resolved receiver before → after | Expression type before → after | New error on `read` |
+| --- | --- | --- | --- |
+| Wildcard, global size returns String | `::Lib::Gone?` → `::Gone?` | `Integer?` → `String?` | Yes |
+| Wildcard, global size returns Integer | `::Lib::Gone?` → `::Gone?` | `Integer?` → `Integer?` | No |
+| Alias after wildcard | `::Lib::Other?` → `::Lib::Other?` | `Integer?` → `Integer?` | No |
+
+All six signatures passed `rbs validate` on 4.2.0. Steep 2.1.0 and
+Scarp 0.1.0 matched the Lean decisions for all 18 bodies. The wider
+control always passed. The non-nullable control always received
+`Ruby::MethodBodyTypeMismatch`, including before the edit. Nil was
+already possible. Only the first setup introduced a new diagnostic.
+
+[The regression test](test/method/use_client.rb) runs the same `read`
+body in CRuby with explicit providers of the selected class and with
+nil. Editing a signature by itself does not change a runtime object.
+The String provider returned `"seven"`, making a subsequent
+`result&.bit_length` raise `NoMethodError`. An Integer provider can
+return the same 7 as the original or a different 11. Both satisfy the
+type requirement. Nil skipped both calls. These 13 observations check
+particular providers and inputs.
+
+[UseClient.check_iff](Rbs/UseClient.lean) requires a declared target,
+a supplied method contract at that path, and a consumer accepting nil
+and every scalar result allowed by that contract.
+`UseClient.preserves_iff` reduces preservation of **all** previous
+result requirements to one inclusion in the original nullable result.
+The selected owners may differ. The [examples](test/UseClient.lean)
+separate missing lookup evidence from widening a consumer.
+
+The adapter reads resolved return types and owners with DefinitionBuilder
+and predicts each diagnostic with the single-field inclusion checker.
+Generated Lean examples check the predictions against the imported
+paths and method tables. The proof assumes that the receiver can be
+nil and that lookup and non-nil returns follow the supplied contracts.
+It covers the normal return values of this one expression. The parser,
+method lookup, provider choice, effects and exceptions are outside it.
+
+```sh
+lake build
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/use_client.rb
+bundle exec ruby test/method/use_client.rb
+```
+
+Add `--lean` to the first Ruby command to print the generated examples.

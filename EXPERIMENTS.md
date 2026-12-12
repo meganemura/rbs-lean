@@ -1173,3 +1173,23 @@ The shared refactoring cases now include a shadowed explicit import
 and simultaneous failures. The next experiment follows a changed
 target into a concrete consumer where the selected class can differ
 without changing the method's scalar return.
+
+## Fifty-sixth review • 2026-12-12
+
+[Following a changed receiver](SORTER_USES.md#following-the-result-into-a-client)
+showed why the observed consequence depends on the caller. Every
+signature validated. Of 18 decisions for `input.value&.size`, Steep
+and Scarp agreed with Lean on all of them. Changing the expression
+type from `Integer?` to `String?` broke the narrow nullable return.
+The union still worked, and the strict return already failed on nil.
+
+Lean also shows how to check all previous result requirements with
+one inclusion. The method table and the nullable receiver contract
+are inputs. CRuby ran 13 examples with supplied providers. The
+subsequent `bit_length` call failed for a string. An Integer result
+could remain 7 or change to 11 while satisfying the same contract.
+
+A separate refactoring probe found a deleted type in a method type
+parameter bound. The ordinary method-type traversal returned only
+`X?`. Check extraction coverage for these references next, separately
+from their effects on callers.

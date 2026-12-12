@@ -8,6 +8,7 @@ import Rbs.SorterAliases
 import Rbs.SorterVisibility
 import Rbs.SorterUses
 import Rbs.UseMap
+import Rbs.UseClient
 import Rbs.SourcePosition
 
 open Lean
@@ -91,6 +92,7 @@ run_cmd do
                  ``Rbs.UseMap.last_match, ``Rbs.UseMap.final_alias,
                  ``Rbs.UseMap.target_iff, ``Rbs.UseMap.acceptable_iff,
                  ``Rbs.UseMap.checked_iff, ``Rbs.UseMap.dangling_iff, ``Rbs.UseMap.afterChecks_iff,
+                 ``Rbs.UseClient.result_iff, ``Rbs.UseClient.check_iff, ``Rbs.UseClient.preserves_iff,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

@@ -9,29 +9,31 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Validation accepted a wildcard switching the reader
-to a different existing class. Comparing the selected declaration catches
-that switch. The effect on a specific consumer still depends on what the
-consumer reads from the new class.
+**What changed.** For a fixed nullable reader, prediction matched
+both checkers. A new refactoring case shows a reference that a method
+type traversal can skip. After deleting `Lib::Gone`, the type parameter
+in `[X < Lib::Gone] () -> X?` still names it while `each_type` yields
+only `X?`.
 
-**Next action.** Follow a nullable return through the concrete expression
-`input.value&.size`. Compare a competing class with a compatible size
-result to one whose result violates the consumer's declared return.
-Keep both class lookups and the caller's type visible.
+**Next action.** Compare type parameter upper bounds, lower bounds and
+defaults in method and class declarations where the grammar permits
+them. Separate parser support from actual traversal. For the shared
+method example, compare absolute and relative paths before and after
+deletion.
 
-**Claim and risk.** Changing a selected declaration need not change the
-return type of this expression. Under method lookup and result-domain
-assumptions, check inclusion in the required consumer domain including
-nil. Preserve the distinction between the stronger stable-reference
-policy and this single use.
+**Claim and risk.** A check of surviving references depends on the
+completeness of its inventory. A signature may still reference a
+deleted declaration when type checking a body or call reports no error.
+An unsupported syntactic form cannot count as a clean check.
 
-**Exit test.** Compare original and edited environments, validation,
-resolved method types, Lean inclusion and actual Steep and Scarp
-diagnostics. Include a changed target that keeps the client well typed,
-a changed result that breaks it, and the nil return case.
+**Exit test.** Compare parsed and resolved parameters, ordinary type
+traversals, validation and both checker diagnostics. Include a real
+call site and a direct missing-type control. State which observations
+are version-specific and which assumptions Lean needs for coverage.
 
-**Then decide.** Use any gap between the conditional prediction and
-checker behavior to choose the next observable assumption.
+**Then decide.** Follow the first gap between the reference inventory
+and diagnostics. Share the minimized reproducer and extraction rules
+with the refactoring experiment.
 
 ## Parallel experiment on mutable tuples
 

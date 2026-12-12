@@ -74,3 +74,4 @@ ruby -S bundle exec ruby script/compare_arrays.rb
 )
 ruby -S bundle exec ruby test/method/use_map.rb
 ruby -S bundle exec ruby test/method/validate_use.rb
+ruby -S bundle exec ruby test/method/use_client.rb

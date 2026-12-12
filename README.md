@@ -1130,6 +1130,12 @@ version only 3 kept both the selected declaration and valid explicit
 imports. The experiment checks the original clauses too, including a
 binding hidden by a later alias.
 
+[A client reading `input.value&.size`](SORTER_USES.md#following-the-result-into-a-client)
+expects `Integer?`. When the receiver switched classes, Steep and Scarp
+reported a new error only for the change to `String?`. All 18 checks
+matched Lean, including a wider consumer and a control that rejects nil.
+With an unchanged `Integer?` type, CRuby returned either 7 or 11.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before
