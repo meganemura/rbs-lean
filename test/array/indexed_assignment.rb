@@ -246,3 +246,61 @@ converted = "(Integer) { (String) -> Symbol } -> String"
 expected_rebinding = [[converted, true, true], [converted, true, true], [converted, false, false]]
 abort rebound_results.inspect unless rebound_results == expected_rebinding
 puts "Verified Steep's method type cache with its block, warm hits, and an injected cache rebinding."
+
+resolver = RBS::Resolver::TypeNameResolver
+resolver_source = File.read(resolver.instance_method(:try_cache).source_location.first)
+resolver_updated = resolver_source.sub("cache[context] ||= {}", <<~RUBY.chomp)
+  begin
+          context_table = cache
+          context_key = context
+          context_table[context_key] || (context_table[context_key] = {})
+        end
+RUBY
+resolver_selector = IndexedAssignment::RESOLVER_SITE
+resolver_proof = IndexedAssignment.render(resolver_source, resolver_updated, resolver_selector)
+ArithmeticCertificate.replay(resolver_proof)
+
+[
+  resolver_updated.sub("inner = begin", "inner = (begin").sub("    inner.fetch", ").dup\n    inner.fetch"),
+  resolver_updated.sub("inner.fetch(type_name)", "inner.fetch(context)"),
+  resolver_updated.sub("context_key = context", "context_key = type_name")
+].each do |mutant|
+  abort "mutation did not change resolver input" if mutant == resolver_updated
+  IndexedAssignment.render(resolver_source, mutant, resolver_selector)
+  abort "accepted a changed resolver"
+rescue ArgumentError
+  next
+end
+
+traced_resolver = Class.new(resolver) do
+  attr_reader :cache_calls
+
+  def initialize
+    super(Set.new, {})
+    @cache_calls = 0
+  end
+
+  def cache
+    @cache_calls += 1
+    super
+  end
+end
+resolver_method = Prism.parse(resolver_updated).value.breadth_first_search do |node|
+  node.is_a?(Prism::DefNode) && node.name == :try_cache
+end
+resolver_variant = Class.new(traced_resolver) { class_eval(resolver_method.slice, __FILE__) }
+resolver_results = [traced_resolver, resolver_variant].map do |klass|
+  instance = klass.new
+  missed = []
+  values = [[:missing, :ctx], [:missing, :ctx], [:found, :ctx], [:found, :other]].map do |name, context|
+    instance.try_cache(name, context) do
+      missed << [name, context]
+      name == :missing ? nil : :resolved
+    end
+  end
+  [values, missed, instance.cache_calls, instance.cache]
+end
+expected_cache = { ctx: { missing: nil, found: :resolved }, other: { found: :resolved } }
+expected = [[nil, nil, :resolved, :resolved], [[:missing, :ctx], [:found, :ctx], [:found, :other]], 4, expected_cache]
+abort resolver_results.inspect unless resolver_results == [expected, expected]
+puts "Verified that RBS resolves through the same inner Hash, including a cached nil."

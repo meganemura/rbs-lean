@@ -7,6 +7,7 @@ module IndexedAssignment
 
   ANCESTOR_SITE = "RBS::AncestorGraph#register"
   FACTORY_SITE = "Steep::AST::Types::Factory#method_type"
+  RESOLVER_SITE = "RBS::Resolver::TypeNameResolver#try_cache"
 
   def statements(source, selector)
     owner, name = Reader.selector(selector)
@@ -118,14 +119,7 @@ module IndexedAssignment
     require_installed_source(before, "rbs", "4.2.0", "lib/rbs/ancestor_graph.rb")
     original = graph_receiver(before)
     edited = graph_receiver(after)
-    unless original.is_a?(Prism::IndexOrWriteNode) && original.slice == "parents[child] ||= Set[]" &&
-           edited.is_a?(Prism::BeginNode) && edited.statements.is_a?(Prism::StatementsNode) &&
-           !edited.rescue_clause && !edited.else_clause && !edited.ensure_clause &&
-           outside(before, original) == outside(after, edited)
-      raise ArgumentError, "expected a begin expression replacing just the parent cache assignment"
-    end
-    index = Reader.only(original.arguments&.arguments, "child key")
-    expansion(before, edited.statements.body, original.receiver, index, original.value)
+    validate_begin(before, after, original, edited, "parents[child] ||= Set[]")
   end
 
   def validate_factory(before, after)
@@ -143,18 +137,39 @@ module IndexedAssignment
     expansion(before, edited.body, assign.receiver, key, assign.value)
   end
 
+  def validate_begin(before, after, original, edited, expected)
+    unless original.is_a?(Prism::IndexOrWriteNode) && original.slice == expected &&
+           edited.is_a?(Prism::BeginNode) && edited.statements.is_a?(Prism::StatementsNode) &&
+           !edited.rescue_clause && !edited.else_clause && !edited.ensure_clause &&
+           outside(before, original) == outside(after, edited)
+      raise ArgumentError, "expected a begin expression replacing just the cache assignment"
+    end
+    key = Reader.only(original.arguments&.arguments, "cache key")
+    expansion(before, edited.statements.body, original.receiver, key, original.value)
+  end
+
+  def validate_resolver(before, after)
+    require_installed_source(before, "rbs", "4.2.0", "lib/rbs/resolver/type_name_resolver.rb")
+    original, edited = [before, after].map { pinned_body(_1, :try_cache).body.first }
+    unless [original, edited].all? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == :inner && _1.depth.zero? }
+      raise ArgumentError, "expected the cache result to be assigned to inner"
+    end
+    validate_begin(before, after, original.value, edited.value, "cache[context] ||= {}")
+  end
+
   def render(before, after, selector)
-    graph = selector == ANCESTOR_SITE
     case selector
     when ANCESTOR_SITE then validate_graph(before, after)
     when FACTORY_SITE then validate_factory(before, after)
+    when RESOLVER_SITE then validate_resolver(before, after)
     else validate(before, after, selector)
     end
-    theorem = if graph
+    theorem = if [ANCESTOR_SITE, RESOLVER_SITE].include?(selector)
+      continuation = selector == ANCESTOR_SITE ? "append" : "lookup"
       <<~LEAN
-        theorem preserves (op : Operations σ ε ρ α ι) (append : α → Run σ ε β) (state : σ) :
-            followedBy (cached op) append state = followedBy (original op) append state :=
-          continued_preserves op append state
+        theorem preserves (op : Operations σ ε ρ α ι) (#{continuation} : α → Run σ ε β) (state : σ) :
+            followedBy (cached op) #{continuation} state = followedBy (original op) #{continuation} state :=
+          continued_preserves op #{continuation} state
       LEAN
     else
       <<~LEAN
@@ -189,7 +204,8 @@ module IndexedAssignment
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      scope = { ANCESTOR_SITE => "ancestor_graph_append", FACTORY_SITE => "method_type_cache" }
+      scope = { ANCESTOR_SITE => "ancestor_graph_append", FACTORY_SITE => "method_type_cache",
+                RESOLVER_SITE => "type_name_cache" }
         .fetch(selector, "indexed_assignment")
       puts JSON.generate(status: "verified", scope:, sha256: Digest::SHA256.hexdigest(proof))
     else

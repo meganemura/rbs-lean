@@ -190,6 +190,13 @@ Moving the receiver read after the calculation writes to the new Hash.
 The verifier rejects that edit. This experiment injects the rebinding
 in a subclass to test the rewrite's behavior under callbacks.
 
-Next compare other read–modify–write forms against this evaluation
-model. In particular, test `&&=` on truthy and falsey entries before
-extending the source adapter.
+The Prism scan found no indexed `&&=` or other indexed operator
+assignments in the pinned RBS and Steep library sources. It did find
+11 places where the result of indexed `||=` is assigned to a local.
+RBS's `TypeNameResolver#try_cache`, called by `resolve`, assigns the
+initialization result to `inner` and uses that same Hash to look up the
+type name. The adapter verifies an expansion inside the assignment to
+`inner`, with the subsequent `fetch` and its block unchanged.
+The CRuby replay checks two contexts and a cached nil result.
+Duplicating the inner Hash, changing the fetch key or changing the
+context used to select the Hash is rejected.
