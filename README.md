@@ -1142,6 +1142,12 @@ Validation and both checkers passed even with the missing bound and
 a call to the method. Lean characterizes which references a scan must
 include to establish existence for any declaration inventory.
 
+[Nested bounds](TYPE_BOUNDS.md#nested-occurrences-in-a-bound) contained
+14 occurrences of the deleted name. Checking only root names found one.
+Recursive traversal found all 14 on both RBS versions. Comparing name
+spans also caught a duplicated Proc argument that masked a missing self
+reference while preserving the counts of each name.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

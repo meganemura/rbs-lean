@@ -1213,3 +1213,23 @@ required keys. The probe checks direct class names and distinguishes
 path coverage from location coverage for edits. The refactoring
 experiment uses the same upper-bound case. Next, investigate a name
 nested inside a type parameter root.
+
+## Fifty-eighth review • 2026-12-12
+
+[Recursive bound traversal](TYPE_BOUNDS.md#nested-occurrences-in-a-bound)
+found all fourteen occurrences of `Lib::Gone` in eight expressions.
+Only one was a root name. Both pinned versions returned nil from
+`upper_bound` for five shapes, while `upper_bound_type` retained all
+eight roots. Four installed core controls distinguished type variables
+and literals from named references.
+
+Proc traversal reported the return before self. Lean compared complete
+site occurrences up to permutation and rejected both a missing site
+and a duplicate that kept the name counts unchanged. Every target
+occurrence resolved before deletion and was unresolved afterwards.
+The proof assumes the projected tree and the independent span inventory.
+
+Variables need their own binding check. A preliminary probe of
+`TypeParam.rename` changed a nested `Array[A]` to `Array[P]` but left
+a direct `A` untouched. Investigate class reopening and generated
+constructor signatures next.

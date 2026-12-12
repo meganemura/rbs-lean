@@ -123,3 +123,66 @@ BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/type_bounds.rb --rbs
 With either bundle, `bundle exec ruby script/type_bounds.rb` prints
 the per-file projections and results. Add `--lean` to print the closed
 examples for replay.
+
+## Nested occurrences in a bound
+
+A parameter root may itself be a name, contain several names, or contain
+none. The [recursive probe](script/bound_tree.rb) checks eight upper
+bounds in `[X < …] () -> X?` against RBS 4.2.0 and 4.3.0. Each form
+is parsed with a preceding emoji so that byte offsets and character
+offsets differ. A fixture builder records the character range of each
+named fragment before RBS sees the text.
+
+| Upper bound | `upper_bound` returns a type | Named root | Occurrences of `Lib::Gone` |
+| --- | --- | --- | ---: |
+| `Lib::Gone` | Yes | Lib::Gone | 1 |
+| `Lib::Gone?` | No | — | 1 |
+| `(String \| Lib::Gone)` | No | — | 1 |
+| `Array[Lib::Gone]` | Yes | Array | 1 |
+| `Hash[Lib::Gone, Array[Lib::Gone?]]` | Yes | Hash | 2 |
+| `[Lib::Gone, Lib::Gone?]` | No | — | 2 |
+| `{ one: Lib::Gone, two: ^(Lib::Gone) -> Lib::Gone }` | No | — | 3 |
+| `^(Lib::Gone, String) [self: Lib::Gone] -> Lib::Gone` | No | — | 3 |
+
+`upper_bound_type` and `MethodType#map_type_bound` supplied the same
+root object in every case. Looking for the target name only at the
+root found one of fourteen occurrences. Visiting the current node
+and recursively visiting its `each_type` children found all fourteen.
+With the declaration present each resolved to `::Lib::Gone`. Removing
+the declaration left every occurrence at the same site with its
+unresolved relative spelling.
+
+In the Proc case, traversal visits the arguments, return type and
+then the self binding. Source order puts self before the return.
+A site in one fixture consists of its name and the start and
+exclusive end of `location[:name]` in characters. For applications
+this range excludes the type arguments. Replacing the self site
+with a duplicate of the first argument keeps even the count of each
+name the same. Comparing the complete sites rejects the replacement.
+
+Four controls come from the installed RBS core. `Array.try_convert`
+has an `Array[U]` bound and two `Array#[]=` overloads have
+`_ToAry[E]` bounds. The roots name a class or interface. The children
+`U` and `E` are type variables. The default for `R` in
+`RBS::Ops::_Compare` is `(-1 | 0 | 1)?`, with three literals and no
+named sites. These controls check the distinction between variable,
+literal and named nodes.
+
+[BoundTree.exactSites_iff](Rbs/BoundTree.lean) proves that walking
+the supplied forest gives a permutation of the required sites exactly
+when every site's multiplicity matches. `sufficient` transfers this
+to the earlier existence check after projecting each site to a path.
+The [test](test/method/bound_tree.rb) regenerates Lean examples from the
+twelve trees and checks two negative controls. RBS parsing, construction
+of the trees and expected spans, and real name lookup are outside the
+proof. Each comparison concerns one source snapshot. Edits that move
+positions require a separate correspondence between old and new sites.
+
+```sh
+lake build Rbs.BoundTree
+BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby test/method/bound_tree.rb
+BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/bound_tree.rb
+```
+
+With either bundle, run `bundle exec ruby script/bound_tree.rb` for
+the observed trees and spans, or add `--lean` to print the examples.

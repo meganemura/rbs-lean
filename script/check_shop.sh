@@ -24,3 +24,4 @@ BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/use_map.rb
 BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/validate_use.rb
 BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/type_bounds.rb --rbs-only
 BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/use_self_type.rb
+BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/bound_tree.rb

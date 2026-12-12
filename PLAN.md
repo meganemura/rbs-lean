@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Type parameter roots exposed five kinds of references
-that ordinary method traversal skipped. A separate parser probe showed
-that `upper_bound` can be nil on a union while `upper_bound_type` still
-contains the whole expression. A root can have nested references.
+**What changed.** Recursion recovered fourteen nested class references.
+Variable nodes were deliberately excluded from class lookup. A separate
+probe of parameter renaming found the converse risk. A direct variable
+at the root of a bound can remain at its old name even when nested
+variables are updated.
 
-**Next action.** Check recursive coverage within compound parameter
-types. Compare the bound accessors, direct roots and descendants. Include
-the shared deletion case under a union, an optional and an array.
-Use actual bundled generic signatures as controls for type variables
-and literal defaults.
+**Next action.** Compare positional binding before and after renaming
+`[A, B < A]` to use `P, Q`. Exercise direct variables, type applications
+and optional types. Verify upper bounds, lower bounds and class defaults
+where supported. Check reopening a class with fresh parameter names and
+inspect the signature built for `.new` from a shadowing initializer.
 
-**Claim and risk.** A complete list of roots does not ensure coverage
-of all named descendants. Counting only distinct paths also loses
-repeated locations. State which tree representation and source spans
-are trusted and which parts of the walk Lean can justify.
+**Claim and risk.** A stale root variable may become unbound or select
+the wrong owner. Compare binder positions and distinguish class and
+method parameters. A valid spelling alone cannot establish identity.
 
-**Exit test.** Identify each expected occurrence independently of the
-candidate traversal. Detect a missed child and a repeated path with
-one missing occurrence. Confirm that type variables and literals alone
-do not require class declarations. Compare both pinned RBS versions.
+**Exit test.** Compare both installed versions and an isolated local
+alternative that substitutes from the root. Include a changed binder
+as a negative control. Keep the experiments separate from edits to the
+installed gem and from upstream reporting.
 
-**Then decide.** Use the first unsupported shape or discrepant traversal
-to select a realistic edit and a concrete negative control.
+**Then decide.** Follow the first affected caller or remaining mismatch
+between the binder model and the observed signatures.
 
 ## Parallel experiment on mutable tuples
 
