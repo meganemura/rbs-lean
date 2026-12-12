@@ -123,6 +123,22 @@ The job compares the stored signatures with fresh facts. Static checks
 use the regenerated shop tree and the Rails test stub. Only the live
 run boots Rails.
 
+## Check coverage across the shop
+
+The job also compares each of the 39 persisted attributes in six
+models with the same `String` parameter. The [expected results](test/reader/shop.json)
+record a fit, a counterexample, or the reason for missing evidence.
+Both snapshots agree on 19 supported readers. Five fit the parameter.
+Six can return nil and eight admit the integer 0. The remaining 20
+readers have unsupported nominal types or lack a recovered read type.
+This is a comparison against a hypothetical consumer for each reader.
+
+Use `test/reader/coverage.rb SHOP_ROOT` under the observation bundle for
+the full report. Add `--check` before the root to reproduce CI. In a
+temporary copy, swapping nullability between `Customer#name` and
+`Customer#email` in both the facts and generated RBS kept every count
+unchanged. The check identified both readers individually.
+
 ## When the argument moves into a local
 
 The same job runs [a separate overload experiment](test/method/local_edits.rb)

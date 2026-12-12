@@ -11,6 +11,7 @@ cmp lean-toolchain "$tydy/verification/rename/lean-toolchain"
 lake build
 (cd "$tydy/verification/rename" && lake build)
 BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/enum/check.rb "$railscan"
+BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/reader/coverage.rb --check "$railscan/test/fixture/shop"
 ruby script/reader_split_demo.rb "$railscan" "$tydy"
 ruby script/reader_split_demo.rb --live "$railscan" "$tydy"
 BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/local_edits.rb "$tydy"

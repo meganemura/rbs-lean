@@ -4,7 +4,8 @@
 # Restrict filenames to the simple model names used by this fixture.
 require_relative "../../script/reader"
 
-abort "Usage: ruby test/reader/coverage.rb SHOP_ROOT" unless ARGV.size == 1
+check = ARGV.shift if ARGV.first == "--check"
+abort "Usage: ruby test/reader/coverage.rb [--check] SHOP_ROOT" unless ARGV.size == 1
 root = ARGV.first
 facts = File.read(File.join(root, ".railscan/facts.json"), encoding: "UTF-8")
 consumer = File.read(File.join(__dir__, "consumer.rbs"), encoding: "UTF-8")
@@ -21,4 +22,29 @@ results = models.flat_map do |model|
     { reader:, status: "unsupported", reason: e.message }
   end
 end
-puts JSON.pretty_generate(counts: results.map { _1.fetch(:status) }.tally, results:)
+counts = results.map { _1.fetch(:status) }.tally
+unless check
+  puts JSON.pretty_generate(counts:, results:)
+  exit
+end
+
+# Compare each named reader. A loss of coverage on one model must not
+# be hidden by a gain on a different one, even when the totals agree.
+actual = results.to_h do |row|
+  outcome = case row.fetch(:status)
+            when "compatible" then "compatible"
+            when "incompatible"
+              { "counterexample" => row.fetch(:checks).fetch(:reader_to_parameter).fetch(:counterexample) }
+            when "unsupported" then { "unsupported" => row.fetch(:reason) }
+            else abort "unexpected reader contract: #{row.inspect}"
+            end
+  [row.fetch(:reader), outcome]
+end
+abort "duplicate reader" unless actual.size == results.size
+expected = JSON.parse(File.read(File.join(__dir__, "shop.json")), object_class: Reader::UniqueKeys)
+changes = (expected.keys | actual.keys).reject { |name| expected[name] == actual[name] }
+changes.each do |name|
+  warn "#{name}: expected #{expected[name].inspect}, got #{actual[name].inspect}"
+end
+abort "shop reader outcomes changed" unless changes.empty?
+puts JSON.generate(readers: actual.size, counts:)
