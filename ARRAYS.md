@@ -40,3 +40,21 @@ These are differences between checking a call and guaranteeing the
 postcondition of an alias. The experiment does not attribute them to
 an implementation bug. The eight types are a selected corpus, not an
 estimate of production risk.
+
+## A length guard before the write
+
+`Scores#update_if_nonempty` returns early when `xs.length < 1`.
+At `xs[1] = 1`, the remaining arrays therefore have length at least one
+if nothing changes the array between the guard and the store. Both
+the append and overwrite cases preserve `Array[Integer]`.
+
+`GenericArray.guardedStoreSafe_iff` connects the executable predicate to
+preservation for every initial array at or above the given minimum and
+every admissible written value. If the minimum is below the index, an
+array of exactly the minimum length makes the nil obligation necessary.
+Either way, the written value must still fit the source element type.
+The Lean predicate takes the minimum as input. Extracting and checking
+that fact from arbitrary Ruby control flow remains open.
+The next experiment is to extract this early return and check where its
+fact expires. Use an intervening `xs.clear` as a counterexample before
+supporting additional guard syntax.

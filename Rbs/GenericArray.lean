@@ -126,4 +126,46 @@ theorem witness_none_iff (mode : Access) (a b : Domain) :
         obtain ⟨_, ne, ha, _, hv, fail⟩ := bad
         exact False.elim (fail (spec.2 ne _ ha _ hv))
 
+/-- A length fact at the write site can eliminate the nil-padding obligation. -/
+def GuardedStore (minimum index : Nat) (a b : Domain) :=
+  ∀ xs : Values, minimum ≤ xs.length → Fits a xs →
+    ∀ v, Reader.Accepts b v → Fits a (store xs index v)
+
+theorem guardedStore_iff (minimum index : Nat) (a b : Domain) :
+    GuardedStore minimum index a b ↔
+      miss b a = none ∧ (minimum < index → Reader.Accepts a .nilValue) := by
+  constructor
+  · intro safe
+    let xs : Values := List.replicate minimum (sample a)
+    have len : xs.length = minimum := by simp [xs]
+    have fits : Fits a xs := by
+      intro x hx
+      have eq : x = sample a := (List.mem_replicate.mp hx).2
+      simpa [eq] using sample_ok a
+    have atMinimum v (hv : Reader.Accepts b v) :=
+      (store_iff fits index v).mp (safe xs (by simp [len]) fits v hv)
+    refine ⟨(miss_none ..).mpr (fun v hv => (atMinimum v hv).1), ?_⟩
+    intro gap
+    exact (atMinimum (sample b) (sample_ok b)).2 (by rwa [len])
+  · rintro ⟨writes, nilOk⟩ xs lower fits v hv
+    exact (store_iff fits index v).mpr
+      ⟨(miss_none ..).mp writes v hv, fun gap => nilOk (Nat.lt_of_le_of_lt lower gap)⟩
+
+def guardedStoreSafe (minimum index : Nat) (a b : Domain) : Bool :=
+  (miss b a).isNone && (decide (index ≤ minimum) || a.nullable)
+
+theorem guardedStoreSafe_iff (minimum index : Nat) (a b : Domain) :
+    guardedStoreSafe minimum index a b = true ↔ GuardedStore minimum index a b := by
+  rw [guardedStore_iff]
+  simp only [guardedStoreSafe, Bool.and_eq_true, Option.isNone_iff_eq_none,
+    Bool.or_eq_true, decide_eq_true_eq, Reader.Accepts]
+  constructor
+  · rintro ⟨writes, lower | nilOk⟩
+    · exact ⟨writes, fun gap => False.elim (Nat.not_lt_of_ge lower gap)⟩
+    · exact ⟨writes, fun _ => nilOk⟩
+  · rintro ⟨writes, pads⟩
+    by_cases lower : index ≤ minimum
+    · exact ⟨writes, .inl lower⟩
+    · exact ⟨writes, .inr (pads (by omega))⟩
+
 end Rbs.GenericArray

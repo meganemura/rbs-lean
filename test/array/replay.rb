@@ -17,6 +17,10 @@ zero, one = GenericArray.check([0, 1].map { req.merge(id: _1.to_s, index: _1) })
 abort unless zero.fetch("ok") && one.fetch("failed") == ["gap"]
 empty = one.fetch("witness").fetch("before")
 abort unless empty == [] && Scores.new.update([2]) == 2
+guarded = Scores.new
+[[[], 0, []], [[2], 2, [2, 1]], [[2, 3], 2, [2, 1]]].each do |before, result, after|
+  abort unless guarded.update_if_nonempty(before) == result && before == after
+end
 begin
   Scores.new.update(empty)
   abort "expected an exception after padding"

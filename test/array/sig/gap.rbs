@@ -1,3 +1,4 @@
 class Scores
   def update: (Array[Integer]) -> Integer
+  def update_if_nonempty: (Array[Integer]) -> Integer
 end

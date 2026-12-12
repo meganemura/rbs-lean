@@ -43,6 +43,7 @@ run_cmd do
                  ``Rbs.Origins.relay_iff,
                  ``Rbs.GenericArray.store_iff, ``Rbs.GenericArray.read_iff,
                  ``Rbs.GenericArray.witness_none_iff, ``Rbs.GenericArray.witness_valid,
+                 ``Rbs.GenericArray.guardedStore_iff, ``Rbs.GenericArray.guardedStoreSafe_iff,
                  ``Rbs.Tuple.same_cleanup, ``Rbs.Tuple.frozen_exit,
                  ``Rbs.Tuple.same_consumer, ``Rbs.Tuple.bypass_consumer, ``Rbs.Tuple.consumer_raised,
                  ``Rbs.Tuple.unwind_iff, ``Rbs.Tuple.restored_slot, ``Rbs.Tuple.restore_contract,
