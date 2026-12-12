@@ -395,3 +395,38 @@ rescue ArgumentError
   next
 end
 puts "Matched restored slots, pending exceptions and delivered arguments. Rejected eight unsupported cleanups."
+
+# The consumer already holds a reference to the array. It changes both
+# slots before returning or throwing, and records an external effect.
+def observe_callback(code, value, raises)
+  scope = Module.new
+  scope.module_eval(code)
+  items = ["a", "b"]
+  events = []
+  sink = Object.new
+  failure = RuntimeError.new("consumer")
+  sink.define_singleton_method(:accept) do |argument|
+    events << [items.dup, argument]
+    items[0] = "temporary"
+    items[1] = "persistent"
+    raise failure if raises
+    :returned
+  end
+  outcome = begin
+    scope::Basket.new.publish(sink, items, value)
+  rescue RuntimeError => e
+    raise unless e.equal?(failure)
+    :consumer_error
+  rescue ArgumentError
+    :guard_error
+  end
+  [items, events, outcome]
+end
+[protected_body, renamed, delayed].product([false, true]).each do |body, raises|
+  nil_case = observe_callback(body, nil, raises)
+  abort nil_case.inspect unless nil_case == [["a", nil], [], :guard_error]
+  actual = observe_callback(body, "c", raises)
+  expected = [["a", "persistent"], [[["c", "c"], "c"]], raises ? :consumer_error : :returned]
+  abort actual.inspect unless actual == expected
+end
+puts "Checked twelve callback executions with mutation, successful return, guard bypass and exception identity."

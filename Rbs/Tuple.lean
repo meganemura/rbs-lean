@@ -628,4 +628,48 @@ theorem restore_contract {a : Shape} {xs ys : Values} {i : Nat} {d : Domain}
   rw [hx]
   exact (set_iff pending slot x).mpr ok
 
+/-- The consumer may mutate the shared array and external state and
+    either return or raise. A guard error bypasses the consumer. -/
+abbrev Consumer (α σ ε β : Type) :=
+  List (Option α) → Option α → σ → List (Option α) × σ × Except ε β
+
+def pendingConsumer (g : Guarded) (xs : List (Option α)) (v : Option α)
+    (send : Consumer α σ ε β) (s : σ) :
+    List (Option α) × σ × Except (Option ε) β :=
+  let (_, ys, result) := guardedRun g xs v
+  match result with
+  | .error _ => (ys, s, .error none)
+  | .ok arg =>
+    let (zs, t, outcome) := send ys (arg.getD none) s
+    (zs, t, match outcome with
+      | .ok b => .ok b
+      | .error e => .error (some e))
+
+def withConsumer (g : Guarded) (slot : Nat) (xs : List (Option α)) (v : Option α)
+    (send : Consumer α σ ε β) (s : σ) :=
+  let (ys, t, outcome) := pendingConsumer g xs v send s
+  (ys.set slot (xs[slot]?.getD none), t, outcome)
+
+theorem same_consumer {a b : Guarded} {i j : Nat} {n : Nat} {nullable : Bool}
+    (ok : guardFailure n nullable a b = none) (same : i = j)
+    (xs : List (Option α)) (len : xs.length = n) (v : Option α) (allowed : v = none → nullable = true)
+    (send : Consumer α σ ε β) (s : σ) :
+    withConsumer a i xs v send s = withConsumer b j xs v send s := by
+  have h := (guardFailure_iff ..).mp ok α xs len v allowed
+  simp only [withConsumer, pendingConsumer, h, same]
+
+theorem bypass_consumer (a : Guarded) (xs : List (Option α))
+    (send : Consumer α σ ε β) (s : σ) :
+    pendingConsumer a xs none send s = (commit xs a.prefixWrites none, s, .error none) := rfl
+
+theorem consumer_raised {a : Guarded} {slot : Nat} {xs : List (Option α)}
+    {v : α} {send : Consumer α σ ε β} {s t : σ} {ys : List (Option α)} {e : ε}
+    (raised : send (commit xs a.normal.writes (some v))
+      ((commit xs a.normal.writes (some v))[a.normal.read]?.getD none) s = (ys, t, .error e))
+    (bound : slot < ys.length) :
+    withConsumer a slot xs (some v) send s =
+      (ys.set slot (xs[slot]?.getD none), t, .error (some e)) ∧
+    (withConsumer a slot xs (some v) send s).1[slot]? = some (xs[slot]?.getD none) := by
+  simp [withConsumer, pendingConsumer, guardedRun, trace, deliver, raised, List.getElem?_set_self bound]
+
 end Rbs.Tuple

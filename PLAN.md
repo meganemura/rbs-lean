@@ -62,9 +62,10 @@ the writes completed before ArgumentError while preserving normal
 execution. The checker now compares those paths when nil is reachable.
 A caller restoring a slot in ensure produced identical final arrays
 despite different write histories. We now check the pending state and
-restoration event as well. Next handle a consumer that raises before
-cleanup. A delivery is only an input to the consumer, and presently
-the model assumes it returns normally without changing the array.
+restoration event as well. A common consumer can now mutate shared
+state and raise. The equality proof still assumes cleanup completes.
+Next check callbacks that freeze the array before returning or raising.
+An exception from cleanup can replace a pending callback exception.
 
 ## Route to a usable checker
 

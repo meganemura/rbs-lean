@@ -412,6 +412,31 @@ mutation. On a successful call the consumer saw the temporary value
 before cleanup. Renaming the saved local preserved the observations.
 Eight unsupported variants were rejected.
 
-These claims assume the consumer completes without changing the array
-and cleanup succeeds. The verifier does not model arbitrary rescue or
-ensure code, a consumer exception, or an exception during restoration.
+The delivery model above stops at the consumer boundary. The following
+extension describes when its result also justifies the behavior across
+the callback. Both models assume cleanup succeeds.
+
+## A shared callback can return or raise
+
+`Tuple.same_consumer` extends the successful comparison in
+`--ensure` mode to an arbitrary **common** callback. It receives the
+same array state, element and external state in both runs. It can
+change the array through an existing reference, record side effects,
+return a result or raise. `bypass_consumer` proves that the guard
+failure skips the callback. `consumer_raised` proves that restoration
+preserves the pending consumer exception and the external state left
+by the callback, and restores the saved element if still in bounds.
+
+Twelve CRuby executions exercised the original writer, a local rename
+and the late guard. The callback changed both elements before either
+returning or raising a particular RuntimeError object. The first slot
+was restored, the other retained the callback's change, and the raised
+object kept its identity. Neither nil path invoked the callback.
+
+The tool checks receiver position and selector. It does not establish
+that two implementations of the callback coincide. The theorem assumes
+the same behavior given the same modeled inputs, including any relevant
+external state. Ruby applications must also keep the restoration index
+in bounds and the array writable. A callback can still violate an RBS
+contract. Equal effects do not imply those effects are safe. Arbitrary
+rescue clauses and failures in cleanup are outside the current check.
