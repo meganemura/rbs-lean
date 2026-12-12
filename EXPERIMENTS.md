@@ -887,3 +887,26 @@ unchanged and failed the Symbol check. Input conformance, value routing
 and return type compatibility are separate obligations. The reader
 theorem still assumes that the input type implies the result type.
 Check that premise using instantiated type arguments next.
+
+## Forty-second review • 2026-12-12
+
+[ConstructedReader](ENTRY_CONSTRUCTION.md#when-a-type-check-misses-the-wrong-object)
+connects direct keyword assignments with the instantiated types of
+SingleEntry's name and decl. Given an admitted source, equal actual type
+arguments guarantee result conformance for every interpretation of the
+types. Equality of the formal positions characterizes agreement across
+all instantiations. Correct object identity still requires routing the
+reader to its own keyword. The fixed context alias remains separate.
+
+The CLI passed 512 projections and rejected ten malformed requests.
+RBS::DefinitionBuilder agreed on the owner and types for 60 projections
+across six children, two readers and five variants. CRuby and RBS::Test
+checked 9,470 reads with admitted inputs. Changing the name result from
+N to D alone broke type agreement. Copying decl into name alone also
+broke identity. Changing both kept the wrong object and restored type
+agreement. The synthetic GlobalEntry[Symbol, Symbol] hid the changed
+formal position in the concrete types.
+
+RBS's own Class#update calls the constructor with values from supplied
+keywords or existing readers. The same type can describe an old field
+and its replacement. Trace that choice next, including explicit nil.

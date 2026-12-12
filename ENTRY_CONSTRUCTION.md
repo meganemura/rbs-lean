@@ -99,3 +99,85 @@ The result reports `failed: ["routing"]` and
 keyword yields `failed: ["keywords"]`. Malformed layouts, unknown fields,
 uninitialized reads and duplicate names are input errors. The command
 checks names and assignment order. It accepts no runtime type claims.
+
+## When a type check misses the wrong object
+
+The [combined check](Rbs/ConstructedReader.lean) traces a field to
+its source keyword before selecting a type argument. It compares
+the variable declared for **that source** with the variable declared
+for the reader. For example, after `@name = decl` the value came from
+the decl keyword. The input type to compare with the reader is D.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/constructed_reader.rb
+bundle exec ruby test/method/constructed_reader.rb
+```
+
+The [driver](script/constructed_reader.rb) creates private copies of
+the gem signatures and parses the original constructor or a single
+assignment change. It checks the inherited constructor and reader
+types against RBS::DefinitionBuilder. The [test](test/method/constructed_reader.rb)
+also executes the isolated class bodies, checks the input values and
+compares each observed object and result type with the prediction.
+
+For GlobalEntry the first four cases use `N = Symbol` and
+`D = AST::Declarations::Global`. Read the columns independently.
+
+| Case | Value assigned to @name | Reader type | Correct object | Concrete types equal | Same formal slot |
+| --- | --- | --- | --- | --- | --- |
+| Original | name | N | Yes | Yes | Yes |
+| Reader declaration changed | name | D | Yes | No | No |
+| Assignment changed | decl | N | No | No | No |
+| Both changed | decl | D | No | Yes | Yes |
+| Equal-type control | name | D | Yes | Yes | No |
+
+In the fourth case the reader returns a Global declaration and the
+new signature promises exactly that type. The object still came from
+the wrong keyword. In the last case both type arguments are Symbol.
+The control supplies two distinct symbols. The type change is invisible
+at this instantiation and matters for other argument lists.
+
+The five variants cover 60 generic reader projections across six
+subclasses and two readers. The runtime check observed 9,470 reads.
+For the equal-type control it replaced the 51 GlobalEntry samples
+with one synthetic instance whose two values satisfy the changed
+constructor contract. The fixed context alias stays outside the
+two-variable comparison.
+
+### Reading the result
+
+`--constructed-reader` takes one reader and its constructor projection.
+Here is the case where both declarations and assignments were changed.
+
+```json
+{"id":"GlobalEntry#name","owner":"SingleEntry","parent":"SingleEntry","formals":["N","D"],"arguments":["Symbol","Global"],"constructor":{"parameters":["name","decl"],"writes":[["@name","decl"],["@decl","decl"]],"readers":["name","decl"]},"reader":"name","inputs":{"name":"N","decl":"D"},"output":"D"}
+```
+
+The result reports `source: "decl"`, `same_type: true` and
+`failed: ["routing"]`. A `slot` failure means the actual source and
+the reader use different formal positions. The combined `ok` requires
+both correct routing and matching slots. Concrete equality is reported
+separately. The executable treats resolved type expressions as opaque
+values.
+
+### The precise guarantees
+
+* `from_source` and `identity_iff` characterize the object returned for
+  every keyword order and assignment of input values.
+* `transfer_iff` quantifies over all interpretations of the actual type
+  arguments as predicates on values. Under **every** interpretation,
+  conformance of the source value implies conformance of the returned
+  value exactly when the selected type arguments are equal. For one
+  particular interpretation, subtyping can allow additional cases.
+* `all_arguments_iff` proves equality at every instantiation of the
+  same arity exactly when the selected formal positions coincide.
+* `reader_sound` combines these results. Given correct routing,
+  matching slots and a conforming source input, the immediate reader
+  returns that exact object and satisfies the declared result predicate.
+
+This last statement replaces a general compatibility assumption with
+a proved sufficient condition for these two generic readers. It retains
+the input conformance premise. The tests use RBS::Test for the
+particular Ruby interpretation. Lean does not verify RBS::Test, the
+parsers or the consistency of arbitrary external RBS environments.

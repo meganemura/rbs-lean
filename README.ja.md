@@ -904,6 +904,12 @@ BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_e
 `name` が別のオブジェクトを返します。Lean で代入を辿り、全 6 通りの順序で
 入力の型、オブジェクトの同一性、返り値の型を個別に照合しました。
 
+代入を `@name = decl`、シグネチャを `name: D` に同時に変更すると、
+返り値の型は合いますが、`name` が返すのは `decl` に渡した値です。
+[代入と型引数を組み合わせた検査](ENTRY_CONSTRUCTION.md#when-a-type-check-misses-the-wrong-object)
+では、オブジェクトの同一性、今回の型の一致、型パラメータの位置の一致を
+それぞれ判定します。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

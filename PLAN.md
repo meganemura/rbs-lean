@@ -9,26 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The SingleEntry constructor routes all three inputs
-correctly. The proof of result conformance still assumes that the input
-predicate for each keyword implies the corresponding result predicate.
-The previous substitution proof can supply part of this premise.
+**What changed.** A constructor can return an object of the right
+type from the wrong keyword. The composed reader proof separates the
+source of the value from the predicates that accept it. An update
+method adds another choice of source for each field.
 
-**Next action.** Combine the generic reader substitution with constructor
-routing for name and decl. Determine when selecting the same type
-argument suffices to establish compatible input and result predicates.
+**Next action.** Follow RBS 4.2.0's AST::Declarations::Class#update
+through the defaults, forwarding and constructor assignments to its
+readers. Check that supplied keywords replace exactly those fields
+and that all remaining readers retain the old values.
 
-**Claim and risk.** A correct assignment cannot justify a changed reader
-type. Matching types alone cannot show that a reader returns the right
-object. A concrete pair of equal arguments can hide a slot mismatch.
+**Claim and risk.** Omission and an explicit nil are different events.
+A type-preserving edit that forwards the old location unconditionally
+could ignore a supplied nil. State the assumptions on reader effects
+and on which constructor self.class.new actually invokes.
 
-**Exit test.** Check all six direct subclasses. Compare a type-only
-mutation with the existing assignment-only mutation and an equal-type
-control. State how input conformance is supplied. Keep the fixed context
-alias separate from the two generic parameters.
+**Exit test.** Compare every subset of the seven optional keywords
+with CRuby on a real declaration. Include a nullable field with an
+initial non-nil value. Detect a stale read even when the result still
+satisfies the RBS type. Reject unrelated forwarding shapes.
 
-**Then decide.** Review whether the remaining assumptions justify a
-larger formalization or another concrete use of the construction claim.
+**Then decide.** Use the measured assumptions about dispatch and field
+reads to choose between extending to another update implementation or
+checking an actual change to this one.
 
 ## Parallel experiment on mutable tuples
 

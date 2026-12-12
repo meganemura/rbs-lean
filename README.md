@@ -1040,6 +1040,12 @@ Changing only `@name = name` to `@name = decl` breaks the name reader
 even on valid inputs. The replay checks input types, object identity
 and result types separately for all six keyword orders.
 
+Changing the assignment to use `decl` and declaring `name: D` together
+makes the result match its new type while returning the wrong object.
+The [combined check](ENTRY_CONSTRUCTION.md#when-a-type-check-misses-the-wrong-object)
+traces the actual source keyword and its type argument. It reports
+identity, concrete type equality and matching formal positions separately.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

@@ -29,3 +29,4 @@ ruby test/generic_reader_cli.rb
 ruby test/reader_swap_cli.rb
 ruby test/swap_sites_cli.rb
 ruby test/keyword_readers_cli.rb
+ruby test/constructed_reader_cli.rb

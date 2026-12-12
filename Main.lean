@@ -8,7 +8,7 @@ import Rbs.GuardedReceiver
 import Rbs.PriceLookup
 import Rbs.ReaderSwap
 import Rbs.SwapSites
-import Rbs.KeywordReaders
+import Rbs.ConstructedReader
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -649,21 +649,55 @@ private def judgeSwapSites (id : String) (req : Json) : Except String Json := do
   | some plans => return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
       ("choices", toJson plans)]
 
-private def judgeKeywordReaders (id : String) (req : Json) : Except String Json := do
-  if (← req.getObj?).size != 5 then throw "expected id, parameters, keywords, writes and readers"
+private def readConstructor (req : Json) : Except String KeywordReaders.Constructor := do
   let ps ← req.getObjValAs? (List String) "parameters"
-  let keys ← req.getObjValAs? (List String) "keywords"
   let rs ← req.getObjValAs? (List String) "readers"
-  if rs.isEmpty || (ps ++ keys ++ rs).any (fun n => n.isEmpty || n.startsWith "@") then
+  if rs.isEmpty || (ps ++ rs).any (fun n => n.isEmpty || n.startsWith "@") then
     throw "expected readers and nonempty keyword names"
-  unless ps.Nodup ∧ keys.Nodup ∧ rs.Nodup do throw "duplicate parameter, supplied keyword or reader"
+  unless ps.Nodup ∧ rs.Nodup do throw "duplicate parameter or reader"
   unless rs.all ps.contains do throw "expected a parameter per reader"
   let writes ← (← req.getObjValAs? (List (List String)) "writes").mapM fun pair => do
     let [dst, src] := pair | throw "expected a field and a keyword"
     unless (rs.map KeywordReaders.field).contains dst && ps.contains src do
       throw "expected a known field and parameter"
     pure (dst, src)
-  let c : KeywordReaders.Constructor := ⟨ps, writes, rs⟩
+  return ⟨ps, writes, rs⟩
+
+private def judgeConstructedReader (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 9 then throw "unexpected constructed reader fields"
+  let program ← req.getObjVal? "constructor"
+  if (← program.getObj?).size != 3 then throw "expected parameters, writes and readers"
+  let c ← readConstructor program
+  let name ← req.getObjValAs? String "reader"
+  let some source := ConstructedReader.atIndex (KeywordReaders.sources c) (c.readers.idxOf name)
+    | throw "unknown or uninitialized reader"
+  let owner ← req.getObjValAs? String "owner"
+  let parent ← req.getObjValAs? String "parent"
+  let formals ← req.getObjValAs? (List String) "formals"
+  let args ← req.getObjValAs? (List String) "arguments"
+  if owner != parent || (owner :: formals ++ args).any String.isEmpty then throw "expected a common named owner"
+  let inputs ← req.getObjVal? "inputs"
+  for (key, value) in (← inputs.getObj?).toList do
+    unless c.parameters.contains key && formals.contains (← value.getStr?) do
+      throw "expected declared input variables"
+  let input ← inputs.getObjValAs? String source
+  let output ← req.getObjValAs? String "output"
+  let resolve := fun v => GenericReader.instantiate ⟨owner, formals, v⟩ parent args
+  let some (j, a) := resolve input | throw "invalid input type arguments"
+  let some (k, b) := resolve output | throw "invalid result type arguments"
+  let failed := (if source == name then [] else ["routing"]) ++ (if j == k then [] else ["slot"])
+  return Json.mkObj [("id", toJson id), ("ok", toJson failed.isEmpty), ("failed", toJson failed),
+    ("source", toJson source), ("input_slot", toJson j), ("output_slot", toJson k),
+    ("input_type", toJson a), ("output_type", toJson b), ("same_type", toJson (a == b))]
+
+private def judgeKeywordReaders (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 5 then throw "expected id, parameters, keywords, writes and readers"
+  let c ← readConstructor req
+  let keys ← req.getObjValAs? (List String) "keywords"
+  if keys.any (fun n => n.isEmpty || n.startsWith "@") then throw "expected nonempty keyword names"
+  unless keys.Nodup do throw "duplicate supplied keyword"
+  let ps := c.parameters
+  let rs := c.readers
   let some sources := KeywordReaders.sources c | throw "uninitialized reader"
   unless ps.Perm keys do return result id false ["keywords"] none
   let ok := decide (sources = rs)
@@ -671,6 +705,7 @@ private def judgeKeywordReaders (id : String) (req : Json) : Except String Json 
     ("failed", toJson (if ok then [] else ["routing"]))]
 
 private inductive Mode where
+  | constructedReader
   | keywordReaders
   | swapSites
   | readerSwap
@@ -694,6 +729,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .constructedReader := mode then return ← judgeConstructedReader id req
   if let .keywordReaders := mode then return ← judgeKeywordReaders id req
   if let .swapSites := mode then return ← judgeSwapSites id req
   if let .readerSwap := mode then return ← judgeReaderSwap id req
@@ -767,6 +803,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--constructed-reader"] => some Mode.constructedReader
     | ["--keyword-readers"] => some Mode.keywordReaders
     | ["--swap-sites"] => some Mode.swapSites
     | ["--reader-swap"] => some Mode.readerSwap
@@ -789,7 +826,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--keyword-readers | --swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--constructed-reader | --keyword-readers | --swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
