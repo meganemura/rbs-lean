@@ -17,6 +17,11 @@ theorem checkClass (first second trace : Bool) :
       (trace = true → first = true) ∧ second = true :=
   preserves_iff (by decide +kernel) (by decide +kernel) first second trace
 
+theorem continueClass {α β : Type} (old : Fields α) (fresh stale : α)
+    (view : α → β) (separates : ∃ p q, view p ≠ view q) :
+    (∀ next, SameAfter updateClass "members" old fresh stale next view) ↔ fresh = stale :=
+  allContinuations_iff (by decide +kernel) (by decide +kernel) view separates
+
 private def updateModule : Update := {
   ctor := ⟨["name","type_params","members","self_types","annotations","location","comment"],
     [("@name", "name"), ("@type_params", "type_params"), ("@self_types", "self_types"), ("@members", "members"), ("@annotations", "annotations"), ("@location", "location"), ("@comment", "comment")],
@@ -30,6 +35,11 @@ theorem checkModule (first second trace : Bool) :
       (trace = true → first = true) ∧ second = true :=
   preserves_iff (by decide +kernel) (by decide +kernel) first second trace
 
+theorem continueModule {α β : Type} (old : Fields α) (fresh stale : α)
+    (view : α → β) (separates : ∃ p q, view p ≠ view q) :
+    (∀ next, SameAfter updateModule "members" old fresh stale next view) ↔ fresh = stale :=
+  allContinuations_iff (by decide +kernel) (by decide +kernel) view separates
+
 private def updateInterface : Update := {
   ctor := ⟨["name","type_params","members","annotations","location","comment"],
     [("@name", "name"), ("@type_params", "type_params"), ("@members", "members"), ("@annotations", "annotations"), ("@location", "location"), ("@comment", "comment")],
@@ -42,5 +52,10 @@ theorem checkInterface (first second trace : Bool) :
     Preserves updateInterface "members" first second trace ↔
       (trace = true → first = true) ∧ second = true :=
   preserves_iff (by decide +kernel) (by decide +kernel) first second trace
+
+theorem continueInterface {α β : Type} (old : Fields α) (fresh stale : α)
+    (view : α → β) (separates : ∃ p q, view p ≠ view q) :
+    (∀ next, SameAfter updateInterface "members" old fresh stale next view) ↔ fresh = stale :=
+  allContinuations_iff (by decide +kernel) (by decide +kernel) view separates
 
 end Sorter

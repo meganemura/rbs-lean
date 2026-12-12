@@ -75,4 +75,54 @@ theorem preserves_iff (ok : Matches u (onlyKey key)) (existsKey : key ∈ u.ctor
     intro tr
     simpa [argument, hx tr] using (call_iff ok).mp first k mem
 
+/-- The next local is computed from the first result's updated field.
+Both runs have the same pure continuation and pass its value directly. -/
+def SameAfter (u : Update) (key : String) (old : Fields α) (x y : α)
+    (next : α → α) (view : α → β) : Prop :=
+  ∀ left right finalLeft finalRight,
+    Call u key old x left → Call u key old y right →
+    Call u key left (next (left key)) finalLeft →
+    Call u key right (next (right key)) finalRight →
+    view (finalLeft key) = view (finalRight key)
+
+private theorem output (ok : Matches u (onlyKey key)) (existsKey : key ∈ u.ctor.readers)
+    (next : α → α) (first : Call u key old a mid)
+    (second : Call u key mid (next (mid key)) last) :
+    last key = next a := by
+  have eq := (call_iff ok).mp first key existsKey
+  simpa [replace, show mid key = a by simpa [replace] using eq] using
+    compose ok first second key existsKey
+
+theorem sameAfter_iff (ok : Matches u (onlyKey key)) (existsKey : key ∈ u.ctor.readers)
+    (next : α → α) (view : α → β) :
+    SameAfter u key old a b next view ↔ view (next a) = view (next b) := by
+  constructor
+  · intro h
+    let left := replace key old a
+    let right := replace key old b
+    have direct (r : Fields α) (v : α) : Call u key r v (replace key r v) :=
+      (call_iff ok).mpr fun _ _ => rfl
+    have observed := h left right _ _ (direct old a) (direct old b)
+      (direct left _) (direct right _)
+    simpa [left, right, replace] using observed
+  · intro h l r p q first second endL endR
+    rw [output ok existsKey next first endL, output ok existsKey next second endR, h]
+
+/-- Any view with two distinguishable results suffices to witness a
+difference for some continuation. Nothing asserts that a specific
+sorting operation will expose every difference. -/
+theorem allContinuations_iff (ok : Matches u (onlyKey key)) (existsKey : key ∈ u.ctor.readers)
+    (view : α → β) (separates : ∃ p q, view p ≠ view q) :
+    (∀ next, SameAfter u key old a b next view) ↔ a = b := by
+  classical
+  simp only [sameAfter_iff ok existsKey]
+  constructor
+  · intro h
+    apply Classical.byContradiction
+    intro ne
+    obtain ⟨p, q, diff⟩ := separates
+    exact diff (by simpa [Ne.symm ne] using h (fun v => if v = a then p else q))
+  · rintro rfl _
+    rfl
+
 end Rbs.UpdatePair

@@ -304,3 +304,51 @@ do not establish exhaustive runtime dispatch. Sorting correctness is
 neither required nor proved. In particular the second local can depend
 on the first result. Matching that local does not imply that two runs
 compute the same array. The table describes these flat examples only.
+
+## When the next array depends on the first result
+
+The second call can receive exactly the current local even if an earlier
+edit changed how that local was computed. [UpdatePair](Rbs/UpdatePair.lean)
+now compares two runs with the same original readers, first arguments
+`x` and `y`, and a shared pure function `next` that computes the second
+argument from the intermediate members. Both second calls forward that
+argument correctly.
+
+* For a fixed `next` and observation `view`, `sameAfter_iff` proves that
+  the final observations agree exactly when
+  `view (next x) = view (next y)`.
+* If the observation can distinguish at least two results,
+  `allContinuations_iff` proves that agreement for **every** pure
+  continuation is equivalent to `x = y`. Given different inputs,
+  a continuation can choose a distinguishable output for each.
+  A particular sorter may erase the difference.
+
+The [three generated theorems](test/Sorter.lean) instantiate this second
+claim for the member field on Class, Module and Interface. The choice
+of value domain determines what equality means. Array references can
+represent identity. Method names can represent a coarser observation.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby test/method/nested_sorter.rb
+```
+
+The [nested experiment](test/method/nested_sorter.rb) changes the first
+argument only, at every recursion depth. It uses Class and Module parents,
+each with one nested class and two methods. The [trace](test/method/sorter_trace.rb)
+records each invocation separately. Both versions return a new child with
+methods in order `a, z`. The parent's recursive map contains that child
+in both runs. The changed first call then selects the original child.
+That object remains in the second local, the second argument and the
+returned parent.
+
+| Initial child order | Original output | Edited output | RBS::Writer bytes |
+| --- | --- | --- | --- |
+| z, a | a, z | z, a | differ |
+| a, z | a, z | a, z | identical |
+
+The test reparses the emitted signatures to check the observed order.
+Across eight runs it follows sixteen declaration frames and 32 updates.
+The shared purity assumption in Lean is a model boundary. The trace
+checks specific object links and writer output. It provides no proof of
+the sorter algorithm, purity, or behavior for other runtime owners.

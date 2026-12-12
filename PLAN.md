@@ -9,29 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** A correct second call to update stores the current
-local even when the preceding call passed a stale array. That observation
-leaves open how the first result affected the second local. A preliminary
-run with a nested declaration changed the final method order.
+**What changed.** The first update passes a recursively built array to
+the next computation through a reader. Dropping that array loses child
+updates. A smaller edit could pass the array directly and avoid creating
+the intermediate declaration.
 
-**Next action.** Compare two runs when the intermediate members feed the
-rest of Sorter#sort_decl. Characterize preservation for every pure
-continuation on that array. Trace a nested declaration to locate where
-the returned child enters or leaves the parent.
+**Next action.** Compare the two-update sender with one that reads the
+new local at the visibility pass, then updates the original receiver
+once. Use the existing reader model to check the final fields for
+arbitrary pure continuations. Inspect the actual edited sender and
+measure declaration constructions on flat and nested inputs.
 
-**Claim and risk.** Two different intermediate values can be distinguished
-by a continuation that returns its input. The actual sorter can mask some
-differences. Only claim what follows from the selected observations and
-the explicit assumptions about effects and dispatch.
+**Claim and risk.** Returning the same field values does not justify a
+claim about allocation identity, constructor side effects or exceptions.
+The edit also changes the receiver of the final call. Check actual
+owners and expose how an override can invalidate the model.
 
-**Exit test.** Contrast flat and nested inputs under an edit that sends
-the old array at the first call only. Record which child the parent
-receives, the second array and the final nested method order. Include
-both Class and Module as parents. Keep the sorting algorithm itself
-outside the theorem.
+**Exit test.** Confirm that the recursive child survives, compare the
+written signatures and count the calls. A control that drops the first
+update without changing the reader must fail on the nested witness.
+Exercise a constructor or dispatch override and distinguish its effect
+from field equality.
 
-**Then decide.** Review whether the remaining gap warrants modelling
-recursive steps or checking a concrete edit on the sender.
+**Then decide.** Review the first observable difference before extending
+the proof to a wider class of refactorings.
 
 ## Parallel experiment on mutable tuples
 

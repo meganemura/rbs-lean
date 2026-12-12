@@ -1058,6 +1058,13 @@ call can disappear from the final result. Lean distinguishes forwarding
 at each call from forwarding at the last one. The test traces all 24
 calls in the original and three mutations.
 
+[A nested class](ENTRY_CONSTRUCTION.md#when-the-next-array-depends-on-the-first-result)
+exposes a lost recursive result. The second call forwards its local, but
+that local now contains the old child. With methods already in order the
+written RBS is byte-identical. Reversing the input order reveals the
+difference. Lean separates this particular observation from agreement
+for every pure continuation.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

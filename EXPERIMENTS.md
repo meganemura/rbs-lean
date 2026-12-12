@@ -953,3 +953,23 @@ at the second site kept z before a. These are observations of particular
 receivers. The proof requires no ordering property or exhaustive list
 of runtime classes. It leaves open how the first result affects the
 second local. Follow this dependency through a nested declaration next.
+
+## Forty-fifth review • 2026-12-12
+
+[UpdatePair](ENTRY_CONSTRUCTION.md#when-the-next-array-depends-on-the-first-result)
+compares first arguments x and y with correctly forwarded second calls.
+For a fixed continuation the criterion is equality of the observations
+of next(x) and next(y). If the view can distinguish two results, agreement
+for every pure continuation is equivalent to x = y. This does not imply
+that the real sorter exposes every mismatch.
+
+Eight CRuby runs with Class or Module parents produced 16 declaration
+frames and 32 updates. The original and edited versions both returned a
+sorted child to the recursive map. The edited first call discarded that
+child. Even the correctly forwarded second array held the original one.
+RBS::Writer emitted different method orders for initial z,a and identical
+bytes for a,z. The test reparsed the signatures and rechecked the order.
+
+The recursive result must reach the visibility pass. Next check whether
+the intermediate declaration can be removed by reading the newly built
+array directly. Keep allocation and dispatch observable in the experiment.

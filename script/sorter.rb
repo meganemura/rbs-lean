@@ -91,6 +91,10 @@ module SorterUpdates
       lines << "    Preserves update#{name} \"members\" first second trace ↔"
       lines << "      (trace = true → first = true) ∧ second = true :="
       lines << "  preserves_iff (by decide +kernel) (by decide +kernel) first second trace"
+      lines << "" << "theorem continue#{name} {α β : Type} (old : Fields α) (fresh stale : α)"
+      lines << "    (view : α → β) (separates : ∃ p q, view p ≠ view q) :"
+      lines << "    (∀ next, SameAfter update#{name} \"members\" old fresh stale next view) ↔ fresh = stale :="
+      lines << "  allContinuations_iff (by decide +kernel) (by decide +kernel) view separates"
     end
     lines << "" << "end Sorter"
     lines.join("\n") + "\n"
