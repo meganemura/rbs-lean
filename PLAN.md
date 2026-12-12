@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Renaming a variable at a bound root can leave a stale
-name, including a class parameter captured by a generated constructor.
-A preliminary caller probe found that explicit type applications can
-produce hints even when default diagnostics are empty.
+**What changed.** Explicit calls exposed two distinct stages. Generating
+a constructor can change which slot a bound selects. During the Steep
+check, even a direct method can compare a concrete type to a variable
+whose actual argument is already available.
 
-**Next action.** Compare calls with explicit type arguments to the
-generated constructor when the class and method parameter names
-coincide and when they differ. Include a fixed upper bound and a
-directly declared method as controls. Test all assignments of Integer
-and String to the three slots.
+**Next action.** In isolated Ruby workers, vary two choices independently.
+Apply substitution to complete parameter roots during generation, and
+instantiate the upper bound using the earlier arguments before checking.
+Record the original and intervened operands of the actual comparison.
 
-**Claim and risk.** Given the observed parameter binding, the bounded
-argument must satisfy the instantiated upper bound. A checker may use
-a different binding or leave an upper bound uninstantiated. A clean
-default diagnostic list cannot settle which happened.
+**Claim and risk.** Resolving an upper bound through the right slot and
+applying that slot's argument are both needed for all 32 calls to match
+the source contract. Intervening at a trace point exercises a specific
+step of the pinned checker. Keep this separate from proposing a general
+change to inference or recovery from invalid earlier arguments.
 
-**Exit test.** Compare the original and generated upper bound slots,
-Lean decisions and Steep and Scarp diagnostics at both default and
-hint thresholds. Verify that the explicit applications were parsed.
-Separate mismatched application types from missing or excess arguments.
+**Exit test.** Compare all four configurations against source and
+generated predictions. Preserve the arity controls and check whether
+the Float controls yield value diagnostics. Verify the operands reaching
+the comparison and the resulting instantiated method type.
 
-**Then decide.** Investigate the first stage where the inferred or
-reported requirement disagrees with the expected substitution.
+**Then decide.** Use the remaining mismatch or an uncovered dependency
+shape to choose the next case.
 
 ## Parallel experiment on mutable tuples
 

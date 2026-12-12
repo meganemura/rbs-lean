@@ -289,3 +289,116 @@ BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/bound_rename.rb
 Use `bundle exec ruby script/bound_rename.rb` with either bundle for
 the individual input and output signatures. Add `--lean` to print
 the generated checks.
+
+## Explicit type arguments at a constructor call
+
+The [application probe](script/bound_call.rb) uses RBS 4.2.0,
+Steep 2.1.0 and Scarp 0.1.0. Two initializers differ in the name of
+their first method parameter. Two direct methods provide controls.
+
+```rbs
+class Pair[A]
+  def initialize: [A, B < A] (A, B) -> void
+end
+class Other[A]
+  def initialize: [P, B < P] (P, B) -> void
+end
+class Plain
+  def self.make: [A, P, B < P] (P, B) -> Pair[A]
+  def self.fixed: [A, P, B < String] (P, B) -> Pair[A]
+end
+```
+
+The first type argument of each call specifies the class argument of
+the result. The next two give the parameter types of the two value
+arguments. For example, both of these calls supply an Integer followed
+by a String.
+
+```ruby
+Pair.new(1, "b")  # $ String, Integer, String
+Other.new(1, "b") # $ String, Integer, String
+```
+
+In both initializers the second value's type must fit the first
+value's type. In this example `String` fails that requirement.
+The generated `Pair.new` instead ties the bound to the class slot,
+which here is `String`. This changes the modeled decision.
+
+### Observed checks
+
+The probe varies all three explicit type arguments over Integer and
+String and passes matching values. The two Lean columns count accepted
+applications out of eight for each row. The last columns count displayed
+diagnostics from each checker. Both tools gave the same counts.
+
+| Call | Upper bound in the callable signature | Lean from source | Lean from callable | Default | With hints |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Pair.new | First slot | 4 | 4 | 0 | 8 |
+| Other.new | Second slot | 4 | 4 | 0 | 8 |
+| Plain.make | Second slot | 4 | 4 | 0 | 8 |
+| Plain.fixed | String | 4 | 4 | 0 | 4 |
+
+Four individual decisions differ between the source and the generated
+signature of `Pair.new`. Two go in each direction. The same number of
+accepted calls hides the change. All 24 variable-bound calls generated
+`Ruby::TypeArgumentMismatchError` hints. With a fixed upper bound only
+the four Integer arguments for `B` triggered a hint.
+
+A separate in-process TracePoint probe follows Steep's
+`TypeConstruction#try_method_type`. It reads the parsed type arguments,
+the method type, the earlier arguments, the operands of the upper-bound
+comparison and the substitution used for the instantiated signature.
+The test compares Scarp's CLI messages to those operands. The internal
+trace is specific to Steep.
+
+For `Plain.make` with three explicit String types, Steep has already
+collected two `::String` arguments when it compares `::String` to the
+variable `P`. The failed comparison yields the substitution
+`[::String, ::String, untyped]` and the method type
+`(::String, untyped) -> ::Pair[::String]`. This also happens with a
+fresh initializer parameter, independently of the capture above.
+
+### Seven controls outside the matrix
+
+* A short and a long type argument list for `Pair.new` produced
+  `Ruby::InsufficientTypeArgument` and `Ruby::UnexpectedTypeArgument`
+  at the hint threshold. A missing value argument produced
+  `Ruby::InsufficientPositionalArguments` at both thresholds.
+* All four callees were also invoked with three explicit String types
+  but an actual Float as the second value. Only the fixed bound gave
+  `Ruby::ArgumentTypeMismatch` at the default threshold. Each
+  variable-bound case still had the type argument hint. CRuby ran the
+  two constructor calls with a provider recording the Float.
+
+```ruby
+Other.new("a", 1.5)   # $ String, String, String
+Plain.fixed("a", 1.5) # $ String, String, String
+```
+
+### Conditional prediction
+
+[BoundCall.accepted_iff](Rbs/BoundCall.lean) establishes that the
+supplied list must have exactly three arguments and that every value
+of the final domain fits the instantiated upper bound. `arity_iff`
+separates short and long lists. `capture_iff` proves that substituting
+the first slot for the second preserves the accepted applications
+for every possible final domain exactly when those two earlier
+domains have equal meanings.
+
+The model receives the projected bound and explicit type domains.
+[The test](test/method/bound_call.rb) checks both projections for each
+of the 38 explicit applications in the kernel. Value errors, diagnostic
+thresholds, name resolution and recovery through `untyped` are separate
+Ruby observations. The checks here concern the explicit application
+path in the pinned tools.
+
+```sh
+lake build Rbs.BoundCall
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/bound_call.rb
+bundle exec ruby test/method/bound_call.rb
+```
+
+The report contains the exact calls, both bound projections and the
+observed signatures, comparisons and diagnostics. Use `--lean` to print
+the generated checks instead.

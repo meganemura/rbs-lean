@@ -1253,3 +1253,24 @@ interpretations of the arguments and wrappers. It trusts the Ruby scope
 projection. Knowing which variable the generated signature selects
 still leaves the question of how callers instantiate its upper bound.
 Check explicit applications and diagnostic thresholds next.
+
+## Sixtieth review • 2026-12-12
+
+[Explicit type applications](TYPE_BOUNDS.md#explicit-type-arguments-at-a-constructor-call)
+exposed four changed decisions between source and generated contracts
+even though both accepted the same number of cases. Lean characterizes
+exact arity, membership in the instantiated upper bound and the condition
+under which swapping the first two bound slots preserves all decisions.
+
+On 32 calls Steep and Scarp reported no default diagnostics and 28
+upper-bound hints. A direct generic method produced the same pattern
+as the two generated constructors. The fixed String bound produced
+only the four expected hints. Separate controls distinguished short
+and long type arguments from a missing value argument.
+
+The Steep trace captured the earlier String arguments, the comparison
+against an uninstantiated variable and the subsequent substitution of
+untyped for the final parameter. An actual Float argument then passed
+the default check in all three variable-bound cases. The fixed bound
+caught the Float. Next, vary constructor generation and upper-bound
+instantiation independently in isolated workers.

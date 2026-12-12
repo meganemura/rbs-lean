@@ -12,6 +12,7 @@ import Rbs.UseClient
 import Rbs.TypeBounds
 import Rbs.BoundTree
 import Rbs.BoundRename
+import Rbs.BoundCall
 import Rbs.SourcePosition
 
 open Lean
@@ -100,6 +101,7 @@ run_cmd do
                  ``Rbs.TypeBounds.missing_iff, ``Rbs.TypeBounds.omitted_iff,
                  ``Rbs.BoundTree.count_walk, ``Rbs.BoundTree.exactSites_iff, ``Rbs.BoundTree.sufficient,
                  ``Rbs.BoundRename.check_iff, ``Rbs.BoundRename.renamed_iff,
+                 ``Rbs.BoundCall.arity_iff, ``Rbs.BoundCall.accepted_iff, ``Rbs.BoundCall.capture_iff,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

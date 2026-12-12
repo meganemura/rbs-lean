@@ -1154,6 +1154,13 @@ Reopening a class then failed, and a generated `.new` could capture
 the class's `A` in a method bound. Applying substitution to the whole
 root in a separate worker preserved the selected parameter in 15 cases.
 
+[Explicit type arguments](TYPE_BOUNDS.md#explicit-type-arguments-at-a-constructor-call)
+exposed a second issue. Steep compared String with the variable `P`
+even when `P` had been supplied as String. After that comparison failed
+it used `untyped` for the last parameter. A Float argument then passed
+both checkers at the default threshold. Using a fixed String bound
+caught it.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

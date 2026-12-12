@@ -79,3 +79,4 @@ ruby -S bundle exec ruby test/method/type_bounds.rb
 ruby -S bundle exec ruby test/method/use_self_type.rb
 ruby -S bundle exec ruby test/method/bound_tree.rb
 ruby -S bundle exec ruby test/method/bound_rename.rb
+ruby -S bundle exec ruby test/method/bound_call.rb
