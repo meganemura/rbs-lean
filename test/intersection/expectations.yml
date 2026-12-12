@@ -1,0 +1,16 @@
+---
+- file: lib/example.rb
+  diagnostics:
+  - range:
+      start:
+        line: 7
+        character: 9
+      end:
+        line: 7
+        character: 14
+    severity: ERROR
+    message: |-
+      Cannot pass a value of type `(::String & ("s" | 1))` as an argument of type `"s"`
+        (::String & ("s" | 1)) <: "s"
+          ::String <: "s"
+    code: Ruby::ArgumentTypeMismatch

@@ -48,7 +48,7 @@ result = Records.check([query]).first
 abort "lost explicit nil" unless result["witness"] == { "id" => nil, "kind" => "book" } &&
                                    result["presence"] == { source: true, target: false }
 ["Integer", "{}", "{ id: nil }", "{ age: Integer }", "{ id: 0 | bool }", '{ "id" => String }',
- "{ id: Integer, id: String }", "{ id: Integer } extra"].each do |source|
+ "{ id: Integer & String }", "{ id: Integer, id: String }", "{ id: Integer } extra"].each do |source|
   Records.check([{ id: "invalid", source:, target: "{ id: Integer }" }])
   abort "failed to reject #{source}"
 rescue RBS::ParsingError, ArgumentError

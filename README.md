@@ -50,8 +50,8 @@ Malformed requests return `error` with the request ID if available, otherwise `n
 ## Scalar literals and unions
 
 Run the same binary with `--scalar` to check whether every value of one expression belongs to another.
-Each side is a nonempty, flat array. Use `"Integer"`, `"String"` or `{"literal":value}` with an integer
-or string value. Multiple entries form a union. The same array syntax works for a record field.
+Each side is a nonempty array. Use `"Integer"`, `"String"` or `{"literal":value}` with an integer
+or string value. Multiple entries form a union. A record field accepts these flat arrays. Standalone queries can also include intersections.
 
 ```sh
 .lake/build/bin/rbs-check --scalar <<'JSON'
@@ -285,6 +285,41 @@ The comparison uses 14 types, hence 196 ordered pairs. Steep 2.1.0 and
 Lean agreed on the generated calls. RBS::Test 4.2.0 confirmed all 125
 negative witnesses. This finite comparison does not establish that the
 external checkers agree on other types.
+
+## Check whether an intersection is empty
+
+```sh
+bundle exec ruby script/scalars.rb 'String & ("s" | 1)' '"s"'
+bundle exec ruby script/scalars.rb 'Integer & String' '0'
+bundle exec ruby script/compare_intersections.rb --scarp --reduce
+```
+
+Both substitutions succeed. The first source contains `"s"`. The second
+contains no value, so it fits every target. The scalar CLI includes
+`source_empty` and `target_empty` when either expression uses an
+intersection. Each intersection has at least two operands, each itself
+a nonempty array of alternatives. This encodes the first query.
+
+```json
+{"id":"one","source":[{"intersection":[["String"],[{"literal":"s"},{"literal":1}]]}],"target":[{"literal":"s"}]}
+```
+
+[Intersection.lean](Rbs/Intersection.lean) proves that checking each
+listed literal and one unlisted value per base type decides inclusion
+even for nested unions and intersections. Membership depends only on
+the base type and equality to listed literals. The checker determines
+emptiness by inclusion in `Integer & String`. Record fields still require
+an inhabited scalar domain and reject intersections.
+
+In 324 generated calls, RBS::Test confirmed 186 distinguishing values.
+Steep and Scarp both rejected 33 calls accepted by the model, including
+20 with empty sources. Reduction deletes operands from both syntax
+trees and rechecks the candidates, keeping the direction of the
+disagreement and whether the source is empty. The [standalone
+example](test/intersection) reproduces the first query. Run
+`bundle exec ruby test/intersection/replay.rb` to check both diagnostics
+and the RBS::Test argument hooks. A static checker may conservatively
+reject a safe argument. The example shows a difference in precision.
 
 ## Replay a whole record
 

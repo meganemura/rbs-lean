@@ -36,7 +36,7 @@ types.product(types).each do |(source, a), (target, b)|
   end
 end
 
-bad = [[], ["Symbol"], [{}], [{ literal: true }], [nil], [["String"]], ["String", false]].map do |type|
+bad = [[], [{ intersection: [["Integer"], ["String"]] }], ["Symbol"], [{}], [{ literal: true }], [nil], [["String"]], ["String", false]].map do |type|
   JSON.generate(id: "bad", source: { fields: { kind: book.merge(type:) } }, target: { fields: { kind: book } })
 end
 bad << '{"id":"bad","source":{"type":[{"literal":0,"literal":1}],"required":true,"nullable":false},"target":{"required":true,"nullable":false}}'

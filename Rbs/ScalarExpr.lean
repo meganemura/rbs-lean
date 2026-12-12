@@ -49,11 +49,11 @@ def Spec (source target : Expr) : Prop :=
 
 -- Keep the two measures separate. A large integer literal must not cause
 -- allocation of an equally long string.
-private def intSize : Value → Nat
+def intSize : Value → Nat
   | .integer n => n.natAbs
   | .string _ => 0
 
-private def strSize : Value → Nat
+def strSize : Value → Nat
   | .integer _ => 0
   | .string s => s.length
 

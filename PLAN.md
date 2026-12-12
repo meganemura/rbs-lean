@@ -9,26 +9,25 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Composing literal unions with records preserved the
-known key-presence differences. Even when the source requires a specific
-literal at another key, the whole witness passes independent replay.
-Every scalar expression so far has an inhabitant. Integer & String
-breaks that assumption.
+**What changed.** Inclusion and emptiness are decidable for scalar
+intersections. Distinguishing an empty source from a source with one
+possible value gave a small, runnable precision example. The next
+opportunity to test the existing record proof is a recovered Rails
+attribute type whose nullability matters to a caller.
 
-**Next action.** Decide inclusion and emptiness for standalone scalar
-intersections and unions. Prove that an empty source admits no value,
-and that every negative answer still has an actual distinguishing
-value. Keep the inhabited record fragment independent until empty
-required fields, optional fields and nil have explicit semantics.
+**Next action.** Compare a saved attribute read domain with the generated
+zero-argument reader, then check inclusion in the type expected by a
+consumer. Make the scope explicit. A check of two artifacts cannot
+establish that every Ruby object obeys the facts at runtime.
 
-**Exit test.** Exercise overlapping and disjoint types, empty targets,
-both sides empty and a nested union containing an empty branch. Check
-the parsed RBS cases with Steep, Scarp and concrete RBS::Test witnesses.
-Distinguish agreement on concrete values from static inference.
+**Exit test.** Use real generated signatures. Check a finite enum,
+a nullable string and an incompatible consumer. Preserve nil as a
+value. Reject ambiguous readers and untyped evidence. Test altered
+facts and signatures independently.
 
-**Then decide.** Reduce any new static differences to small standalone
-examples. If no new pattern appears, connect the emptiness decision
-to record substitution and avoid vacuous counterexamples.
+**Then decide.** If these checks work, connect the expected type to an
+actual method signature and measure uncovered attributes. Revisit
+intersections inside records when the input requires them.
 
 ## Route to a usable checker
 

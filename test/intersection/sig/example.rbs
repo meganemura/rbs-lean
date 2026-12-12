@@ -1,0 +1,4 @@
+class IntersectionExample
+  def take: ("s") -> "s"
+  def pass: (String & ("s" | 1)) -> "s"
+end

@@ -191,3 +191,23 @@ and replay are still outside the proof.
 No new discrepancy needed reduction here. An intersection can denote
 no values, making it impossible to fill a required, non-nullable key.
 Prove emptiness on scalar expressions before using it inside records.
+
+## Twelfth review • 2026-12-12
+
+For arbitrary nested intersections and unions the checker partitions
+values by base type and equality to each listed literal. This avoids
+distributive expansion. The proof covers the empty source, both empty
+and disjoint scalar types. RBS::Test confirmed all 186 witnesses in
+324 calls. Both static checkers rejected 33 inclusions accepted by
+the model. Twenty sources were empty and thirteen were inhabited.
+
+Deleting operands and checking 391 calls including the control retained
+a small inhabited case. String intersected with ("s" or 1) can supply
+only "s". Both checkers rejected passing it to a method taking "s".
+The actual argument hook accepted "s" and rejected 1 and "other".
+This is conservative static rejection in the tested fragment. It is
+not evidence of a runtime failure.
+
+A recovered reader can have a similarly narrow literal domain or a
+nullable result. Prioritize real generated RBS, where the provenance
+and validity of that domain matter to refactoring clients.

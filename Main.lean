@@ -1,4 +1,5 @@
 import Rbs.Alignment
+import Rbs.Intersection
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -71,9 +72,34 @@ private def judgeMulti (id : String) (source target : Json) : Except String Json
     Json.mkObj (s.keys.filterMap fun key => entry key (d.witness (Alignment.sample s) key))
   return result id failed.isEmpty labels witness
 
+-- Keep ordinary unions as a single atom to preserve the established witness
+-- order. Only scalar mode allows intersections, since they may be empty.
+private partial def readScalar (j : Json) : Except String Intersection.Expr := do
+  let items := (← j.getArr?).toList
+  unless items.any (fun item => (item.getObjVal? "intersection").isOk) do
+    return .atom (← readUnion j)
+  let mut terms := []
+  for item in items do
+    if let .ok operands := item.getObjVal? "intersection" then
+      if (← item.getObj?).size != 1 then throw "expected only intersection"
+      let a :: b :: rest := (← operands.getArr?).toList
+        | throw "expected at least two intersection operands"
+      let initial := Intersection.Expr.intersection (← readScalar a) (← readScalar b)
+      let term ← rest.foldlM (fun acc x => do pure (.intersection acc (← readScalar x))) initial
+      terms := term :: terms
+    else
+      terms := Intersection.Expr.atom (← readAtom item) :: terms
+  let first :: rest := terms.reverse | throw "expected a nonempty union"
+  return rest.foldl Intersection.Expr.union first
+
 private def judgeScalar (id : String) (source target : Json) : Except String Json := do
-  let answer := ScalarExpr.witness (← readUnion source) (← readUnion target)
-  let fields := [("id", toJson id), ("ok", toJson answer.isNone)]
+  let s ← readScalar source
+  let t ← readScalar target
+  let (answer, extra) := match s, t with
+    | .atom a, .atom b => (ScalarExpr.witness a b, [])
+    | _, _ => (Intersection.witness s t,
+        [("source_empty", toJson (Intersection.isEmpty s)), ("target_empty", toJson (Intersection.isEmpty t))])
+  let fields := ("id", toJson id) :: ("ok", toJson answer.isNone) :: extra
   match answer with
   | none => return Json.mkObj fields
   | some v =>

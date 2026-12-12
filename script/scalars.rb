@@ -29,10 +29,20 @@ module Scalars
     raise ArgumentError, "unsupported scalar type #{type}"
   end
 
+  # Only standalone types can currently denote an empty set. Record
+  # fields still use atoms so every other key can supply a filler.
+  def expression(type)
+    case type
+    when RBS::Types::Union then type.types.flat_map { |member| expression(member) }
+    when RBS::Types::Intersection then [{ intersection: type.types.map { |member| expression(member) } }]
+    else atoms(type)
+    end
+  end
+
   def check(cases)
     parsed = cases.map { |c| c.slice(:source, :target).transform_values { |s| parse(s) } }
     requests = cases.zip(parsed).map do |c, types|
-      types.transform_values { |t| atoms(t) }.merge(id: c.fetch(:id))
+      types.transform_values { |t| expression(t) }.merge(id: c.fetch(:id))
     end
     results = oracle(requests, "--scalar")
     env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
