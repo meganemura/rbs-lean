@@ -220,17 +220,22 @@ private def encodeValue : Reader.Return → Json
 
 private def judgeArray (id : String) (req : Json) : Except String Json := do
   let access ← req.getObjValAs? String "access"
-  let fields := if access == "assign" then 5 else 4
+  let fields := if access == "guarded_assign" then 6 else if access == "assign" then 5 else 4
   if (← req.getObj?).size != fields then throw "unexpected array fields"
+  for key in ["source", "target"] do
+    unless (← (← req.getObjVal? key).getObj?).contains "type" do throw "missing element type"
+  let a ← readDomain req "source"
+  let b ← readDomain req "target"
+  if access == "guarded_assign" then
+    let minimum ← req.getObjValAs? Nat "minimum"
+    let index ← req.getObjValAs? Nat "index"
+    let ok := GenericArray.guardedStoreSafe minimum index a b
+    return result id ok (if ok then [] else ["store"]) none
   let mode : GenericArray.Access ← match access with
     | "read" => pure .read
     | "append" => pure .append
     | "assign" => pure (.assign (← req.getObjValAs? Nat "index"))
     | _ => throw "expected read, append or assign"
-  for key in ["source", "target"] do
-    unless (← (← req.getObjVal? key).getObj?).contains "type" do throw "missing element type"
-  let a ← readDomain req "source"
-  let b ← readDomain req "target"
   let failure := fun reason v =>
     result id false [reason] (some (Json.mkObj [("before", .arr #[]), ("value", encodeValue v),
       ("index", toJson (GenericArray.offset mode []))]))

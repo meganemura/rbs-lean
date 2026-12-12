@@ -14,7 +14,7 @@ module GenericArray
 
   def check(cases)
     requests = cases.map do |c|
-      req = c.slice(:id, :access, :index)
+      req = c.slice(:id, :access, :index, :minimum)
       req.merge(c.slice(:source, :target).transform_values { element(Scalars.parse(_1)) })
     end
     oracle(requests, "--array")

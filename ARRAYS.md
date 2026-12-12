@@ -53,10 +53,24 @@ preservation for every initial array at or above the given minimum and
 every admissible written value. If the minimum is below the index, an
 array of exactly the minimum length makes the nil obligation necessary.
 Either way, the written value must still fit the source element type.
-The Lean predicate takes the minimum as input. Extracting and checking
-that fact from arbitrary Ruby control flow remains open.
+The Lean predicate takes the minimum as input. The Ruby adapter
+extracts it from a literal early return such as `return 0 if xs.length < 1`.
+
+```sh
+bundle exec ruby script/guarded_array.rb 'Scores#update_if_nonempty' test/array/gap.rb test/array/sig/gap.rbs
+bundle exec ruby script/guarded_array.rb 'Scores#clear_alias_and_update' test/array/gap.rb test/array/sig/gap.rbs
+```
+
+The first command proves preservation of the array's elements at the
+selected store under the model. The second rejects it. The adapter
+follows direct assignments of aliases before the store and resets the
+minimum to zero for `clear` on any of them. Any other statement before
+the store returns an unsupported result. The analysis assumes the
+ordinary meanings of `length`, `<`, `clear` and `[]=`. It stops at
+the first indexed store and covers only that store's element invariant.
+
 `Scores#clear_and_update` adds `xs.clear` between the guard and the store.
 Its nonempty input `[2]` becomes `[nil, 1]`, and the next read raises
-`NoMethodError`. Steep and Scarp accept both methods. The next
-experiment is to extract the guard and reject reuse of its length fact
-across a call that can mutate the array, including through an alias.
+`NoMethodError`. Clearing through an alias produces the same result.
+Steep and Scarp accept both methods. Next test where this matters in
+array-heavy project code before adding support for more call patterns.
