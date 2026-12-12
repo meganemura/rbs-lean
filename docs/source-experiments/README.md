@@ -312,3 +312,8 @@ ambiguous ID.
 follows the original `map` in `RBS::Buffer#lines` using unchanged
 byte ranges. It distinguishes the retained and detached argument
 and rejects a same-spelling selector introduced by the edit.
+
+[Factory annotation precedence](../../TYPE_BOUNDS.md#outer-annotations-can-change-the-factory-mask)
+compares opening applications and closing assertions with and
+without a block. Steep attached some applications to the outer
+call without reading their arguments in method checking.

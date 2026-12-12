@@ -9,42 +9,40 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** A single recorded replacement in the installed
-`RBS::Buffer#lines` now identifies the matching `map` selector by
-transporting its original byte interval. Reformatting the block
-preserved the explicit String when the comment stayed on the opening
-line and detached it when it moved to the closing line. Both
-checkers' default diagnostics and CRuby's results agreed across the
-edits. A multibyte insertion before the call shifted its offset and
-introduced a second `map`, which Lean rejected as a proposed match.
-The experiment left an overwritten selector outside the comparison.
+**What changed.** In Data.define and Struct.new, the outer opening
+application and terminal assertion can change whether an interior
+application is masked. The block case traverses the child send,
+so an outer application can exist in Steep's AST without supplying
+arguments to its method checker. In 16 paired clients, both
+checkers reported the incompatible inner value exactly where
+Steep read the String argument. CRuby returned the same members.
 
-**Shared with tydy.** An unchanged source interval can connect
-a call across a concrete edit. Confirm the call in each parsed
-version and compare the resolved argument pair, including absence.
-When a selector is changed by the edit, this mapping cannot
-establish correspondence.
+**Shared with tydy.** A surviving type annotation in the parsed
+tree can stop influencing a call after an edit. Compare syntax
+attachment and actual checker use for a claimed preserved call.
+A terminal assertion may reach an assignment's value or be
+consumed by an enclosing array.
 
-**Next action.** Check factory argument masking under an explicit
-outer type application and a trailing type assertion. Extend the
-observed model with the condition that permits an otherwise
-suppressed inner comment. Include both `Data.define` and
-`Struct.new`, and check block bodies independently.
+**Next action.** Use independent call correspondence to compare
+the annotation stages at the original and rewritten site.
+Include cases with a parsed annotation and no method read,
+as well as successful reads with the same resolved type vector
+and a changed method contract. Start with the installed
+`RBS::Buffer#lines`: preserve its explicit String and vary the
+RBS type of `ranges`. Observe the instantiated map block parameter
+and the final call result separately.
 
-**Claim and risk.** The edit theorem proves byte preservation
-for a span wholly inside an unchanged part. The experiment couples
-that span to a matching parser selector and reads the checker's
-argument trace. A matching token alone can occur under a changed
-lexical context, and the preserved type vector is one check on a
-source edit.
+**Claim and risk.** The precedence theorem takes the local
+factory form and the availability of its closing assertion as
+input. Source recognition alone does not establish that an
+assertion reaches a nested expression or identify which phase
+discarded a type argument.
 
-**Exit test.** Replay the same inner comment when the factory has
-no outer annotation, when its opening line carries a type application,
-and when its end line carries a type assertion. Classify both the
-outer call and every affected interior call. Record actual type
-arguments when Steep reaches a method instantiation and keep cases
-with incomplete trace evidence explicit. Revisit the condition
-from the factory masking proof with the resulting controls.
+**Exit test.** For an actual library source edit, report the
+first observed stage that differs among recognition, attachment,
+argument read and instantiation. Retain the shared-comment and
+alias controls. Replay a mutated comparison that gives an AST
+attachment credit for a read that did not occur.
 
 ## Parallel experiment on mutable tuples
 

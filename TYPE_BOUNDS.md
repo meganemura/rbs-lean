@@ -1240,3 +1240,50 @@ bundle exec ruby test/method/type_argument_edit.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Outer annotations can change the factory mask
+
+[The precedence probe](script/type_argument_precedence.rb) checks
+sixteen clients across Data.define and Struct.new, with optional
+opening type applications, closing assertions and block bodies.
+At each argument site, the same explicit String is incompatible
+with the Integer value supplied to a generic method. The checkers
+only report the mismatch when that inner type application is read.
+CRuby returns the same member list throughout.
+
+Without an opening type application or a closing assertion on the
+bare factory call, the ordinary factory mask drops the interior
+comment. A terminal assertion on the bare call takes precedence
+over its opening application and lets the inner application
+through. With a block, a terminal assertion instead wraps the
+block and visits the child send. That send still uses the
+ordinary factory mask if its opener has no application. The
+block body keeps its own application in all tested forms.
+
+With both annotations on a factory with a block, the child send
+has a type application in Steep's AST while the method application
+trace omits its argument vector. The trace still reads the inner
+and block body vectors. The replay rejects an observation that
+reports a method read simply because this outer attachment exists.
+
+The closing assertion has to reach the factory or its block.
+An array ending on the same line consumes that assertion and
+leaves the inner comment suppressed. In that array, an opening
+application on the factory can still expose the inner comment.
+The assignment and return wrappers pass their closing assertion
+to the factory in the observed forms.
+
+[TypeArgumentPrecedence](Rbs/TypeArgumentPrecedence.lean) proves
+the attachment and consumption conditions for these observed
+shapes. It treats a closing assertion as one already available to
+the factory expression. The wrapper controls check where that
+premise holds.
+
+```sh
+lake build Rbs.TypeArgumentPrecedence
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_precedence.rb
+bundle exec ruby test/method/type_argument_precedence.rb
+```
+
+Use `--lean` on the probe to print the replay.

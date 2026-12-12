@@ -1481,3 +1481,14 @@ shifted the call and introduced a decoy with the same spelling.
 The replay rejected the decoy and stopped before comparing an
 overwritten selector. CRuby kept the same outputs and range-error
 path, and both checkers reported no default diagnostics.
+
+## Factory type argument precedence
+
+[The factory precedence replay](TYPE_BOUNDS.md#outer-annotations-can-change-the-factory-mask)
+distinguishes an application at the opener, a terminal assertion
+and recursion from a block to its child send. Steep's AST could
+retain the outer application while the method checker omitted
+its argument vector. Both checkers reported the inner String
+and Integer mismatch when they read the inner application.
+The wrappers showed that a closing assertion can be consumed by
+an outer array and passed through by an assignment or return.

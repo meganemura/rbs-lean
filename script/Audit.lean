@@ -22,6 +22,7 @@ import Rbs.TypeArguments
 import Rbs.TypeArgumentSpan
 import Rbs.TypeArgumentOwner
 import Rbs.TypeArgumentGuard
+import Rbs.TypeArgumentPrecedence
 import Rbs.TypeArgumentHeader
 import Rbs.TypeArgumentRange
 import Rbs.TypeArgumentPairs
@@ -130,6 +131,8 @@ run_cmd do
                  ``Rbs.TypeArgumentOwner.unmatched, ``Rbs.TypeArgumentOwner.preserves_iff,
                  ``Rbs.TypeArgumentGuard.eligible_iff, ``Rbs.TypeArgumentGuard.hidden_interior,
                  ``Rbs.TypeArgumentGuard.boundary_eligible, ``Rbs.TypeArgumentGuard.independent_eligible,
+                 ``Rbs.TypeArgumentPrecedence.interior_iff, ``Rbs.TypeArgumentPrecedence.outer_attached_iff,
+                 ``Rbs.TypeArgumentPrecedence.outer_read_iff, ``Rbs.TypeArgumentPrecedence.attached_without_read_iff,
                  ``Rbs.TypeArgumentHeader.eligible_iff, ``Rbs.TypeArgumentHeader.whole_header,
                  ``Rbs.TypeArgumentHeader.other_line, ``Rbs.TypeArgumentHeader.commute,
                  ``Rbs.TypeArgumentRange.eligible_iff, ``Rbs.TypeArgumentRange.past_end,

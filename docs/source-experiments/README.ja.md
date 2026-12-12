@@ -283,3 +283,7 @@ Lean は対応が変わった呼び出しを示し、同じ識別子が重複し
 [編集前後の呼び出し位置](../../TYPE_BOUNDS.md#transporting-a-call-selector-through-a-replacement)では、
 `RBS::Buffer#lines` の未変更のバイト範囲から、元の `map` を整形後も追跡しました。
 同名の呼び出しを追加しても元の呼び出しを特定でき、明示型引数が外れる整形を Lean で区別しました。
+
+[ファクトリー呼び出しに付く型注釈の優先順位](../../TYPE_BOUNDS.md#outer-annotations-can-change-the-factory-mask)では、
+開始行の明示型引数と末尾行の型アサーションを、ブロックの有無ごとに比較しました。
+外側の呼び出しに注釈が構文上付いても、Steep がメソッドの型検査でその型引数を読まない場合がありました。
