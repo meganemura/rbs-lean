@@ -1,5 +1,5 @@
 name = "rbs-lean"
-defaultTargets = ["Rbs", "rbs-check"]
+defaultTargets = ["Rbs", "Rbs.IndexedOrAssign", "rbs-check"]
 
 [[lean_lib]]
 name = "Rbs"
