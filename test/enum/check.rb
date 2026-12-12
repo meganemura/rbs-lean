@@ -2,6 +2,7 @@
 
 # Both static checks use the same source as the Rails reproduction.
 # A second run changes only how the key is passed to the writer.
+require "fileutils"
 require "open3"
 require "tmpdir"
 require "yaml"
@@ -16,8 +17,10 @@ def members(path, owner)
 end
 
 signature = File.join(__dir__, "probe.rbs")
+checkout = ARGV.first if ARGV.size == 1 && File.directory?(ARGV.first)
 if ARGV.size == 1
-  original = members(ARGV.first, "::Order::_Record")
+  generated = checkout ? File.join(checkout, "test/fixture/shop/sig/railscan/order.rbs") : ARGV.first
+  original = members(generated, "::Order::_Record")
   %i[status update_columns].each do |name|
     pair = [original, members(signature, "Order")].map do |group|
       methods = group.select { |m| m.name == name }
@@ -27,7 +30,7 @@ if ARGV.size == 1
     abort "generated #{name} signature changed" unless pair.first == pair.last
   end
 elsif !ARGV.empty?
-  abort "Usage: ruby test/enum/check.rb [GENERATED_ORDER_RBS]"
+  abort "Usage: ruby test/enum/check.rb [GENERATED_ORDER_RBS | RAILSCAN_CHECKOUT]"
 end
 
 source = File.read(File.join(__dir__, "probe.rb"))
@@ -37,8 +40,22 @@ commands = {
   "Scarp" => [Scarp.command_env, Scarp.executable, "check", "--jobs=1"]
 }
 Dir.mktmpdir do |dir|
-  File.write("#{dir}/Steepfile", "target :app do\n  signature 'probe.rbs'\n  check 'probe.rb'\nend\n")
-  File.write("#{dir}/probe.rbs", File.read(signature))
+  if checkout
+    # Match the signature environment used by the standalone shop tests.
+    FileUtils.cp_r(File.join(checkout, "test/fixture/shop/sig"), "#{dir}/sig")
+    FileUtils.cp(File.join(checkout, "test/support/rails.rbs"), "#{dir}/sig/rails.rbs")
+    File.write("#{dir}/sig/enum_probe.rbs", "class EnumProbe\n  def run: (Order) -> String\nend\n")
+  else
+    Dir.mkdir("#{dir}/sig")
+    FileUtils.cp(signature, "#{dir}/sig/probe.rbs")
+  end
+  File.write("#{dir}/Steepfile", <<~STEEP)
+    target :app do
+      signature "sig"
+      check "probe.rb"
+      library "date", "bigdecimal"
+    end
+  STEEP
   [source, control].each_with_index do |text, index|
     File.write("#{dir}/probe.rb", text)
     commands.each do |name, args|

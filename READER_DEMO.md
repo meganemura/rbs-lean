@@ -76,10 +76,13 @@ static checkers with a negative control.
 
 ```sh
 BUNDLE_GEMFILE=test/observations/Gemfile bundle exec ruby test/enum/check.rb \
-  ../railscan/test/fixture/shop/sig/railscan/order.rbs
+  ../railscan
 ```
 
-Steep 2.1.0 and Scarp 0.1.0 accept the probe. Changing only the argument
+Passing the checkout runs the probe against the complete set of shop
+signatures and the Rails stub from railscan's unit tests. With no
+argument, the script uses the smaller isolated signature in this
+repository. Steep 2.1.0 and Scarp 0.1.0 accept the probe in both cases. Changing only the argument
 to `status: "unmapped"` produces a diagnostic on the update in both.
 The fixture retains both overloads and the reader, with empty declarations
 for unrelated nominal types. This demonstrates a precision gap in the
