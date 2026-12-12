@@ -179,4 +179,21 @@ theorem literal_yields_preserve (targets : List (Option ρ)) (literal : Run σ �
     yieldSequence (fun receiver => repeatedLiteral (pureValue receiver) literal invoke) targets s :=
   literal_block_preserves literal invoke (fun callback => yieldSequence callback targets) value stable s
 
+/-- Allocating the helper still runs once, and can raise or change
+    state. A successful allocation supplies the same driver instance. -/
+theorem literal_allocated_driver_preserves (literal : Run σ ε α) (allocate : Run σ ε κ)
+    (invoke : ρ → (α × α) → Run σ ε β)
+    (driver : κ → (Option ρ → Run σ ε (Option β)) → Run σ ε γ)
+    (value : α) (stable : ∀ s, literal s = (.ok value, s)) (s : σ) :
+    followedBy literal (fun shared =>
+      followedBy allocate fun helper =>
+        driver helper fun receiver =>
+          guarded { receiver := pureValue receiver, argument := pureValue (shared, shared), call := invoke })
+      s =
+    followedBy allocate (fun helper =>
+      driver helper fun receiver => repeatedLiteral (pureValue receiver) literal invoke) s := by
+  simpa [followedBy, stable] using
+    literal_block_preserves literal invoke (fun callback =>
+      followedBy allocate fun helper => driver helper callback) value stable s
+
 end Rbs.SafeNavigation

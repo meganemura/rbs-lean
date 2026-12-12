@@ -357,9 +357,21 @@ runtime the call must select the checked helper. A TracePoint check
 records the helper actually selected in the CRuby replay. Ordinary
 instances select the checked definition, while a subclass selects its
 override. The override inspects the block's binding and distinguishes
-the same two snapshots. The observed owners do not guarantee lookup
-in other executions. Next check calls on an object whose creation and
-lookup can also be established from the source.
+the same two snapshots. Those owners describe the executions tested.
+
+The verifier also recognizes a helper allocated into a local using a
+plain no-argument class construction. It checks the unchanged
+allocation, the declared class and its yield-only method.
+`SafeNavigation.literal_allocated_driver_preserves` preserves the
+allocation step itself, including state changes and exceptions.
+The verifier replayed the actual tidy output for this form as well.
+
+The runtime must still resolve the constant, `new` and the helper
+method to the checked implementation. A CRuby control replaces the
+class's `new` with one that returns a subclass. That subclass inspects
+the block's binding and distinguishes the two snapshots. Next check
+how to attach runtime method selection as separate evidence, with a
+clear distinction between one execution and the general proof.
 
 The source check uses Prism's byte offsets. A UTF-8 variant with a
 non-BMP character before the edit and in the frozen literal also

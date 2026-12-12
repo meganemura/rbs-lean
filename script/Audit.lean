@@ -56,6 +56,7 @@ run_cmd do
                  ``Rbs.SafeNavigation.literal_sharing_preserves,
                  ``Rbs.SafeNavigation.literal_block_preserves,
                  ``Rbs.SafeNavigation.literal_yields_preserve,
+                 ``Rbs.SafeNavigation.literal_allocated_driver_preserves,
                  ``Rbs.GenericArray.witness_none_iff, ``Rbs.GenericArray.witness_valid,
                  ``Rbs.GenericArray.guardedStore_iff, ``Rbs.GenericArray.guardedStoreSafe_iff,
                  ``Rbs.Tuple.same_cleanup, ``Rbs.Tuple.frozen_exit,

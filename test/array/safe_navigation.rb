@@ -426,3 +426,41 @@ rescue ArgumentError
   # A changed argument is outside the proof, irrespective of its display width.
 end
 puts "Replayed a UTF-8 direct-yield snapshot and rejected a changed code point."
+
+allocated_original = yield_original.sub("class Sample\n  def visit(first, second)\n    yield first\n    yield second\n  end",
+                                       "class YieldHelper\n  def visit(first, second)\n    yield first\n    yield second\n  end\nend\n\nclass Sample")
+                                   .sub("    visit(first, second)", "    runner = YieldHelper.new\n    runner.visit(first, second)")
+allocated_inlined = allocated_original.sub("    key = \"source\"\n", "")
+                                     .sub("same_key(key, key)", 'same_key("source", "source")')
+allocated_plan = SafeNavigation.classify_sharing(allocated_original, allocated_inlined, block_selector)
+abort allocated_plan.inspect unless allocated_plan.first == :allocated_yield_sharing
+ArithmeticCertificate.replay(SafeNavigation.render(allocated_original, allocated_inlined, allocated_plan))
+
+[
+  [allocated_original, allocated_inlined.sub("runner = YieldHelper.new", "runner = OtherHelper.new")],
+  [allocated_original, allocated_inlined.sub("runner.visit", "other.visit")],
+  [allocated_original, allocated_inlined].map do |source|
+    source.sub("class YieldHelper\n", "class YieldHelper\n  def initialize; end\n")
+  end
+].each do |before, after|
+  SafeNavigation.classify_sharing(before, after, block_selector)
+  abort "accepted a changed or unsupported allocation"
+rescue ArgumentError
+  next
+end
+observed_allocation = [allocated_original, allocated_inlined].map do |source|
+  world = Module.new
+  world.module_eval(source, __FILE__)
+  sample = world.const_get(:Sample)
+  normal = sample.new.compare_all(nil, sample.new)
+  helper = world.const_get(:YieldHelper)
+  substitute = Class.new(helper) do
+    def visit(_, _, &callback)
+      callback.binding.local_variable_defined?(:key)
+    end
+  end
+  helper.define_singleton_method(:new) { substitute.allocate }
+  [normal, sample.new.compare_all(nil, sample.new)]
+end
+abort observed_allocation.inspect unless observed_allocation == [[true, true], [true, false]]
+puts "Verified a locally allocated yield helper and replayed an observable replacement of its constructor."

@@ -184,16 +184,21 @@ module SafeNavigation
     call
   end
 
-  def block_driver(source, selector, call)
-    if call.name == :map && call.call_operator == "." && !call.arguments &&
+  def block_driver(source, selector, call, allocation)
+    if !allocation && call.name == :map && call.call_operator == "." && !call.arguments &&
        call.receiver.is_a?(Prism::LocalVariableReadNode) && call.receiver.depth.zero?
       return :block_sharing
     end
-    unless !call.receiver && !call.call_operator && call.arguments &&
+    unless call.arguments &&
            call.arguments.arguments.all? { _1.is_a?(Prism::LocalVariableReadNode) && _1.depth.zero? }
-      raise ArgumentError, "expected map or a direct yield helper called with locals"
+      raise ArgumentError, "expected a yield helper called with locals"
     end
     owner, caller = Reader.selector(selector)
+    if allocation
+      owner = allocated_owner(source, allocation, call)
+    elsif call.receiver || call.call_operator
+      raise ArgumentError, "expected map or a direct yield helper called with locals"
+    end
     raise ArgumentError, "expected a separate yield helper" if call.name.to_s == caller
     helper = Arithmetic.definition(source, owner, call.name.to_s)
     params = helper.parameters&.compact_child_nodes || []
@@ -209,7 +214,25 @@ module SafeNavigation
     }
       raise ArgumentError, "helper may only yield one of its parameters at each step"
     end
-    :yield_sharing
+    allocation ? :allocated_yield_sharing : :yield_sharing
+  end
+
+  def allocated_owner(source, allocation, call)
+    unless allocation.is_a?(Prism::LocalVariableWriteNode) && allocation.depth.zero? &&
+           IndexedAssignment.local?(call.receiver, allocation.name) && call.call_operator == "."
+      raise ArgumentError, "expected the fresh helper receiver to be saved once"
+    end
+    construct = allocation.value
+    unless construct.is_a?(Prism::CallNode) && construct.name == :new && construct.call_operator == "." &&
+           !construct.arguments && !construct.block && construct.receiver.is_a?(Prism::ConstantReadNode)
+      raise ArgumentError, "expected a plain no-argument class construction"
+    end
+    class_name = construct.receiver.name.to_s
+    klass = Reader.only(Arithmetic.classes(source).select { _1.constant_path.name.to_s == class_name }, "helper class")
+    if klass.body.body.any? { _1.name == :initialize }
+      raise ArgumentError, "expected no initializer in the helper class"
+    end
+    class_name
   end
 
   def enclosing_call(node, inner)
@@ -221,13 +244,19 @@ module SafeNavigation
   def classify_sharing(before, after, selector)
     old = sharing_body(before, selector)
     edited = sharing_body(after, selector)
-    write, old_call = old.body
-    unless old.body.size == 2 && write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero? &&
+    write, allocation, old_call = old.body.size == 2 ? [old.body.first, nil, old.body.last] : old.body
+    unless [2, 3].include?(old.body.size) && write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero? &&
            write.value.is_a?(Prism::StringNode) && write.value.frozen?
       raise ArgumentError, "expected one frozen string shared by two guarded arguments"
     end
-    new_call = Reader.only(edited.body, "inlined guarded call")
-    direct = sharing_call?(old_call)
+    if allocation
+      unless edited.body.size == 2 && edited.body.first.slice == allocation.slice &&
+             allocation.is_a?(Prism::LocalVariableWriteNode) && allocation.name != write.name
+        raise ArgumentError, "expected the helper allocation to stay unchanged"
+      end
+    end
+    new_call = allocation ? edited.body.last : Reader.only(edited.body, "inlined guarded call")
+    direct = !allocation && sharing_call?(old_call)
     call, inlined = direct ? [old_call, new_call] : [block_call(old_call), block_call(new_call)]
     depth = direct ? 0 : 1
     unless call.receiver.name != write.name && call.arguments.arguments.all? { |arg|
@@ -246,8 +275,10 @@ module SafeNavigation
       unless enclosing_call(old_call, call) == enclosing_call(new_call, inlined)
         raise ArgumentError, "expected an unchanged block invocation and parameter list"
       end
-      kind = block_driver(before, selector, old_call)
-      [kind, kind == :yield_sharing ? "guarded_frozen_string_yields" : "guarded_frozen_string_block"]
+      kind = block_driver(before, selector, old_call, allocation)
+      scope = { block_sharing: "guarded_frozen_string_block", yield_sharing: "guarded_frozen_string_yields",
+                allocated_yield_sharing: "guarded_frozen_string_allocated_yields" }.fetch(kind)
+      [kind, scope]
     end
   end
 
@@ -312,6 +343,21 @@ module SafeNavigation
             yieldSequence (fun receiver => repeatedLiteral (pureValue receiver) (pureValue value) invoke) targets state :=
           literal_yields_preserve targets (pureValue value) invoke value (fun _ => rfl) state
       LEAN
+    when :allocated_yield_sharing
+      <<~LEAN
+        open Rbs.IndexedOrAssign
+
+        theorem preserves (value : α) (allocate : Run σ ε κ) (invoke : ρ → (α × α) → Run σ ε β)
+            (driver : κ → (Option ρ → Run σ ε (Option β)) → Run σ ε γ) (state : σ) :
+            followedBy (pureValue value) (fun shared =>
+              followedBy allocate fun helper =>
+                driver helper fun receiver =>
+                  guarded { receiver := pureValue receiver, argument := pureValue (shared, shared), call := invoke })
+              state =
+            followedBy allocate (fun helper =>
+              driver helper fun receiver => repeatedLiteral (pureValue receiver) (pureValue value) invoke) state :=
+          literal_allocated_driver_preserves (pureValue value) allocate invoke driver value (fun _ => rfl) state
+      LEAN
     else
       <<~LEAN
         theorem preserves (op : Send σ ε ρ α β) (state : σ) :
@@ -361,11 +407,14 @@ module SafeNavigation
         elsif kind == :yield_sharing
           report.fetch(:checks) << "helper_only_yields_unmodified_positional_parameters"
           report.fetch(:assumptions) << "The helper call dispatches to the checked implementation at runtime."
+        elsif kind == :allocated_yield_sharing
+          report.fetch(:checks).concat(%w[unchanged_helper_allocation no_initializer_in_declared_helper_class helper_only_yields_unmodified_positional_parameters])
+          report.fetch(:assumptions) << "At runtime the constant and allocation select the declared helper class, and the call selects its checked implementation."
         end
       else
         report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
       end
-      if %i[string_node sharing block_sharing yield_sharing].include?(kind)
+      if %i[string_node sharing block_sharing yield_sharing allocated_yield_sharing].include?(kind)
         report.fetch(:assumptions) << "CRuby preserves the identity of this plain frozen string literal."
       end
       puts JSON.generate(report)
