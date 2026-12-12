@@ -1441,3 +1441,40 @@ bundle exec ruby test/method/type_argument_line_inventory.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### The value type after extracting an asserted argument
+
+[The extraction probe](script/extract_assertion.rb) replays the
+Ruby written by Tydy commits `ceeefd2` and `b483f99` after
+extracting the literal in `[1] #: Array[String | Integer]` to
+`saved`. Both versions report a checked edit. The first places
+the assertion on the local read passed to consume. The second
+keeps it on the extracted producer in the assignment.
+
+The selected consume method type, default diagnostics and
+CRuby result agree. The earlier output infers `Array[Integer]`
+for the array literal and the local. The corrected output
+preserves `Array[String | Integer]` at the producer and on
+the local read. The replay observes the assertion itself and
+its operand separately.
+
+A control adds the same `saved << 'tea'` to each extracted
+source. Both checkers reject the earlier local's append and
+accept the corrected local's append. Both Ruby results are
+`[1, "tea"]`, which RBS::Test accepts under the union element
+type and rejects under the Integer element type.
+
+[AssertionWrite](Rbs/AssertionWrite.lean) reuses the shared
+array update model to prove that the appended sample conforms
+to the maintained union type and violates the narrowed type.
+The replay checks the observed roles and producer types and
+rejects substituting the widened type for the earlier producer.
+
+```sh
+lake build Rbs.AssertionWrite
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/extract_assertion.rb
+bundle exec ruby test/method/extract_assertion.rb
+```
+
+Use `--lean` on the probe to print the replay.

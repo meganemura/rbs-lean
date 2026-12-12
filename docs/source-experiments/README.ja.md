@@ -302,3 +302,7 @@ Lean は対応が変わった呼び出しを示し、同じ識別子が重複し
 [複数のCRLFコメント](../../TYPE_BOUNDS.md#lifting-multiple-annotations-without-conflating-shared-reads)では、
 同じ型引数コメントを使う二つの呼び出しと、値式の型アサーションをそれぞれ照合しました。
 診断が同じでも、型引数の読取りが一つ欠けたことを Lean で検出しました。
+
+[型アサーションを含む抽出](../../TYPE_BOUNDS.md#the-value-type-after-extracting-an-asserted-argument)では、
+Tydyの二つの実出力から、利用側の呼び出しと配列を生成する式の型を別々に比較しました。
+利用側の型が同じでも、生成式の型の差は後から文字列を追加すると両検査器の診断に現れました。

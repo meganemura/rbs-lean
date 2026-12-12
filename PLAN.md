@@ -9,39 +9,37 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The lifted CRLF view now restores four
-comments in one Buffer client. Three explicit type comments
-supply four method reads, including the two sibling calls
-that share one comment. The fourth comment asserts the result
-expression's array type. Dropping one of the restored method
-applications kept the diagnostics and expression assertion
-while changing the arguments read at its call.
+**What changed.** Replaying two actual Tydy extract-local versions
+separated the array producer from the local read at the consumer.
+Moving the assertion to the read narrowed the stored array to
+`Array[Integer]`. Keeping it on the producer maintained
+`Array[String | Integer]`. The original consumer signature,
+diagnostics and runtime result agreed. A subsequent string append
+was rejected by both checkers only with the narrowed local.
 
-**Shared with tydy.** Identify matched calls by their roles or
-an independently validated source interval. Multiple calls
-can share a comment and its coordinates. Keep the ordered
-argument reads, value-expression assertions and diagnostics
-as separate observations on those identities.
+**Shared with tydy.** A call comparison tracks the consumer's
+contract. A value assertion can also determine the producer
+and local's types. Follow the assertion and observe the type
+at each selected value expression before and after extraction.
 
-**Next action.** Compare a refactoring with a moved expression
-assertion. Reuse the call and coordinate checks and identify
-the original expression, the extracted value and the read at
-the edited call. Include a case where the call contract and
-diagnostics agree while the inferred value expression type
-changes.
+**Next action.** Compare extraction where a call's expected type
+supplies a context for an unannotated literal. Include a direct
+empty array and an empty array passed through a generic method.
+Measure the types at the original value, the extracted value and
+the local read, and record whether diagnostics or overload
+selection distinguish the edit.
 
-**Claim and risk.** The lifted view in this example rebuilds
-only the listed method applications and type assertion. The
-projected source has no other annotation mappings. The
-individual call roles and the operand of the assertion have
-independent fixture evidence. The replay checks these observed
-keys, ordered arguments and value types.
+**Claim and risk.** The append proof uses the observed scalar
+element domains and a shared array update. The Ruby checks
+compare the two captured Tydy outputs and one independent
+later-use control. The proof depends on the observed producer
+type and roles in the source fixture.
 
-**Exit test.** Reproduce a value expression and a local read
-that differ in where the assertion applies. Report the old and
-new operand type with the same call under both versions. Add
-a counterexample to comparing only return type and diagnostics,
-and reject a stale expression pairing in Lean.
+**Exit test.** Capture an actual extraction whose consumer
+contract is unchanged, compare the nested value types and
+show an independently checkable downstream distinction. Retain
+a preserving control and reject one replay that substitutes
+the consumer type for the producer type.
 
 ## Parallel experiment on mutable tuples
 

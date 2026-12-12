@@ -1529,3 +1529,12 @@ two sibling calls, and their independently identified reads
 both survived. Another preserved the distinction between the
 local read and its asserted array type. A partial lift kept
 the diagnostic while losing one explicit argument vector.
+
+## Value assertions in Tydy extraction
+
+[The extraction replay](TYPE_BOUNDS.md#the-value-type-after-extracting-an-asserted-argument)
+compares two concrete Tydy outputs. Keeping a type assertion on
+the consumer's local read hid the producer's narrower array type.
+The later append exposed that change in both checkers. Moving
+the assertion with the extracted producer preserved its element
+domain, and Lean replayed the shared write distinction.

@@ -337,3 +337,8 @@ locations with a lifted CRLF source view.
 checks shared type argument comments and a value assertion in
 the same source. The replay detects a missing argument vector
 even when the diagnostics stay the same.
+
+[Assertion-preserving extraction](../../TYPE_BOUNDS.md#the-value-type-after-extracting-an-asserted-argument)
+compares two Tydy outputs with identical consumers. A later
+append distinguishes their local types even though Ruby
+produces the same array.
