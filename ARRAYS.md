@@ -118,3 +118,25 @@ The observation test reproduces this difference with identical return
 values and array contents. A future comparison of Steep's AST paths
 should distinguish type synthesis from the evaluation trace a
 source-level rewrite needs to preserve.
+
+## Saving the receiver and index
+
+The [indexed-assignment model](Rbs/IndexedOrAssign.lean) proves that a
+Ruby-style expansion using two fresh locals preserves the result and
+final state for arbitrary modeled operations, including operations that
+raise after changing state.
+
+```ruby
+target = receiver()
+slot = index()
+target[slot] || (target[slot] = rhs())
+```
+
+The CRuby replay compares both forms for initial values of nil, false and
+zero, with and without an exception at each evaluation step. It records
+the result or exception, array contents and evaluation order. The proof
+assumes the new locals do not affect the operations or introduce an
+observable change to scope. It models a single evaluated index and
+does not certify the Ruby source transformation. The next experiment
+is to recognize this exact edit in before and after Ruby and to reject
+local-name collisions or reuse of an address expression.

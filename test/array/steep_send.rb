@@ -106,3 +106,40 @@ end
 abort original.inspect unless original == [7, [7], %i[receiver index rhs]]
 abort expanded.inspect unless expanded == [7, [7], %i[receiver index receiver index rhs]]
 puts "CRuby distinguished the evaluation order of the original assignment and its source expansion."
+
+def observe_cached_assignment(initial, failure)
+  events = []
+  values = [initial]
+  observe = lambda do |stage|
+    events << stage
+    raise RuntimeError, stage.to_s if stage == failure
+  end
+  values.define_singleton_method(:[]) do |index|
+    observe.call(:read)
+    super(index)
+  end
+  values.define_singleton_method(:[]=) do |index, value|
+    observe.call(:write)
+    super(index, value)
+  end
+  receiver = -> { observe.call(:receiver); values }
+  index = -> { observe.call(:index); 0 }
+  rhs = -> { observe.call(:rhs); 7 }
+  result = yield(receiver, index, rhs)
+  [result, values, events]
+rescue RuntimeError => error
+  [error.class, error.message, values, events]
+end
+
+[nil, false, 0].product([nil, :receiver, :index, :read, :rhs, :write]).each do |initial, failure|
+  original = observe_cached_assignment(initial, failure) do |receiver, index, rhs|
+    receiver.call[index.call] ||= rhs.call
+  end
+  cached = observe_cached_assignment(initial, failure) do |receiver, index, rhs|
+    target = receiver.call
+    slot = index.call
+    target[slot] || (target[slot] = rhs.call)
+  end
+  abort [initial, failure, original, cached].inspect unless original == cached
+end
+puts "Saving the receiver and index matched 18 CRuby runs, including short circuits and exceptions."
