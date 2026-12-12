@@ -194,3 +194,59 @@ Dir.mktmpdir("rbs-guarded-symbol") do |dir|
   abort outcomes.inspect unless outcomes == [expected, expected]
 end
 puts "Verified RBS type-parameter validation after hoisting a symbol, with present and missing locations."
+
+require "rbs/collection/config/lockfile_generator"
+
+generator = RBS::Collection::Config::LockfileGenerator
+generator_source = File.read(generator.instance_method(:assign_gem).source_location.first)
+generator_edited = generator_source.sub('          src_data = entry&.fetch("source", nil)',
+                                        "          source_key = \"source\"\n          src_data = entry&.fetch(source_key, nil)")
+generator_proof = SafeNavigation.render(generator_source, generator_edited)
+ArithmeticCertificate.replay(generator_proof)
+thawed = generator_edited.sub("frozen_string_literal: true", "frozen_string_literal: false")
+[
+  thawed,
+  generator_edited.sub('source_key = "source"', 'source_key = +"source"'),
+  generator_edited.sub('source_key = "source"', 'source_key = "ignore"')
+].each do |mutant|
+  abort "mutation did not change the generator input" if mutant == generator_edited
+  SafeNavigation.render(generator_source, mutant)
+  abort "accepted a changed frozen string extraction"
+rescue ArgumentError
+  next
+end
+
+info = SafeNavigation.pinned_site(generator_source)
+generator_variants = [generator_edited, thawed].map do |source|
+  definition = SafeNavigation.definition(source, info)
+  pragma = source.lines.first
+  generator.class_eval(<<~RUBY, __FILE__, __LINE__)
+    #{pragma.chomp}
+    ::Class.new(self) do
+      #{definition.slice}
+    end
+  RUBY
+end
+observed_keys = [generator, *generator_variants].map do |klass|
+  [true, false].map do |has_entry|
+    instance = klass.allocate
+    keys = []
+    entry = {}
+    entry.define_singleton_method(:fetch) do |key, fallback|
+      keys << key
+      super(key, fallback)
+    end
+    entries = has_entry ? { "example" => entry } : {}
+    lockfile = Struct.new(:gems).new({ "example" => {} })
+    instance.define_singleton_method(:gem_entries) { entries }
+    instance.define_singleton_method(:lockfile) { lockfile }
+    2.times { instance.send(:assign_gem, name: "example", version: "1", skip: true) }
+    keys
+  end
+end
+original_keys, edited_keys, thawed_keys = observed_keys.map { |with_entry, absent| abort absent.inspect unless absent.empty?; with_entry }
+abort observed_keys.inspect unless original_keys == edited_keys && edited_keys == thawed_keys &&
+                                   edited_keys == %w[source ignore source ignore] &&
+                                   original_keys.zip(edited_keys).all? { |a, b| a.frozen? && a.equal?(b) } &&
+                                   thawed_keys.none?(&:frozen?) && thawed_keys.map(&:object_id).uniq.size == 4
+puts "Verified the RBS lockfile's frozen key, including identity across calls and a mutable-string control."

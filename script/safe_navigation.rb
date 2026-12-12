@@ -11,7 +11,7 @@ module SafeNavigation
       gem: "rbs", version: "4.2.0", path: "lib/rbs/definition_builder.rb",
       class_name: "DefinitionBuilder", method: :define_method, receiver: "self_type_methods",
       call: :fetch, argument: "original.old_name", scope: "guarded_alias_argument",
-      hoist: { index: 1, literal: "nil", type: :nil_node, scope: "guarded_alias_nil_default" }
+      hoist: { index: 1, literal: "nil", type: :nil_node, local: :original_method, scope: "guarded_alias_nil_default" }
     },
     "b3e521814adafe9697f15a6f38c1e4f01ce5805cfe02420bdd8bc3a9928b8536" => {
       gem: "steep", version: "2.1.0", path: "lib/steep/server/master.rb",
@@ -23,6 +23,12 @@ module SafeNavigation
       class_name: "Validate", method: :validate_type_alias, receiver: "decl.decl.location",
       call: :aref, argument: ":type_params", scope: "guarded_type_params_argument",
       hoist: { index: 0, literal: ":type_params", type: :symbol_node, scope: "guarded_type_params_symbol" }
+    },
+    "de5759504f673d9c9f82c225691625a5d6525ef6f99265a716ef9e25cae99f6e" => {
+      gem: "rbs", version: "4.2.0", path: "lib/rbs/collection/config/lockfile_generator.rb",
+      class_name: "LockfileGenerator", method: :assign_gem, receiver: "entry",
+      call: :fetch, argument: '"source"', scope: "guarded_lockfile_argument",
+      hoist: { index: 0, literal: '"source"', type: :string_node, local: :src_data, scope: "guarded_lockfile_frozen_key" }
     }
   }.freeze
 
@@ -32,8 +38,15 @@ module SafeNavigation
     owner = parsed.value.breadth_first_search do |node|
       node.is_a?(Prism::ClassNode) && node.constant_path.slice == site.fetch(:class_name)
     end
-    methods = owner&.body&.compact_child_nodes || []
-    Reader.only(methods.select { _1.is_a?(Prism::DefNode) && _1.name == site.fetch(:method) }, "guarded method")
+    methods = (owner&.body&.compact_child_nodes || []).filter_map do |node|
+      next node if node.is_a?(Prism::DefNode)
+      if node.is_a?(Prism::CallNode) && node.name == :private && !node.receiver && !node.block &&
+         node.arguments&.arguments&.size == 1
+        method = node.arguments.arguments.first
+        method if method.is_a?(Prism::DefNode)
+      end
+    end
+    Reader.only(methods.select { _1.name == site.fetch(:method) }, "guarded method")
   end
 
   def guarded_call(source, site)
@@ -93,8 +106,8 @@ module SafeNavigation
     literal = before_call.arguments.arguments.fetch(hoist.fetch(:index))
     owner = definition(before, site).body
     statement = owner.breadth_first_search do |node|
-      if hoist.fetch(:type) == :nil_node
-        node.is_a?(Prism::LocalVariableWriteNode) && node.name == :original_method && node.depth.zero?
+      if hoist[:local]
+        node.is_a?(Prism::LocalVariableWriteNode) && node.name == hoist.fetch(:local) && node.depth.zero?
       else
         node.is_a?(Prism::CallNode) && node.name == :validate_type_params && node.receiver&.slice == "@validator"
       end
@@ -102,6 +115,9 @@ module SafeNavigation
     unless literal.type == hoist.fetch(:type) && literal.slice == hoist.fetch(:literal) && statement &&
            IndexedAssignment.local?(read, read.name) && fresh?(read.name, before)
       raise ArgumentError, "expected extraction of the original literal into a fresh local"
+    end
+    if literal.is_a?(Prism::StringNode) && !literal.frozen?
+      raise ArgumentError, "the string literal must be frozen"
     end
     prefix = before.byteslice(0, statement.location.start_offset)
     indent = prefix.lines.last
@@ -141,16 +157,17 @@ module SafeNavigation
               withDefault receiver argument invoke none state :=
           literal_default_preserves receiver argument invoke none (pureValue none) (fun _ => rfl) state
       LEAN
-    when :symbol_node
+    when :symbol_node, :string_node
+      value = plan.first == :symbol_node ? "type_params" : "source"
       <<~LEAN
         open Rbs.IndexedOrAssign
 
         theorem preserves (receiver : Run σ ε (Option ρ)) (argument : Run σ ε α)
             (invoke : ρ → α → String → Run σ ε β) (state : σ) :
-            followedBy (pureValue "type_params") (withDefault receiver argument invoke) state =
-              withDefault receiver argument invoke "type_params" state :=
-          literal_default_preserves receiver argument invoke "type_params"
-            (pureValue "type_params") (fun _ => rfl) state
+            followedBy (pureValue "#{value}") (withDefault receiver argument invoke) state =
+              withDefault receiver argument invoke "#{value}" state :=
+          literal_default_preserves receiver argument invoke "#{value}"
+            (pureValue "#{value}") (fun _ => rfl) state
       LEAN
     else
       <<~LEAN
@@ -185,9 +202,13 @@ module SafeNavigation
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      check = { nil_node: "hoisted_argument_is_nil_literal", symbol_node: "hoisted_argument_is_symbol_literal" }
+      check = { nil_node: "hoisted_argument_is_nil_literal", symbol_node: "hoisted_argument_is_symbol_literal",
+                string_node: "hoisted_argument_is_frozen_string_literal" }
         .fetch(kind, "argument_remains_under_nil_guard")
       report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
+      if kind == :string_node
+        report.fetch(:assumptions) << "CRuby preserves the identity of this plain frozen string literal."
+      end
       puts JSON.generate(report)
     else
       $stdout.write(proof)

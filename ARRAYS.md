@@ -266,11 +266,15 @@ CRuby passes through the same location for a parsed type alias and
 passes nil when the source location is absent. The adapter rejects
 replacing the symbol with a string or a different symbol.
 
-The next candidate is `entry&.fetch("source", nil)` in RBS's lockfile
-generator, which declares `frozen_string_literal: true`. A CRuby
-control captured the key given to three fetches across the original
-and extracted forms. With the pragma enabled, all three calls
-received the same frozen object. With the pragma disabled, there
-were three distinct mutable objects. The verifier does not yet
-accept either string form. Require evidence for the pragma and the
-literal before extending the fixed-value model to the frozen case.
+The adapter verifies extracting the key from
+`entry&.fetch("source", nil)` in RBS's lockfile generator. It checks
+the pinned source, the unchanged `frozen_string_literal: true` pragma,
+and Prism's frozen flag for the plain literal. The CRuby control
+observes the same frozen object across calls to the original and
+edited methods. Disabling the pragma gives distinct mutable objects
+and is rejected by the verifier. The result reports CRuby's
+frozen-literal identity as a runtime premise.
+
+Next look for cases where the original input does allocate a new
+string. Check its observable identity across multiple reads before
+trying to apply a fixed-value proof.
