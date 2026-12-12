@@ -1176,6 +1176,12 @@ second bound gives independent evidence. Both installed checkers accepted
 the method implementation. Four calls without default diagnostics failed
 in CRuby before the method returned.
 
+[Three providers with the same signatures](TYPE_BOUNDS.md#where-the-call-fails)
+gave different failure sites. Moving an operation onto the second argument
+inside the provider left all eight final values or exception receivers
+unchanged. Four exceptions occurred before the caller received a value.
+Lean distinguishes delivery, the failure site and the final result.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

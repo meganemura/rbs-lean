@@ -9,26 +9,35 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Recovery through untyped can allow the second type
-argument and retain a concrete return type after the first constraint
-failed. A provider using the first bound can fail before returning.
+**What changed.** Comparing three implementations of the same
+signatures exposed four failures that crossed a method boundary.
+A concrete return type describes a normal return. The provider can
+fail before the local receives its value.
 
-**Next action.** Compare providers that use the first argument, use
-the second argument or directly return the second. Keep the signatures
-and supplied arguments fixed. Pass the result to an operation requiring
-String and record which operation actually fails.
+**Shared with tydy.** For edits moving calls across a binding, record
+whether the assignment completed and which frame raised. The same
+exception class, operation and receiver can hide a change of failure
+site. For generic edits, compare the slot selected by each bound even
+when the binder occurs later in the list.
 
-**Claim and risk.** The consumer receives a value only if the provider
-returns. The same overall exception can hide a change in which operation
-failed. Keep the projected operations and their execution order explicit.
+**Next action.** Examine the first core overload of `Array.try_convert`,
+`[A < Array[U], U] (A array) -> A`. Its upper bound refers forward to
+U. Compare the projected overload in isolation with the full three
+overloads and the actual Ruby operation.
 
-**Exit test.** Observe the checks on providers and clients, including
-the installed tools and Steep's application worker. Replay the exact
-calls in CRuby, recording the failing receiver and whether the
-consumer ran. Characterize the conditions for each outcome in Lean.
+**Claim and risk.** Applying only earlier type arguments cannot resolve
+a reference to the second slot from the first. A later overload or
+recovery can hide the difference at the call site. Keep the source
+contract, comparison operands, selected type and runtime identity
+as separate observations.
 
-**Then decide.** Use the observed effects of moving a check across
-the call boundary to choose a concrete edit or explore nested bounds.
+**Exit test.** Inspect the installed core declaration. Vary array
+element types and the explicit U, with a non-array control. Check the
+projected forward dependency in Lean. Observe the two stock CLIs,
+Steep's application path and CRuby outcomes on the same expressions.
+
+**Then decide.** Use the first mismatch to choose whether to explore
+overload selection or dependent argument order in more depth.
 
 ## Parallel experiment on mutable tuples
 

@@ -1310,3 +1310,22 @@ no default diagnostics on the eight original calls. Four failed in
 CRuby before returning. A concrete return type after recovery can
 therefore accompany a call that fails inside the method. Next compare
 which operation is reached when a client uses the return value.
+
+## Sixty-third review • 2026-12-12
+
+[Provider and client failures](TYPE_BOUNDS.md#where-the-call-fails)
+separated the type assigned to a call from whether it returned. With
+identical signatures, the same Integer receiver and the same exception
+operation, four failures moved across the provider boundary. A sentinel
+showed whether the assignment completed. Lean replayed all 24 outcomes
+and proves exactly when including the site distinguishes two providers.
+
+Both CLIs accepted all three providers and reported ten type argument
+hints on the eight clients. The experimental Steep worker inferred an
+Integer receiver and flagged one client call. Only the provider returning
+directly reached that call for the input in question.
+
+The next real signature is the first overload of Array.try_convert.
+Its first upper bound uses the second parameter. Applying only earlier
+arguments leaves that dependency unresolved. Compare this overload
+alone with the complete core declaration.

@@ -82,3 +82,4 @@ ruby -S bundle exec ruby test/method/bound_rename.rb
 ruby -S bundle exec ruby test/method/bound_call.rb
 ruby -S bundle exec ruby test/method/bound_stages.rb
 ruby -S bundle exec ruby test/method/bound_recovery.rb
+ruby -S bundle exec ruby test/method/bound_client.rb

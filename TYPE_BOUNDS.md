@@ -556,3 +556,83 @@ bundle exec ruby test/method/bound_recovery.rb
 ```
 
 Use `--lean` on the report command to print the generated replay.
+
+## Where the call fails
+
+Keep the two [recovery signatures](#recovery-after-a-failed-first-bound)
+and the eight clients. Each client assigns the result to a local and
+then calls `upcase` on that value. For example,
+
+```ruby
+out1 = Plain.chain(1, 2) # $ Integer, Integer
+out1.upcase
+```
+
+[Three providers](script/bound_client.rb) all return the second argument
+`b` on normal completion. One calls `p.upcase` first, another calls
+`b.upcase` first, and the last immediately returns `b`. Integer values
+1 and 2 distinguish the two arguments even when their types coincide.
+The String arguments are `"p"` and `"b"`.
+
+### Observed outcomes in CRuby
+
+Each row covers both methods with all four pairs of types. The columns
+count mutually exclusive outcomes.
+
+| Provider body | Failure on p | Failure on b inside provider | Failure in client | Client returned "B" |
+| --- | ---: | ---: | ---: | ---: |
+| Call p.upcase then return b | 4 | 0 | 2 | 2 |
+| Call b.upcase then return b | 0 | 4 | 0 | 4 |
+| Return b | 0 | 0 | 4 | 4 |
+
+The last two rows have identical final values or matching exceptions
+by class, operation and receiver on every call. On four calls the local
+receives 2 in the last row and stays at its initial sentinel in the
+middle row. The experiment records the first backtrace location for
+each `NoMethodError` and independently checks whether the assignment
+completed. The consumer uses the same expression for each provider.
+
+### What the checkers see
+
+The installed Steep and Scarp CLIs accepted each provider even with
+hints enabled. Against the shared signatures, both reported ten type
+argument hints and no default diagnostics on the eight clients.
+The installed Steep service typed six return expressions as `untyped`
+and two as String. The local receivers of `upcase` inherited those types.
+
+With the earlier substitution experiment, the Steep worker reported
+one Integer, four String and three `untyped` return types. It flagged
+`out1.upcase` with `Ruby::NoMethod`. For that input, CRuby actually
+reached the client call only in the third provider. The first two
+failed earlier. These client checks take the signature as input.
+The provider bodies are checked separately.
+
+### A precise observation boundary
+
+[BoundClient](Rbs/BoundClient.lean) models an operation whose success
+is a fixed predicate of a value. On completion the provider returns the
+second value. The client applies the operation to that value.
+`sites_iff`, `delivered_iff` and `ok_iff` characterize each failure,
+delivery to the client and success. `valid_ok` proves success for all
+three providers under either original pair of bounds, assuming the
+operation succeeds exactly on the cap domain and each argument belongs
+to its supplied type.
+
+`same_result` proves that inserting an operation on the second value
+preserves the final observation of a value on success or no value on
+failure. `relocate_iff` shows that including the exception site makes
+these versions equal exactly when the operation on that value succeeds.
+The model assumes repeated evaluations agree on success. Side effects,
+object identity and changes to method lookup require separate checks.
+[The test](test/method/bound_client.rb) replays all 24 observed failure
+sites or successes and the assignment decisions in Lean. Ruby checks
+the actual successful values and exception receivers.
+
+```sh
+lake build Rbs.BoundClient
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/bound_client.rb
+bundle exec ruby test/method/bound_client.rb
+```
+
+Use `--lean` on the report command to print the generated replay.
