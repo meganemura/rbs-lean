@@ -910,3 +910,25 @@ formal position in the concrete types.
 RBS's own Class#update calls the constructor with values from supplied
 keywords or existing readers. The same type can describe an old field
 and its replacement. Trace that choice next, including explicit nil.
+
+## Forty-third review • 2026-12-12
+
+[KeywordUpdate](ENTRY_CONSTRUCTION.md#omitted-keywords-and-explicit-nil)
+traces optional keywords through a pure reader default, forwarding and
+construction. Checking tagged sources when all keys are supplied and
+when all are omitted is necessary and sufficient for correct selection
+for every subset. This uses the fact that a local branches only on its
+own presence. The CLI matched 1,024 calls and 256 independent exhaustive
+comparisons and rejected ten malformed requests.
+
+RBS 4.2.0's AST::Declarations::Class#update matched all 128 subsets of
+seven keywords and 896 reader identities. A fixed edit that forwarded
+self.location passed the RBS::Test checks and declaration equality but
+ignored nil on all 64 calls supplying it. The JSON representations
+differed exactly in the location field on those calls. The Ruby adapter
+rejected 13 unsupported changes.
+
+The proof assumes a particular constructor and stable readers. A real
+caller can still give a correct method the wrong value. Sorter#sort_decl
+calls update twice with members on three declaration classes. Check both
+the call sites and each implementation next.

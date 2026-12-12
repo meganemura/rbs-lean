@@ -9,29 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** A constructor can return an object of the right
-type from the wrong keyword. The composed reader proof separates the
-source of the value from the predicates that accept it. An update
-method adds another choice of source for each field.
+**What changed.** Class#update preserves the old readers on omitted
+keywords and replaces the others with the supplied values. A stale
+location survived both RBS::Test and declaration equality. Repeating
+the operation in a real caller adds a question about which value wins.
 
-**Next action.** Follow RBS 4.2.0's AST::Declarations::Class#update
-through the defaults, forwarding and constructor assignments to its
-readers. Check that supplied keywords replace exactly those fields
-and that all remaining readers retain the old values.
+**Next action.** Inspect the two calls to decl.update in RBS 4.2.0's
+Sorter#sort_decl. Compose the reader guarantees across two updates and
+check the projections of Class, Module and Interface. Observe the actual
+receiver, arguments and returned declaration at each call.
 
-**Claim and risk.** Omission and an explicit nil are different events.
-A type-preserving edit that forwards the old location unconditionally
-could ignore a supplied nil. State the assumptions on reader effects
-and on which constructor self.class.new actually invokes.
+**Claim and risk.** Replacing members twice should leave the second
+array in the result and keep the initial values of every other reader.
+A correct update method can still receive a stale array. Dispatch to
+another implementation and the correctness of the sort itself remain
+separate assumptions.
 
-**Exit test.** Compare every subset of the seven optional keywords
-with CRuby on a real declaration. Include a nullable field with an
-initial non-nil value. Detect a stale read even when the result still
-satisfies the RBS type. Reject unrelated forwarding shapes.
+**Exit test.** For each declaration kind compare the two calls with
+CRuby. Check that the first result reaches the second call and that
+the argument at each call is the intended current value. Include a
+stale-array mutation whose type still passes. Separate assumptions
+about method owners and values from those proved by Lean.
 
-**Then decide.** Use the measured assumptions about dispatch and field
-reads to choose between extending to another update implementation or
-checking an actual change to this one.
+**Then decide.** Use the first source of disagreement to choose between
+checking more of the sender and extending the receiver model.
 
 ## Parallel experiment on mutable tuples
 

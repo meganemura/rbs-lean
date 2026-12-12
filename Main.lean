@@ -9,6 +9,7 @@ import Rbs.PriceLookup
 import Rbs.ReaderSwap
 import Rbs.SwapSites
 import Rbs.ConstructedReader
+import Rbs.KeywordUpdate
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -663,6 +664,40 @@ private def readConstructor (req : Json) : Except String KeywordReaders.Construc
     pure (dst, src)
   return ⟨ps, writes, rs⟩
 
+private def judgeKeywordUpdate (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 5 then throw "expected constructor, defaults, forward and supplied"
+  let program ← req.getObjVal? "constructor"
+  if (← program.getObj?).size != 3 then throw "expected parameters, writes and readers"
+  let c ← readConstructor program
+  unless c.parameters.Perm c.readers do throw "expected one parameter per reader"
+  unless (KeywordReaders.sources c).isSome do throw "uninitialized reader"
+  let supplied ← req.getObjValAs? (List String) "supplied"
+  unless supplied.Nodup ∧ supplied.all c.readers.contains do throw "invalid supplied keywords"
+  let defaults ← req.getObjVal? "defaults"
+  let forward ← req.getObjVal? "forward"
+  if (← defaults.getObj?).size != c.readers.length || (← forward.getObj?).size != c.parameters.length then
+    throw "expected one default and one forwarded argument per key"
+  let bindings ← c.readers.mapM fun k => do
+    let d ← defaults.getObjValAs? String k
+    let [kind, name] ← forward.getObjValAs? (List String) k | throw "expected a source and a name"
+    unless c.readers.contains d && c.readers.contains name do throw "unknown keyword"
+    let f ← match kind with
+      | "local" => pure (KeywordUpdate.Forward.localVar name)
+      | "old" => pure (.oldRead name)
+      | _ => throw "unknown forwarding mode"
+    return (k, (d, f))
+  let lookup := fun k => (bindings.lookup k).getD (k, KeywordUpdate.Forward.localVar k)
+  let u : KeywordUpdate.Update := ⟨c, fun k => (lookup k).1, fun k => (lookup k).2⟩
+  let has := fun k => supplied.contains k
+  let some tags := KeywordUpdate.origins u has | throw "missing origins"
+  let sources := tags.map fun
+    | .old name => ["old", name]
+    | .supplied name => ["supplied", name]
+  let ok := decide (KeywordUpdate.Matches u has)
+  let universal := decide (KeywordUpdate.Matches u (fun _ => false) ∧ KeywordUpdate.Matches u (fun _ => true))
+  return Json.mkObj [("id", toJson id), ("ok", toJson ok), ("sources", toJson sources),
+    ("universal", toJson universal), ("failed", toJson (if ok then [] else ["routing"]))]
+
 private def judgeConstructedReader (id : String) (req : Json) : Except String Json := do
   if (← req.getObj?).size != 9 then throw "unexpected constructed reader fields"
   let program ← req.getObjVal? "constructor"
@@ -705,6 +740,7 @@ private def judgeKeywordReaders (id : String) (req : Json) : Except String Json 
     ("failed", toJson (if ok then [] else ["routing"]))]
 
 private inductive Mode where
+  | keywordUpdate
   | constructedReader
   | keywordReaders
   | swapSites
@@ -729,6 +765,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .keywordUpdate := mode then return ← judgeKeywordUpdate id req
   if let .constructedReader := mode then return ← judgeConstructedReader id req
   if let .keywordReaders := mode then return ← judgeKeywordReaders id req
   if let .swapSites := mode then return ← judgeSwapSites id req
@@ -803,6 +840,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--keyword-update"] => some Mode.keywordUpdate
     | ["--constructed-reader"] => some Mode.constructedReader
     | ["--keyword-readers"] => some Mode.keywordReaders
     | ["--swap-sites"] => some Mode.swapSites
@@ -826,7 +864,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--constructed-reader | --keyword-readers | --swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--keyword-update | --constructed-reader | --keyword-readers | --swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

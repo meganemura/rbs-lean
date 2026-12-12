@@ -1046,6 +1046,12 @@ The [combined check](ENTRY_CONSTRUCTION.md#when-a-type-check-misses-the-wrong-ob
 traces the actual source keyword and its type argument. It reports
 identity, concrete type equality and matching formal positions separately.
 
+[Class#update](ENTRY_CONSTRUCTION.md#omitted-keywords-and-explicit-nil)
+distinguishes omission from an explicit nil. Forwarding the old location
+by mistake still passes the type check and declaration equality. JSON
+reveals the stale location. Lean proves when two symbolic calls cover
+every subset of keywords. CRuby checks all 128 subsets independently.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

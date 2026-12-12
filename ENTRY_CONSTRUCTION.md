@@ -181,3 +181,70 @@ a proved sufficient condition for these two generic readers. It retains
 the input conformance premise. The tests use RBS::Test for the
 particular Ruby interpretation. Lean does not verify RBS::Test, the
 parsers or the consistency of arbitrary external RBS environments.
+
+## Omitted keywords and explicit nil
+
+RBS 4.2.0's `RBS::AST::Declarations::Class#update` builds a fresh
+declaration. Each of its seven optional keywords defaults to a reader on
+the old declaration. The method passes the bound locals to
+`self.class.new`. For a parsed declaration with a source location,
+`decl.update` retains that location and `decl.update(location: nil)`
+clears it.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/keyword_update.rb
+bundle exec ruby test/method/keyword_update.rb
+```
+
+The [driver](script/keyword_update.rb) extracts the defaults, forwarded
+expressions, required constructor keywords, field assignments and readers
+with Prism. It checks the resolved method owners and compares the seven
+optional input types with the required constructor types and reader
+results by name. It uses two declarations from RBS::Parser and supplies
+nil for the replacement location. All 128 subsets of the keywords produced
+the expected 896 reader identities in CRuby. The driver also checks that
+the old readers still return their original objects. RBS::Test checks
+the actual inputs, updated object and returned values.
+
+The [regression](test/method/keyword_update.rb) installs a fixed mutation
+of the method on an isolated subclass inheriting the same constructor.
+It changes `location: location` to `location: self.location`. The method
+ignores an explicit nil in all 64 affected calls. Both results conform
+to the declared types. The gem's `==` omits location, so even the good and
+bad results compare equal. Their JSON representations differ in location
+for exactly those calls. The installed gem remains unchanged.
+
+### Why two symbolic calls suffice
+
+[KeywordUpdate](Rbs/KeywordUpdate.lean) tags each source as either a
+supplied keyword or a reader on the old receiver. A supplied value can
+itself be nil. The JSON Lines interface accepts one projection and a
+list of supplied keys. Here is the stale location in isolation.
+
+```json
+{"id":"stale","constructor":{"parameters":["location"],"readers":["location"],"writes":[["@location","location"]]},"defaults":{"location":"location"},"forward":{"location":["old","location"]},"supplied":["location"]}
+```
+
+Pass the line to `.lake/build/bin/rbs-check --keyword-update`. The reported
+source is `["old","location"]`. Both `ok` and `universal` are false.
+With `"supplied":[]`, only `ok` becomes true. Forwarding the local with
+`["local","location"]` makes both judgments true for either call.
+The sources appear in reader order.
+
+* `replay` recovers the results of the constructor from these tags for
+  arbitrary values and any permutation of its keyword arguments.
+* `matches_iff` relates `ok` to correct replacement and retention of all
+  reader values for this set of supplied keys.
+* `extremes_iff` relates `universal` to correctness for every subset.
+  Supplying every key checks that each result comes from the right
+  local. Omitting every key then checks that local's default. A local
+  tests only its own presence, so these two checks cover every mixture.
+
+The proof assumes stable, pure old readers and a fixed constructor with
+direct assignments followed by immediate reads. It takes already evaluated
+input values. It does not prove freshness, parse Ruby, verify runtime
+dispatch through `self.class.new`, or model defaults that depend on another
+keyword. The driver accepts only the pinned declaration class and rejects
+changes outside its update method. Tests of the actual receiver, owner and
+returned object check these assumptions on the fixtures only.

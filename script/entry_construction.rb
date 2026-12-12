@@ -10,6 +10,10 @@ module EntryConstruction
   def project(source)
     base, readers, = SingleEntry.parsed_family(source)
     init = Reader.only(base.body.body.grep(Prism::DefNode), "initializer")
+    constructor(init, readers)
+  end
+
+  def constructor(init, readers)
     params = init.parameters
     unless params && params.compact_child_nodes == params.keywords &&
            params.keywords.all? { _1.is_a?(Prism::RequiredKeywordParameterNode) } &&

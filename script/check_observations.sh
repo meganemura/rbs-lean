@@ -48,6 +48,7 @@ ruby -S bundle exec ruby test/method/reader_swap.rb
 ruby -S bundle exec ruby test/method/swap_sites.rb
 ruby -S bundle exec ruby test/method/entry_construction.rb
 ruby -S bundle exec ruby test/method/constructed_reader.rb
+ruby -S bundle exec ruby test/method/keyword_update.rb
 ruby -S bundle exec ruby test/method/arithmetic_certificate.rb
 ruby -S bundle exec ruby script/compare_tuples.rb
 ruby -S bundle exec ruby test/tuple/store.rb
