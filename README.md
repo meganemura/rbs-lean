@@ -15,7 +15,7 @@ It distinguishes a missing key from a present `nil`, as `Hash#key?` does.
 Here `n` ranges over all integers. The same four rules apply to `String` fields, with all strings
 in place of integers. Even for an optional key, a non-nil value must have the declared scalar type.
 A field can also constrain the value to an integer or string literal, or a nonempty union
-of [scalar types](#scalar-literals-and-unions). Mutation and different key sets are out of scope.
+of [scalar types](#scalar-literals-and-unions). This record check excludes mutation and different key sets.
 
 See the [plan and experiment reviews](PLAN.md) for the scope of each result.
 
@@ -1019,6 +1019,18 @@ index and new value. [The proof](Rbs/Tuple.lean) covers fixed lengths and
 in-bounds assignments. See [the tuple experiment](TUPLES.md) for the
 supported syntax, JSON protocol and a reproducible Ruby failure accepted
 by both static checkers.
+
+## Can an array assignment introduce nil?
+
+Even when both sides use `Array[Integer]`, assigning past the end of an array can fill the gap with `nil`. Run this example with the observation bundle.
+
+```sh
+bundle exec ruby script/generic_array.rb assign 'Array[Integer]' 'Array[Integer]' 1
+```
+
+The command exits with status 1 and gives a counterexample. Starting with `xs = []`, `xs[1] = 1` produces `[nil, 1]`. A guard requiring at least one element prevents this gap only if the array still has at least one element at the write. Calling `xs.clear` in between invalidates that guarantee.
+
+See the [array experiments](ARRAYS.md) for reads, appends, indexed writes and the limits of the length proof.
 
 ---
 
