@@ -29,7 +29,7 @@ module MapSpecialization
     result
   end
 
-  def selected(typing, coordinate)
+  def selected_call(typing, coordinate)
     calls = typing.method_calls.select { |_, call| call.method_name == :map }
     raise "expected exactly one map call" unless calls.size == 1
     send, call = calls.first
@@ -38,6 +38,11 @@ module MapSpecialization
     core = RBS::EnvironmentLoader::DEFAULT_CORE_ROOT.join("array.rbs")
     raise "different map declaration" unless declarations.size == 1 && declarations.first.to_s == MAP_DECLARATION &&
       File.identical?(declarations.first.location.buffer.name, core)
+    [send, call]
+  end
+
+  def selected(typing, coordinate)
+    send, call = selected_call(typing, coordinate)
     applied = call.actual_method_type
     block = applied.block
     params = block.type.params

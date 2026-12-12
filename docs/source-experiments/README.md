@@ -352,6 +352,11 @@ result and nested empty array.
 shows an outer explicit argument preserve the selected contract
 while the inner element remains untyped.
 
+[String indexing overloads](../../TYPE_BOUNDS.md#equal-result-types-can-hide-different-string-indexing-overloads)
+compares selected declarations with the same result type.
+A mixed argument can lose the nested selection while keeping
+the enclosing map's explicit argument and result.
+
 ---
 
 [Japanese](README.ja.md)

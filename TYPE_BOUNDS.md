@@ -1610,3 +1610,44 @@ bundle exec ruby test/method/nested_context.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Equal result types can hide different String indexing overloads
+
+[The indexing probe](script/index_overload.rb) revisits the
+installed `RBS::Buffer#lines`. It keeps the Ruby source and
+explicit map argument unchanged while varying the signature
+of the ranges dependency. Prism identifies the indexing
+call and the Steep trace supplies its selected declaration
+from the installed String core signature.
+
+With `Range[Integer]` elements, the indexing call selects
+the range clause. With Integer elements, it selects the
+index clause. Both return `String?` at the indexing site.
+The outer map retains its String argument and `Array[String]`
+result. Both checkers give the same default diagnostics and
+CRuby returns the same lines. Isolated CRuby calls show
+that indexing and slicing can return different text even
+though both results fit `String?`.
+
+The mixed Integer-or-Range declaration fits the observed
+dependency results in RBS::Test. Steep reports four candidate
+clauses and selects none for the mixed argument. The indexing
+expression becomes untyped and both checkers report
+`Ruby::UnresolvedOverloading`. The enclosing map still
+has the same explicit argument and result type.
+
+[IndexOverload](Rbs/IndexOverload.lean) projects the one-argument
+clauses. It proves that a selected clause covers the whole
+observed argument domain, that a mixed domain has no selected
+single-kind clause, and that distinct selections can share an
+expression result. The replay compares the actual declaration
+identities and rejects a result-preserving substitution.
+
+```sh
+lake build Rbs.IndexOverload
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/index_overload.rb
+bundle exec ruby test/method/index_overload.rb
+```
+
+Use `--lean` on the probe to print the replay.

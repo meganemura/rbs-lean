@@ -1564,3 +1564,11 @@ kept the same selected outer contract with either an untyped
 or a String-typed inner literal. Conflicting raw applications
 were both read and then produced an outer selection error.
 CRuby kept the same empty result.
+
+## String overload identity and a common result
+
+[The indexing replay](TYPE_BOUNDS.md#equal-result-types-can-hide-different-string-indexing-overloads)
+identified two distinct String#[] clauses inside the installed
+Buffer implementation. The indexing result and enclosing map
+result agreed. A mixed argument retained the map result while
+Steep failed to select any indexing overload.

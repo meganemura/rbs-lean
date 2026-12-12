@@ -316,3 +316,6 @@ Tydyの二つの実出力から、利用側の呼び出しと配列を生成す�
 
 [ネストしたジェネリック呼び出し](../../TYPE_BOUNDS.md#a-nested-generic-call-can-interrupt-contextual-typing)では、
 外側の明示型引数で外側のメソッド型が決まっても、内側の空配列は `untyped` のままになることを確認しました。
+
+[String の添字アクセスとオーバーロード](../../TYPE_BOUNDS.md#equal-result-types-can-hide-different-string-indexing-overloads)では、
+同じ戻り型を持つ別の宣言を比較しました。混合した引数型では添字アクセスの選択だけが失敗し、外側の map の明示型引数と戻り型は保たれました。
