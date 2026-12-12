@@ -344,3 +344,42 @@ CRuby tests observed actual `[]=` calls with a forwarding singleton
 method. They distinguished repeated and reordered stores, and matched
 the successful inline. The trace assumes each store completes with
 standard Array behavior. It omits reads, call boundaries and exceptions.
+
+## Comparing effects on the path to an exception
+
+```sh
+bundle exec ruby script/tuple_edit.rb --guard 'Basket#publish' test/tuple/guard.rb test/tuple/late_guard.rb test/tuple/guard.rbs
+```
+
+Both writers contain exactly one indexed store and the statement
+`raise ::ArgumentError if value.nil?` using the second parameter.
+The caller may also store the value once before the call. The adapter
+resolves the forwarded value's nullability from RBS. An early guard
+excludes nil from the writer's store. A late guard must admit nil at
+that slot if the caller can supply it. Both paths exclude nil from
+the forwarded value when the final consumer is reached.
+
+The example returns `exception_prefix` (exit 1). Starting with
+`["a", "b"]` and passing nil, CRuby raised ArgumentError in both
+versions without calling the consumer. The first left `["a", nil]`
+after writing index 1. The second left `[nil, nil]` after writing
+indices 1 and 0. A non-nil input delivered the same value on both
+sides. Restricting the caller to String made the difference unreachable.
+
+In JSONL mode, add a Boolean `nullable` to a `--tuple-edit` request
+and a `prior` array to each side. Each array must be a prefix of that
+side's writes and lists just the stores completed before raising.
+`Tuple.guardFailure_iff` proves the verdict equivalent to equality
+of the ordered events, resulting array, and exception or delivery
+for all inputs of the same width and allowed nullability.
+`Tuple.guarded_store_iff` justifies the early store's narrowed domain.
+The model quantifies over arbitrary non-nil values, so an origin
+difference need not be visible for a particular literal constraint.
+
+The model assumes ordinary Array operations, nil? and Kernel#raise,
+a fixed ArgumentError, and no handlers. It excludes backtraces,
+messages, other exception sources, and effects of the recipient.
+The adapter checks one precise guard spelling and rejects other forms.
+The Ruby comparison exercises 1,152 pairs including unreachable
+exception paths. The replay loads only its own RBS fixture to avoid
+combining different versions of Basket and Text.

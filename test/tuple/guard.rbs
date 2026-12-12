@@ -1,0 +1,8 @@
+class Basket
+  def replace: ([String?, String?], String?) -> void
+  def publish: (::Text, [String?, String?], String?) -> void
+end
+
+class Text
+  def accept: (String) -> void
+end

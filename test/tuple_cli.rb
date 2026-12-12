@@ -101,3 +101,45 @@ answers = output.lines.map { JSON.parse(_1) }
 abort output unless status.success? && answers.size == invalid.size + 1 &&
                     answers.pop.fetch("ok") && answers.all? { _1.keys.sort == %w[error id] }
 puts "Passed #{edits.size} tuple edits and #{invalid.size} invalid requests."
+
+# A guard that raises skips the remaining writes and consumer. Compare
+# both execution paths when nil is admitted by the caller.
+operations = edits.select { _1[:source].size == 2 }
+guarded = operations.flat_map do |edit|
+  [true, false].product([true, false], [true, false]).map do |nullable, early_a, early_b|
+    guard = ->(op, early) { op.merge(prior: early ? op[:writes][0...-1] : op[:writes]) }
+    edit.merge(nullable:, before: guard.call(edit[:before], early_a), after: guard.call(edit[:after], early_b))
+  end
+end
+guarded.each_with_index { |edit, i| edit[:id] = i.to_s }
+guarded.zip(oracle(guarded, "--tuple-edit")).each do |edit, row|
+  a, b = edit.values_at(:before, :after)
+  observe = lambda do |effect, value|
+    array = [0, 1]
+    events = []
+    effect.fetch(:writes).each_with_index do |i, position|
+      raise ArgumentError if value.nil? && position == effect.fetch(:prior).length
+      events << i
+      array[i] = value
+    end
+    raise ArgumentError if value.nil?
+    [events, array, :delivered, array.fetch(effect.fetch(:read))]
+  rescue ArgumentError
+    [events, array, :raised]
+  end
+  inputs = edit[:nullable] ? [nil, 2] : [2]
+  expected = inputs.all? { |v| observe.call(a, v) == observe.call(b, v) }
+  abort row.inspect unless expected == row.fetch("ok")
+  if row.fetch("failed") == ["exception_prefix"]
+    abort row.inspect unless edit[:nullable] && row.fetch("witness") == { "before" => a[:prior], "after" => b[:prior] }
+  end
+end
+valid = guarded.first
+invalid = [valid.merge(nullable: 1), valid.except(:nullable), valid.merge(before: valid[:before].except(:prior)),
+           valid.merge(before: valid[:before].merge(prior: [1]))]
+input = (invalid + [valid]).map { JSON.generate(_1) + "\n" }.join
+output, status = Open3.capture2(File.expand_path("../.lake/build/bin/rbs-check", __dir__), "--tuple-edit", stdin_data: input)
+answers = output.lines.map { JSON.parse(_1) }
+abort output unless status.success? && answers.size == invalid.size + 1 &&
+                    answers.pop.fetch("ok") && answers.all? { _1.keys.sort == %w[error id] }
+puts "Passed #{guarded.size} guarded tuple edits and #{invalid.size} invalid requests."

@@ -5,7 +5,7 @@
 require "json"
 if ARGV.include?("--hook")
   ENV["RBS_TEST_TARGET"] = "Text,Count"
-  ENV["RBS_TEST_OPT"] = "-I #{__dir__.dump}"
+  ENV["RBS_TEST_OPT"] = "-I #{File.join(__dir__, "consume.rbs").dump}"
   ENV["RBS_TEST_LOGLEVEL"] = "error"
   require "rbs/test/setup"
 end

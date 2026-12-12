@@ -41,6 +41,7 @@ run_cmd do
                  ``Rbs.Method.Policy.witness_none_iff, ``Rbs.Method.Policy.witness_valid,
                  ``Rbs.Method.trust_first_iff, ``Rbs.Method.trust_first_witness,
                  ``Rbs.Origins.relay_iff,
+                 ``Rbs.Tuple.guardFailure_iff, ``Rbs.Tuple.guarded_iff, ``Rbs.Tuple.guarded_store_iff,
                  ``Rbs.Tuple.deliver_tags, ``Rbs.Tuple.tags_iff, ``Rbs.Tuple.trace_iff,
                  ``Rbs.Tuple.observation_iff,
                  ``Rbs.Tuple.image_iff, ``Rbs.Tuple.prepare_iff,

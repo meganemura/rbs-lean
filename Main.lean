@@ -271,17 +271,32 @@ private def judgeOrigins (id : String) (req : Json) (edit : Bool) : Except Strin
       ("positions", toJson (indices.map Fin.val))]
 
 private def judgeTupleEdit (id : String) (req : Json) : Except String Json := do
-  if (← req.getObj?).size != 4 then throw "expected id, source, before and after"
+  let guarded := (← req.getObj?).contains "nullable"
+  if (← req.getObj?).size != (if guarded then 5 else 4) then throw "unexpected tuple edit fields"
   let n := (← readTuple (← req.getObjVal? "source")).length
   let side := fun key => do
     let part ← req.getObjVal? key
-    if (← part.getObj?).size != 2 then throw "expected writes and read"
+    if (← part.getObj?).size != (if guarded then 3 else 2) then throw "unexpected effect fields"
     let writes ← part.getObjValAs? (List Nat) "writes"
     let read ← part.getObjValAs? Nat "read"
     if writes.isEmpty || (read :: writes).any (· >= n) then throw "expected in-bounds writes and read"
-    pure (Rbs.Tuple.tags n ⟨writes, read⟩)
-  let before ← side "before"
-  let after ← side "after"
+    let prior ← if guarded then part.getObjValAs? (List Nat) "prior" else pure []
+    unless writes.take prior.length == prior do throw "expected a prefix of writes"
+    pure (⟨⟨writes, read⟩, prior⟩ : Rbs.Tuple.Guarded)
+  let a ← side "before"
+  let b ← side "after"
+  if guarded then
+    let nullable ← req.getObjValAs? Bool "nullable"
+    match Rbs.Tuple.guardFailure n nullable a b with
+    | none => return result id true [] none
+    | some "origins" => pure ()
+    | some reason =>
+      let events := fun (s : Rbs.Tuple.Guarded) =>
+        if reason == "writes" then s.normal.writes else s.prefixWrites
+      let diff := Json.mkObj [("before", toJson (events a)), ("after", toJson (events b))]
+      return result id false [reason] (some diff)
+  let before := Rbs.Tuple.tags n a.normal
+  let after := Rbs.Tuple.tags n b.normal
   if before = after then return result id true [] none
   let encode := fun (p : List Nat × Option Nat) =>
     Json.mkObj [("array", toJson p.1), ("argument", toJson p.2)]

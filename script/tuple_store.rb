@@ -29,13 +29,24 @@ module TupleStore
     [method, names]
   end
 
-  def extract(text, owner, name)
+  def extract(text, owner, name, guarded:)
     method, names = definition(text, owner, name)
     statements = method.body.body
+    if guarded
+      guard = statements.find { _1.is_a?(Prism::IfNode) }
+      unless statements.size == 2 && guard && guard.slice == "raise ::ArgumentError if #{names.last}.nil?" &&
+             guard.predicate.is_a?(Prism::CallNode) &&
+             guard.predicate.receiver.is_a?(Prism::LocalVariableReadNode) &&
+             guard.predicate.receiver.name == names.last
+        raise ArgumentError, "expected one nil guard before or after the store"
+      end
+      location = statements.first.equal?(guard) ? :before : :after
+      statements = statements.reject { _1.equal?(guard) }
+    end
     copies = Origins.copies(statements[0...-1])
     index, order = assignment(statements.last, names, copies)
     raise ArgumentError, "expected a store from the second parameter into the first" unless order == [0, 1]
-    index
+    [index, location]
   end
 
   def assignment(call, names, copies)
@@ -83,7 +94,7 @@ module TupleStore
   end
 
   # Inspect the first call, optionally preceded by one store of the same value.
-  def from_caller(selector, ruby, signature, observe: false)
+  def from_caller(selector, ruby, signature, observe: false, guarded: false)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     consumer = observe == :consumer
@@ -119,14 +130,14 @@ module TupleStore
     if observe
       read, expected, sink = observation(statements.drop(1), names, copies, order, fn.required_positionals, signature, consumer:)
     end
-    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index, read:, expected:, sink:)
+    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index, read:, expected:, sink:, guarded:)
     result.merge(caller: selector, positions: order, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
   end
 
-  def check(selector, ruby, signature, source, forwarded: nil, prior: nil, read: nil, expected: nil, sink: nil)
+  def check(selector, ruby, signature, source, forwarded: nil, prior: nil, read: nil, expected: nil, sink: nil, guarded: false)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
-    i = extract(ruby, owner, name)
+    i, guard = extract(ruby, owner, name, guarded:)
     decl = MethodContract.owner(signature, owner)
     raise ArgumentError, "expected a class" unless decl.is_a?(RBS::AST::Declarations::Class)
     fun = Reader.method_type(decl, name)
@@ -148,11 +159,15 @@ module TupleStore
     end
     inputs[:read] = [entry, b]
     inputs[:value_argument] = [rhs, parameter] if forwarded
-    inputs[:declared_write] = [rhs, [b.fetch(i)]]
-    inputs[:caller_write] = [rhs, [a.fetch(i)]]
+    # Prior writes and argument checks precede the guard. Only a
+    # successful path reaches the downstream consumer.
+    normal = guard ? [rhs.first.merge(nullable: false)] : rhs
+    stored = guard == :before ? normal : rhs
+    inputs[:declared_write] = [stored, [b.fetch(i)]]
+    inputs[:caller_write] = [stored, [a.fetch(i)]]
     if read
       raise ArgumentError, "read outside the fixed tuple" unless read < a.size
-      observed = [i, prior].include?(read) ? rhs : [a.fetch(read)]
+      observed = [i, prior].include?(read) ? normal : [a.fetch(read)]
       inputs[sink ? :consumer : :receiver] = [observed, [expected]]
     end
     rows = oracle(inputs.map { |id, (s, t)| { id: id.to_s, source: s, target: t, access: "read" } }, "--tuple")
@@ -162,6 +177,11 @@ module TupleStore
     result[:prior_index] = prior if prior
     result[:read_index] = read if read
     result[:consumer] = sink if sink
+    if guard
+      result[:nullable] = rhs.first.fetch(:nullable)
+      result[:guard] = guard
+      result[:writes_before_raise] = [prior, (i if guard == :after)].compact
+    end
     if failure
       xs = failure.fetch("witness")
       result[:witness] = failure.fetch("id") == "read" ? { tuple: xs } : { value: xs.fetch(0) }

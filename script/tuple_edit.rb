@@ -9,9 +9,10 @@ module TupleEdit
     { writes: report.values_at(:prior_index, :index).compact, read: report.fetch(:read_index) }
   end
 
-  def compare(selector, original, proposed, signature, trace: false)
-    a, b = [original, proposed].map { TupleStore.from_caller(selector, _1, signature, observe: :consumer) }
+  def compare(selector, original, proposed, signature, trace: false, guarded: false)
+    a, b = [original, proposed].map { TupleStore.from_caller(selector, _1, signature, observe: :consumer, guarded:) }
     scope = trace ? "writes_array_and_consumer_argument" : "array_and_consumer_argument"
+    scope = "nil_guard_writes_and_delivery" if guarded
     evidence = { scope:, before: a, after: b }
     return evidence.merge(status: "baseline_contract") unless a[:status] == "preserved"
     return evidence.merge(status: "proposed_contract") unless b[:status] == "preserved"
@@ -22,10 +23,15 @@ module TupleEdit
 
     source = Tuples.encode(Scalars.parse(a.fetch(:tuple)))
     request = { id: selector, source:, before: effect(a), after: effect(b) }
+    if guarded
+      request[:nullable] = a.fetch(:nullable)
+      request[:before][:prior] = a.fetch(:writes_before_raise)
+      request[:after][:prior] = b.fetch(:writes_before_raise)
+    end
     row = oracle([request], "--tuple-edit").first
     same_writes = request[:before][:writes] == request[:after][:writes]
     status = if !row.fetch("ok")
-               "origins"
+               row.fetch("failed").fetch(0)
              elsif trace && !same_writes
                "writes"
              else
@@ -37,11 +43,12 @@ end
 
 if $PROGRAM_NAME == __FILE__
   trace = ARGV.first == "--trace"
-  ARGV.shift if trace
-  abort "Usage: ruby script/tuple_edit.rb [--trace] Owner#method BEFORE.rb AFTER.rb SIGNATURE.rbs" unless ARGV.size == 4
+  guarded = ARGV.first == "--guard"
+  ARGV.shift if trace || guarded
+  abort "Usage: ruby script/tuple_edit.rb [--trace | --guard] Owner#method BEFORE.rb AFTER.rb SIGNATURE.rbs" unless ARGV.size == 4
   begin
     selector, *paths = ARGV
-    result = TupleEdit.compare(selector, *paths.map { File.read(_1) }, trace:)
+    result = TupleEdit.compare(selector, *paths.map { File.read(_1) }, trace:, guarded:)
     puts JSON.generate(result)
     exit(result[:status] == "preserved" ? 0 : 1)
   rescue SystemCallError, ArgumentError, RBS::ParsingError => e

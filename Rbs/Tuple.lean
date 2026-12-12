@@ -516,4 +516,74 @@ theorem trace_iff (n : Nat) (a b : Effect) :
     have indices := congrArg (fun t => t.1.map Prod.fst) eq
     exact ⟨by simpa [trace, List.map_map, Function.comp_def] using indices, congrArg Prod.snd eq⟩
 
+
+/-- In a writer guarded by raise ArgumentError if value.nil?, the
+    exception observes only the writes preceding the guard. -/
+structure Guarded where
+  normal : Effect
+  prefixWrites : List Nat
+
+def guardedRun (g : Guarded) (xs : List (Option α)) (value : Option α) :
+    List (Nat × Option α) × List (Option α) × Except Unit (Option (Option α)) :=
+  match value with
+  | none => (g.prefixWrites.map (·, none), commit xs g.prefixWrites none, .error ())
+  | some v =>
+    let (events, ys, result) := trace g.normal xs (some v)
+    (events, ys, .ok result)
+
+theorem guarded_iff (n : Nat) (nullable : Bool) (a b : Guarded) :
+    (a.normal.writes = b.normal.writes ∧ tags n a.normal = tags n b.normal ∧
+      (nullable = true → a.prefixWrites = b.prefixWrites)) ↔
+    ∀ (α : Type) (xs : List (Option α)), xs.length = n → ∀ v, (v = none → nullable = true) →
+      guardedRun a xs v = guardedRun b xs v := by
+  constructor
+  · rintro ⟨events, normal, prefixEq⟩ α xs len (_ | v) allowed
+    · simp [guardedRun, prefixEq (allowed rfl)]
+    · have same := (trace_iff n a.normal b.normal).mp ⟨events, normal⟩ _ xs len (some v)
+      simp only [guardedRun, same]
+  · intro h
+    have ok := h Nat ((List.range n).map some) (by simp) (some n) (by simp)
+    have writes := congrArg (fun r => r.1.map Prod.fst) ok
+    have observed := congrArg (fun r => (r.2.1.map (·.getD n),
+      (r.2.2.toOption.join).map (·.getD n))) ok
+    refine ⟨by simpa [guardedRun, trace, List.map_map, Function.comp_def] using writes, ?_, ?_⟩
+    · simpa [guardedRun, trace, deliver, tags, commit_map, List.getElem?_map,
+        List.map_map, Function.comp_def, Except.toOption, Option.map_map] using observed
+    · intro allowed
+      have err := h Nat ((List.range n).map some) (by simp) none (fun _ => allowed)
+      have indices := congrArg (fun r => r.1.map Prod.fst) err
+      simpa [guardedRun, List.map_map, Function.comp_def] using indices
+
+/-- The pre-store guard removes precisely nil from the writer input.
+    Values refused by the guard never reach this store. -/
+theorem guarded_store_iff {shape : Shape} {i : Nat} {d : Domain}
+    (slot : shape[i]? = some d) (rhs : Domain) :
+    check .read [{ rhs with nullable := false }] [d] = .ok ↔
+      ∀ xs, Accepts shape xs → ∀ v, Reader.Accepts rhs v →
+        v ≠ .nilValue → Accepts shape (xs.set i v) := by
+  rw [store_iff slot]
+  constructor
+  · intro h xs hx v hv nonnil
+    cases v with
+    | nilValue => contradiction
+    | scalar x => exact h xs hx (.scalar x) hv
+  · intro h xs hx v hv
+    cases v with
+    | nilValue => contradiction
+    | scalar x => exact h xs hx (.scalar x) hv (by simp)
+
+def guardFailure (n : Nat) (nullable : Bool) (a b : Guarded) : Option String :=
+  if tags n a.normal ≠ tags n b.normal then some "origins"
+  else if a.normal.writes ≠ b.normal.writes then some "writes"
+  else if nullable = true ∧ a.prefixWrites ≠ b.prefixWrites then some "exception_prefix"
+  else none
+
+theorem guardFailure_iff (n : Nat) (nullable : Bool) (a b : Guarded) :
+    guardFailure n nullable a b = none ↔
+    ∀ (α : Type) (xs : List (Option α)), xs.length = n → ∀ v, (v = none → nullable = true) →
+      guardedRun a xs v = guardedRun b xs v := by
+  rw [← guarded_iff]
+  unfold guardFailure
+  grind
+
 end Rbs.Tuple

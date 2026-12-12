@@ -312,3 +312,52 @@ swapped = prepare_slot(inlined.sub("items[0] =", "items[1] ="), 0)
   abort result.inspect unless (write_log(a) == write_log(b)) == same
 end
 puts "Distinguished extra and reordered stores with identical final state and delivered value."
+
+# Same successful path, same exception class, different effects on nil.
+early = File.read(File.join(__dir__, "guard.rb"))
+late = File.read(File.join(__dir__, "late_guard.rb"))
+sig = File.read(File.join(__dir__, "guard.rbs"))
+guard = ->(a, b, rbs) { TupleEdit.compare("Basket#publish", a, b, rbs, guarded: true) }
+diff = guard.call(early, late, sig)
+abort diff.inspect unless diff[:status] == "exception_prefix" && diff[:same_writes] &&
+                          diff.dig(:before, :writes_before_raise) == [1] &&
+                          diff.dig(:after, :writes_before_raise) == [1, 0]
+def run_guard(code, value)
+  scope = Module.new
+  scope.module_eval(code)
+  events = []
+  sink = Object.new
+  sink.define_singleton_method(:accept) { |s| events << [:accept, s] }
+  array = ["a", "b"]
+  array.define_singleton_method(:[]=) do |index, argument|
+    events << index
+    super(index, argument)
+  end
+  begin
+    scope::Basket.new.publish(sink, array, value)
+    [array, events, :ok]
+  rescue ArgumentError => e
+    [array, events, e.class]
+  end
+end
+abort unless run_guard(early, nil) == [["a", nil], [1], ArgumentError]
+abort unless run_guard(late, nil) == [[nil, nil], [1, 0], ArgumentError]
+[early, late].each do |program|
+  abort unless run_guard(program, "c") == [["c", "c"], [1, 0, [:accept, "c"]], :ok]
+  abort unless guard.call(program, program, sig)[:status] == "preserved"
+end
+non_nil = sig.sub("String?) -> void\nend", "String) -> void\nend")
+abort unless guard.call(early, late, non_nil)[:status] == "preserved"
+narrow = sig.gsub("[String?, String?]", "[String, String?]")
+rejected = guard.call(early, late, narrow)
+abort rejected.inspect unless rejected[:status] == "proposed_contract" &&
+                              rejected.dig(:after, :status) == "declared_write" &&
+                              rejected.dig(:after, :witness) == { value: nil }
+["value.nil?", "raise ::ArgumentError if items.nil?", "raise ::TypeError if value.nil?",
+ "raise ::ArgumentError unless value.nil?", "raise ::ArgumentError if value.nil?; items.clear"].each do |mutation|
+  guard.call(early, early.sub("raise ::ArgumentError if value.nil?", mutation), sig)
+  abort "accepted unsupported guard: #{mutation}"
+rescue ArgumentError
+  next
+end
+puts "Matched early and late nil guards, narrowed domains and five unsupported forms."

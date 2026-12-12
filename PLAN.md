@@ -57,9 +57,11 @@ origins now catches edits that pass both contracts but change the
 recipient, the array or the delivered argument. It accepted a real
 inline-local edit. Repeating a write exposed a remaining limitation.
 An optional trace now distinguishes both duplicate and reordered
-stores despite matching final states. Next check an early exit or
-exception before the second write. The current model assumes both
-stores complete and cannot infer which events precede a failure.
+stores despite matching final states. Moving a nil guard changed
+the writes completed before ArgumentError while preserving normal
+execution. The checker now compares those paths when nil is reachable.
+Next check the boundary where a caller uses ensure to restore a slot.
+A final state alone can hide the mutation observed during unwinding.
 
 ## Route to a usable checker
 
