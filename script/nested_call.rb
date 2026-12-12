@@ -4,6 +4,7 @@
 # the inferred type or diagnostic of either call. No application code runs.
 require_relative "static_call"
 require "prism"
+require_relative "origins"
 
 module NestedCall
   module_function
@@ -37,28 +38,28 @@ module NestedCall
       raise ArgumentError, "expected ordinary positional parameters"
     end
     params = method.parameters.requireds.map(&:name)
-    raise ArgumentError, "expected two distinct parameters" unless params.uniq.size == 2 && params.size == 2
+    raise ArgumentError, "expected distinct parameters" unless params.uniq == params && params.size >= 2
     [klass.constant_path.name.to_s, method.name.to_s, params, body(method.body)]
   end
 
-  # Relate the Ruby receiver to its enclosing RBS parameter by position.
-  # Local aliases and mutations are excluded by the complete body check.
-  def call(node, params, types)
+  def unary(node)
     unless node.is_a?(Prism::CallNode) && node.call_operator == "." && !node.block &&
            /\A[a-z_]\w*\z/.match?(node.name.to_s) &&
-           node.receiver.is_a?(Prism::LocalVariableReadNode)
-      raise ArgumentError, "expected a direct call on a parameter"
+           node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.depth.zero?
+      raise ArgumentError, "expected a direct call on a local"
     end
-    local = node.receiver.name
-    index = params.index(local) or raise ArgumentError, "unresolved receiver"
+    Reader.only(node.arguments&.arguments, "call argument")
+  end
+
+  # Lean computes the original parameter position at this program point.
+  def call(node, index, types)
     type = types.fetch(index).type
     unless type.is_a?(RBS::Types::ClassInstance) && type.args.empty? && /\A::[A-Z]\w*\z/.match?(type.name.to_s)
       raise ArgumentError, "expected an absolute, top-level receiver type"
     end
     owner = type.name.to_s.delete_prefix("::")
-    evidence = { receiver: local.to_s, position: index, receiver_type_span: type_span(type),
-                 selector: "#{owner}##{node.name}", span: span(node) }
-    [evidence, Reader.only(node.arguments&.arguments, "call argument")]
+    { receiver: node.receiver.name.to_s, position: index, receiver_type_span: type_span(type),
+      selector: "#{owner}##{node.name}", span: span(node) }
   end
 
   # The entire nested call is absent here. The only expression before
@@ -114,15 +115,25 @@ module NestedCall
     unless types.size == params.size && function.return_type.is_a?(RBS::Types::Bases::Void)
       raise ArgumentError, "expected corresponding parameters and a void client"
     end
-    sink, inner = call(statements.last, params, types)
-    producer, arg = call(inner, params, types)
+    outer = statements.last
+    inner = unary(outer)
+    arg = unary(inner)
+    prefix = statements[0...-1]
+    # A literal binding is allowed only after all copies. No prior or
+    # subsequent statement can change it or use it as a receiver.
+    binding = arg.is_a?(Prism::LocalVariableReadNode) ? prefix.pop(1) : []
+    copies = Origins.copies(prefix)
+    reads = [outer.receiver.name, inner.receiver.name]
+    positions = Origins.positions(params, copies, reads)
+    sink = call(outer, positions.fetch(0), types)
+    producer = call(inner, positions.fetch(1), types)
     raise ArgumentError, "expected distinct receiver parameters" if producer[:position] == sink[:position]
     type = Reader.parameter(declarations, *Reader.selector(sink.fetch(:selector)))
     Reader.domain(type)
-    input = argument(statements[0...-1], arg, params)
+    input = argument(binding, arg, params + copies.flatten)
     report = StaticCall.check(producer.fetch(:selector), signature, input.fetch(:type), type.location.source)
     report.merge(source_sha256: Digest::SHA256.hexdigest(source), client: "#{owner}##{method}",
-                 producer:, sink: sink.merge(parameter_span: type_span(type)), input:)
+                 parameters: params, copies:, producer:, sink: sink.merge(parameter_span: type_span(type)), input:)
   end
 end
 

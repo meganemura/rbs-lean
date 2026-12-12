@@ -2,6 +2,7 @@ import Rbs.Alignment
 import Rbs.Tuple
 import Rbs.EnumCall
 import Rbs.StaticEdit
+import Rbs.Origins
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -231,7 +232,24 @@ private def judgeTuple (id : String) (req : Json) : Except String Json := do
     let w := Json.mkObj [("before", toJson (xs.map encodeValue)), ("index", toJson i), ("value", encodeValue v)]
     return result id false ["write"] (some w)
 
+private def judgeOrigins (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 4 then throw "expected id, parameters, copies and reads"
+  let ps ← req.getObjValAs? (List String) "parameters"
+  let reads ← req.getObjValAs? (List String) "reads"
+  unless ps.Nodup do throw "duplicate parameter"
+  let pairs ← req.getObjValAs? (List (List String)) "copies"
+  let copies ← pairs.mapM fun p => do
+    let [dst, src] := p | throw "expected a destination and a source"
+    pure (dst, src)
+  if (ps ++ reads ++ pairs.flatten).any String.isEmpty then throw "expected nonempty names"
+  match Origins.positions ps copies reads with
+  | none => return result id false ["unbound"] none
+  | some indices =>
+    return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
+      ("positions", toJson (indices.map Fin.val))]
+
 private inductive Mode where
+  | origins
   | tuple
   | record
   | scalar
@@ -242,6 +260,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .origins := mode then return ← judgeOrigins id req
   if let .tuple := mode then return ← judgeTuple id req
   if let .staticCall := mode then return ← judgeStaticCall id req false
   if let .staticEdit := mode then return ← judgeStaticCall id req true
@@ -302,6 +321,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--origins"] => some Mode.origins
     | ["--tuple"] => some Mode.tuple
     | ["--scalar"] => some Mode.scalar
     | ["--observe"] => some Mode.observe
@@ -311,7 +331,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--origins | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

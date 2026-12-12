@@ -4,6 +4,7 @@
 require "prism"
 require_relative "method"
 require_relative "tuples"
+require_relative "origins"
 
 module TupleStore
   module_function
@@ -28,23 +29,26 @@ module TupleStore
   end
 
   def extract(text, owner, name)
-    method, (array, value) = definition(text, owner, name)
-    call = Reader.only(method.body.body, "assignment")
-    assignment(call, array, value)
+    method, names = definition(text, owner, name)
+    statements = method.body.body
+    copies = Origins.copies(statements[0...-1])
+    index, order = assignment(statements.last, names, copies)
+    raise ArgumentError, "expected a store from the second parameter into the first" unless order == [0, 1]
+    index
   end
 
-  def assignment(call, array, value)
+  def assignment(call, names, copies)
     unless call.is_a?(Prism::CallNode) && call.name == :[]= && !call.block &&
            !call.call_operator_loc && call.receiver.is_a?(Prism::LocalVariableReadNode) &&
-           call.receiver.name == array && call.arguments&.arguments&.size == 2
+           call.receiver.depth.zero? && call.arguments&.arguments&.size == 2
       raise ArgumentError, "expected an indexed assignment to the first parameter"
     end
     index, rhs = call.arguments.arguments
     unless index.is_a?(Prism::IntegerNode) && index.value >= 0 &&
-           rhs.is_a?(Prism::LocalVariableReadNode) && rhs.name == value
+           rhs.is_a?(Prism::LocalVariableReadNode) && rhs.depth.zero?
       raise ArgumentError, "expected a nonnegative literal index and the second parameter"
     end
-    index.value
+    [index.value, Origins.positions(names, copies, [call.receiver.name, rhs.name])]
   end
 
   # Inspect the first call, optionally preceded by one store of the same value.
@@ -52,22 +56,36 @@ module TupleStore
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     body, names = definition(ruby, owner, name)
-    first, second = body.body.body
-    prepare = first.is_a?(Prism::CallNode) && first.name == :[]=
-    call = prepare ? second : first
+    statements = body.body.body.dup
+    copies = []
+    # Resolve each read at its own point. A later rebinding cannot change
+    # which array the preceding assignment mutated.
+    prior_index = prior_order = nil
+    loop do
+      while statements.first.is_a?(Prism::LocalVariableWriteNode)
+        copies.concat(Origins.copies([statements.shift]))
+      end
+      first = statements.first
+      break unless first.is_a?(Prism::CallNode) && first.name == :[]=
+      raise ArgumentError, "expected at most one prior store" if prior_index
+      prior_index, prior_order = assignment(statements.shift, names, copies)
+    end
+    call = statements.first
     unless call.is_a?(Prism::CallNode) && !call.receiver && !call.block && call.name.to_s != name &&
            call.arguments&.arguments&.size == 2 &&
            call.arguments.arguments.all? { _1.is_a?(Prism::LocalVariableReadNode) && _1.depth.zero? }
       raise ArgumentError, "expected a direct forwarding call at entry or after one store"
     end
-    order = call.arguments.arguments.map { names.index(_1.name) }
+    order = Origins.positions(names, copies, call.arguments.arguments.map(&:name))
     raise ArgumentError, "expected both parameters once" unless [[0, 1], [1, 0]].include?(order)
     fn = Reader.method_type(MethodContract.owner(signature, owner), name)
     raise ArgumentError, "expected two caller parameters" unless fn.required_positionals.size == 2
     tuple, rhs = order.map { fn.required_positionals.fetch(_1).type }
-    prior = assignment(first, *names.values_at(*order)) if prepare
-    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior:)
-    result.merge(caller: selector, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
+    if prior_order && prior_order != order
+      raise ArgumentError, "prior store and call must use the same array and value"
+    end
+    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index)
+    result.merge(caller: selector, positions: order, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
   end
 
   def check(selector, ruby, signature, source, forwarded: nil, prior: nil)

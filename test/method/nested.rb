@@ -74,7 +74,7 @@ end
 
 invalid_sources = [
   LITERAL.sub("sink.accept", "other.accept"), LITERAL.sub("sink.", "sink&."),
-  LITERAL.sub("sink.accept", "out = sink\n    out.accept"),
+  LITERAL.sub("sink.accept", "out = sink.clone\n    out.accept"),
   LITERAL.sub("sink.accept", "choice = sink\n    sink.accept"),
   LITERAL.sub("sink.accept", "sink = 1\n    sink.accept"),
   LITERAL.sub("pick(1)", "pick = 1"), LITERAL.sub("pick(1)", "pick(1) {}"),

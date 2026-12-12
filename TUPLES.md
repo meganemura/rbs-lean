@@ -181,3 +181,41 @@ The CRuby tests cover successful narrowing and failure at a distinct
 second slot. An intervening clear, unknown value, swapped store or
 out-of-bounds assignment is unsupported. Standard unfrozen Array
 operations and the declared incoming domains are still assumptions.
+
+## Following an array through local copies
+
+Both methods can now copy and reassign locals. For example, the caller
+may save the array, reuse the original name for the scalar, and forward
+the saved reference. The writer can do the same before its store.
+
+```ruby
+def total(amount, text)
+  saved = amount
+  amount = text
+  change(saved, amount)
+  saved[0].bit_length
+end
+
+def change(amount, text)
+  target = amount
+  amount = text
+  target[0] = amount
+end
+```
+
+The report's zero-based `positions` name the two caller parameters
+that supply the array and scalar, in writer order. The checker resolves
+the optional prior store at its own statement and compares its origins
+with the call's. The writer must still write its second argument into
+its first. Given this checked condition, `Origins.relay_iff` proves
+that the reported positions are exactly the ones whose values reach
+the store for every choice of argument values, including references.
+This proof concerns copying references. The tuple theorems separately
+describe mutation of the referenced object.
+
+The tests replayed the empty-string failure through a saved reference,
+and a successful write in both parameter orders. Six unsupported
+variants include copying via `dup`, conditional rebinding and updating
+a different object. The final read remains outside the verdict. In
+particular, reading `amount` instead of `saved` can now read a scalar
+even when the array contract survives.

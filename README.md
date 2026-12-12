@@ -830,15 +830,48 @@ both types accepts either form. The [edit test](READER_DEMO.md#an-explicit-sink)
 checks both directions.
 
 This command uses the same Lean decision and exit codes as `static_call.rb`.
-It reads one unannotated class with a single void instance method, two
-required parameters of absolute top-level class types and a final pair
-of direct unary calls on distinct parameters. The inner argument is a
-nonnegative decimal integer or a fresh local assigned that integer just
-before the call. A separate Steep project checks only the normalized
-assignment followed by `nil`. Unknown receivers, aliases, overloaded
-sinks and untyped parameters are unsupported. Parsing, position mapping,
-isolated typing and correspondence of the declarations to runtime methods
+It reads one unannotated class with a single void instance method.
+The two receivers must come from distinct required parameters with
+absolute top-level class types. The inner argument is a nonnegative
+decimal integer or a fresh local assigned that integer just before
+the call. A separate Steep project checks only the normalized assignment
+followed by `nil`. Unknown receivers, overloaded sinks and untyped
+parameters are unsupported. Parsing, transcription of the assignments,
+isolated typing and correspondence of declarations to runtime methods
 remain assumptions. The adapter never runs the supplied Ruby.
+
+### Which object receives the call after reassignment?
+
+```sh
+bundle exec ruby script/nested_call.rb test/method/nested/aliases.rb test/method/nested/aliases.rbs
+```
+
+`saved = sink` followed by `sink = other` keeps the original sink
+in `saved`. The report lists the parameters and copies in order.
+For `saved.accept(choice.pick(1))` it identifies position 1, which
+accepts String. Reversing the assignments gives position 2, which
+expects Integer. Giving both parameters the same type hides the
+difference from the type checks. The [CRuby test](test/method/origins.rb)
+uses object identity to check both orders.
+
+The JSONL mode `--origins` takes a list of distinct parameter names,
+ordered `[destination, source]` copies and final local reads.
+
+```json
+{"id":"save","parameters":["choice","sink","other"],"copies":[["saved","sink"],["sink","other"]],"reads":["saved","choice"]}
+```
+
+Success returns zero-based `positions`, here `[1,0]`. An unbound read,
+even in an unused copy, returns `ok: false` with `failed: ["unbound"]`.
+The Ruby adapter treats it as unsupported. Empty names and duplicate
+parameter declarations are input errors.
+
+[Origins.positions_iff](Rbs/Origins.lean) proves that these positions
+are exactly the ones that reproduce execution for every choice of
+initial values, including shared references. Only straight-line local
+copies precede the optional integer binding. The same origin check
+supports [tuple forwarding](TUPLES.md). Mutating a referenced object
+requires a separate analysis.
 
 ## Would every previous consumer still accept the edited call?
 

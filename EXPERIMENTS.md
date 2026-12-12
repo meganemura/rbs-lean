@@ -542,3 +542,27 @@ The Ruby extraction and the isolated typing query remain trusted.
 A direct receiver is easy to identify. Once it has been copied,
 reassigning the source variable can separate the two references.
 Track the value at copy time before extending receiver lookup.
+
+## Twenty-sixth review • 2026-12-12
+
+The executable tracks references at the moment each local copy runs.
+Specialize execution to bounded parameter positions, then map positions
+to arbitrary initial values. Lean proves that mapping commutes with
+execution. Taking the position numbers themselves as initial values
+proves the converse. This also identifies unbound reads independently
+of the argument values. A separate Ruby evaluator compared 3,281
+requests and checked recovery after 10 malformed requests.
+
+Saving a sink before or after rebinding changed its origin from the
+second to the third parameter. With String and Integer consumers only
+the first order accepted the String result. Both orders passed when
+the two sinks had the same type. All four predictions matched Steep
+and Scarp. Six CRuby object identity checks included distinct objects
+of the same class and an initially shared reference. A further case
+copied both receivers and used a separate integer binding. Eight
+unsupported bodies were rejected.
+
+A matching type can conceal a different receiver. Compare the position
+lists across a proposed edit next. The proof assumes the local-copy
+program accurately represents the Ruby source. It says nothing about
+the contents of a referenced object after a mutation.

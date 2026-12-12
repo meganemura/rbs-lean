@@ -9,31 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** In a nested call we can now recover both inputs
-independently. Receiver positions locate the producer and sink in RBS.
-Six predictions matched Steep and Scarp. The four actual local edits
-matched the predicted writes and rollbacks. Reordering the parameters
-and renaming the receivers preserved the prediction. A receiver copied
-to a local is currently rejected.
+**What changed.** We can now recover receiver positions after local
+copies and reassignments. The execution theorem works for arbitrary
+initial values. Four sink checks agreed with Steep and Scarp. Two
+receivers with the same type remained distinguishable by CRuby identity.
+The tuple adapter uses the same local-copy model.
 
-**Next action.** Track the origin of a receiver through a straight-line
-sequence of local copies. Prove that looking up its original parameter
-recovers the same value as executing those assignments for any initial
-arguments. Try the same representation for arguments to a tuple writer.
+**Next action.** Compare an original and a proposed edit on the same
+parameters. Check that both pass the same references to the final
+calls, including the receivers. Keep the selected result check separate.
 
-**Claim and risk.** A copied reference keeps its old value when the
-source variable is rebound. Following the last assignment to each name
-can choose the wrong consumer. Equal parameter types can hide this error.
-Treat unknown expressions and unresolved reads as unsupported.
+**Claim and risk.** In the copy fragment, the origin lists must agree
+for these reads to have equal values under all initial assignments.
+Overlapping argument types or testing with a shared object can hide a
+different receiver. Unresolved reads cannot justify preservation.
 
-**Exit test.** Distinguish copying before and after rebinding with two
-possible sink parameters. Check origins against CRuby object identity
-even when types coincide. In the distinct-type cases check downstream
-requirements and diagnostics separately. Keep all direct-call controls.
+**Exit test.** Check a safe inline and an inline across a rebinding,
+including a case with the same static types. Compare the proposed
+programs in CRuby and check whether the editing tool writes or rejects
+the change. Test a distinguishing initial assignment and a case where
+two initial arguments coincide.
 
-**Then decide.** Use the origin only for values that reach the call.
-Mutation of the object and effects of intervening calls need their own
-model before generalizing beyond local copies.
+**Then decide.** Extend to argument passing beyond positional locals
+only after fixing the call structure and evaluation order under test.
+Defer general effects and object mutation in this comparison.
 
 ## Parallel experiment on mutable tuples
 
@@ -45,9 +44,12 @@ differing only in the slot can have opposite results. The forwarding
 checker uses the enclosing method's parameters and optionally one
 preceding store. Computing the exact reachable shape allowed a call
 previously rejected on entry types alone. Checking the original shape
-after both stores caught a second-slot violation. Next connect local
-copies of either argument to their actual parameter origins and verify
-that a reassigned array cannot silently retain its old contract.
+after both stores caught a second-slot violation. Local copy tracking now links
+the caller's arguments to the writer's actual store, even across
+reassignments. Replaying a case with a stale name exposed a further
+gap. A preserved array can coexist with a later read of the wrong
+object. Next check the identity and slot of a post-call read before
+using the preserved type to justify an operation on that element.
 
 ## Route to a usable checker
 

@@ -102,3 +102,61 @@ rescue ArgumentError
   next
 end
 puts "Checked refinement, prior failure, distinct slots and four unsupported prefixes."
+
+# Save both arguments, overwrite both original names, then call through
+# aliases. The saved reference must still point at the mutated array.
+copies = source.sub("    change(amount, text)", <<~RUBY.chomp)
+  saved = amount
+  value = text
+  amount = value
+  text = saved
+  change(text, amount)
+RUBY
+copies = copies.sub("    amount[0] = text", <<~RUBY.chomp)
+  target = amount
+  amount = text
+  target[0] = amount
+RUBY
+copies = copies.sub("amount[0].bit_length", "saved[0].bit_length")
+via_alias = forward.call(copies, sig)
+abort via_alias.inspect unless via_alias[:status] == "caller_write" && via_alias[:positions] == [0, 1]
+shop = Module.new
+shop.module_eval(copies)
+values = [1]
+begin
+  shop::Cart.new.total(values, via_alias.fetch(:witness).fetch(:value))
+  abort "expected a failure through the saved reference"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && e.receiver == ""
+end
+abort values.inspect unless values == [""]
+# The same origins can have different names before and after the first write.
+both = copies.sub("value = text", "value = text\nsaved[0] = value")
+safe_alias = forward.call(both, refined)
+abort safe_alias.inspect unless safe_alias[:status] == "preserved" && safe_alias[:prior_index] == 0
+shop = Module.new
+shop.module_eval(both)
+values = ["old"]
+abort unless shop::Cart.new.total(values, 2) == 2 && values == [2]
+[
+  copies.sub("text = saved", "text = amount"),
+  copies.sub("target = amount", "target = text"),
+  copies.sub("saved = amount", "saved = amount.dup"),
+  both.sub("saved[0] = value", "value[0] = saved"),
+  both.sub("saved[0] = value", "saved[0] = value; saved[0] = value"),
+  both.sub("amount = value", "amount = value if text")
+].each do |unsupported|
+  forward.call(unsupported, refined)
+  abort "unexpected alias prefix: #{unsupported}"
+rescue ArgumentError
+  next
+end
+puts "Checked caller and callee copies and refused six unsupported binding changes."
+reversed_alias = both.sub("total(amount, text)", "total(text, amount)")
+reversed_sig = refined.sub("total: ([Integer | String], Integer)", "total: (Integer, [Integer | String])")
+row = forward.call(reversed_alias, reversed_sig)
+abort row.inspect unless row[:positions] == [1, 0] && row[:status] == "preserved"
+shop = Module.new
+shop.module_eval(reversed_alias)
+values = ["old"]
+abort unless shop::Cart.new.total(4, values) == 3 && values == [4]

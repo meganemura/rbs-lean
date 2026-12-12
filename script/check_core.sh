@@ -17,3 +17,4 @@ ruby test/observations_cli.rb
 ruby test/enum_cli.rb
 ruby test/method_cli.rb
 ruby test/tuple_cli.rb
+ruby test/origins_cli.rb
