@@ -53,6 +53,7 @@ ruby -S bundle exec ruby test/method/sorter.rb
 ruby -S bundle exec ruby test/method/nested_sorter.rb
 ruby -S bundle exec ruby test/method/direct_sorter.rb
 ruby -S bundle exec ruby test/method/sorter_buckets.rb
+ruby -S bundle exec ruby script/sorter_diagnostics.rb --check
 ruby -S bundle exec ruby test/method/arithmetic_certificate.rb
 ruby -S bundle exec ruby script/compare_tuples.rb
 ruby -S bundle exec ruby test/tuple/store.rb

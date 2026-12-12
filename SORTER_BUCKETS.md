@@ -85,3 +85,61 @@ The Ruby parser, extractor and replay remain trusted. The fallback claim
 assumes its contents are unchanged before emission. The model omits
 visibility markers, side effects, dynamic overrides and writer semantics.
 The byte comparison is evidence on the measured files.
+
+## What Steep and Scarp report
+
+Steep 2.1.0 and Scarp 0.1.0 both detect the missing field in the
+original `sorter.rb`. Each reports a **hint** at the inline assertion
+`#: partitioned`. The default threshold hides it. At
+`--severity-level=hint` each shows `Ruby::FalseAssertion` from 34:22
+to 53:24. The one-array edit removes that diagnostic.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/sorter_diagnostics.rb --probe
+bundle exec ruby script/sorter_diagnostics.rb --check
+```
+
+The [comparison](script/sorter_diagnostics.rb) creates a temporary
+Steepfile with the installed `rbs` and `prism` libraries. Each run checks
+a byte-for-byte copy of the original sorter or the isolated one-array
+edit. A separate `probe.rb` uses the same hash literal and the gem's
+`RBS::Sorter::partitioned` type in four contexts. The Steepfile is local
+to the experiment. It does not run the upstream project's CI.
+
+| Checked source | Default threshold | Additional finding with hints |
+| --- | --- | --- |
+| Original sorter with inline assertion | none | Ruby::FalseAssertion |
+| Probe with inline assertion | none | Ruby::FalseAssertion |
+| Probe with `@type var` declaration | none | Ruby::IncompatibleAssignment |
+| Probe passing the hash to a typed method | Ruby::ArgumentTypeMismatch | none |
+| Probe returning the hash from a typed method | Ruby::MethodBodyTypeMismatch | none |
+| Control passing 123 to the same typed method | Ruby::ArgumentTypeMismatch | none |
+
+Both tools produced the same table. Neither reported a separate error
+when the probe passed the already asserted or annotated local to that
+method. The direct argument check points to the hash itself. The return
+check points to the method name. With the corrected hash only the integer
+control remains. Each of the eight invocations must yield exactly one
+control error. The test reads saved expectations instead of interpreting
+the command's exit status as a count of diagnostics.
+
+### Positions
+
+The [22 recorded diagnostics](test/method/sorter_diagnostics.tsv) include
+the tool, threshold, variant, file, site, severity and code. The saved
+ranges use one-based lines and zero-based Unicode character columns in
+these examples. The script derives zero-based UTF-8 byte columns, UTF-16
+code-unit columns and absolute character and byte offsets. End positions
+are exclusive. Both the character and byte slices must match the expected
+source text.
+
+For example, a clover emoji before the direct call puts the original
+probe's hash at line 46, character column 16. The corresponding UTF-8
+byte column is 19 and the UTF-16 column is 17. These observations concern
+the saved expectation files. They do not specify an LSP client's position
+encoding.
+
+This comparison measures the two pinned tools. The Lean result above
+still assumes the classified event sequence agrees with Ruby. Showing
+a diagnostic on the initial hash provides no proof of runtime dispatch.

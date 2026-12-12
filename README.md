@@ -1079,6 +1079,12 @@ the bucket properties for an already classified sequence. Applying
 the proof assumes the sequence matches Ruby's actual branch choices
 and appended values.
 
+[Steep and Scarp](SORTER_BUCKETS.md#what-steep-and-scarp-report) both
+report the missing field as a hint on the sorter's inline assertion.
+The default threshold hides it. Passing the same hash directly as a
+method argument produces an error at the default threshold. The
+comparison checks the exact diagnostic spans for both tools.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

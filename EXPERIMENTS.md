@@ -1012,3 +1012,22 @@ One isolated addition recovered both failing files. All 92 outputs
 reparsed with the same alias scopes, names and targets. The other 90
 kept byte-identical RBS and JSON. Next compare the static diagnostics
 for the initializer and measure their reported source positions.
+
+## Forty-eighth review • 2026-12-12
+
+[Steep 2.1.0 and Scarp 0.1.0](SORTER_BUCKETS.md#what-steep-and-scarp-report)
+both reported Ruby::FalseAssertion at the original RBS 4.2.0 initializer
+when hints were included. The default threshold hid it. A local variable
+declaration yielded Ruby::IncompatibleAssignment at hint level. Passing
+or returning the hash directly produced default errors. Adding one
+empty array cleared those diagnostics.
+
+Eight runs checked the full original or edited sorter plus a separate
+probe against the same record alias. Every run reported the control
+that passed an integer. All 22 saved diagnostic ranges matched exact
+source text. An emoji distinguished character, byte and UTF-16 columns.
+These measurements apply to saved expectations only.
+
+This round measured the checker boundary. It added no theorem about
+the tools. The prior bucket proof still takes classified events as
+inputs. Next inspect how Ruby routes different alias objects.

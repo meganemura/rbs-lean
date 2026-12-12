@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Adding one empty array to the original sorter
-recovered the two class alias cases. The other 90 bundled signatures
-kept identical RBS and JSON. Lean starts with classified events and
-assumes their destinations and values match Ruby's actual branch choices.
-RBS::Test rejected the original initializer against the required record.
+**What changed.** Both static checkers detect the missing array at
+the original assertion, at hint level. A typed method boundary reports
+an error by default. Neither finding establishes which members reach
+the fallback append in Ruby.
 
-**Next action.** Compare how Steep and Scarp diagnose the missing
-required field in the sorter's initialization. Keep the same record
-shape and compare the original and corrected hashes. Separate an
-inline type assertion from a declared variable or method contract.
+**Next action.** Inspect the actual case arms of Sorter#sort_decl and
+the classes of parsed aliases. Compare class and module aliases with
+instance and singleton method aliases. Connect first-match selection
+to the existing invariant for initialized destinations.
 
-**Claim and risk.** A checker may accept an asserted type or point to
-a different expression. Document which program each checker actually
-checks and distinguish diagnostics from runtime behavior. Do not
-infer coverage of Ruby classification from a type-check result.
+**Claim and risk.** A class alias and a method alias have different
+owners and ancestry. Matching must respect arm order. Source extraction,
+runtime class ancestry and ordinary Ruby class matching are assumptions.
+Keep arbitrary custom case equality outside the claim.
 
-**Exit test.** Compare an unmodified case and the one-array addition.
-Record the diagnostic kind and location for each checker, including
-byte and character positions where available. Use a non-ASCII prefix
-to distinguish units. Keep the concrete class alias failure reproducible.
+**Exit test.** Compare the original and one-array versions. Include
+both declaration aliases and both method alias kinds. Record the selected
+branch, actual target and presence of its array. Check a changed order
+or overlapping class pattern. Limit classification guarantees to modeled
+inputs and state the remaining gap for other member kinds.
 
-**Then decide.** Use the observed disagreement or agreement to choose
-whether to address static contracts or the classification premise.
+**Then decide.** Review the first remaining uncertainty about payload
+transformation, ordering or dynamic lookup before enlarging the model.
 
 ## Parallel experiment on mutable tuples
 
