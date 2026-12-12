@@ -64,3 +64,40 @@ rows = output.lines.map { JSON.parse(_1) }
 abort "invalid input accepted" unless status.success? && rows.size == bad.size &&
                                       rows.all? { _1.keys.sort == %w[error id] && _1["id"] == base[:id] }
 puts "Passed #{cases.size} tuple comparisons and #{bad.size} invalid requests."
+
+# Compare final arrays and delivered arguments. Exhaustive binary inputs
+# distinguish any two origins, even when several writes hit the same slot.
+def observe_effect(effect, input)
+  array = input[0...-1]
+  effect.fetch(:writes).each { |i| array[i] = input.last }
+  { "array" => array, "argument" => array.fetch(effect.fetch(:read)) }
+end
+
+edits = []
+(1..3).each do |n|
+  positions = (0...n).to_a
+  writes = positions.map { [_1] } + positions.product(positions)
+  effects = writes.product(positions).map { |list, i| { writes: list, read: i } }
+  effects.product(effects).each do |before, after|
+    edits << { id: edits.size.to_s, source: [slots.first] * n, before:, after: }
+  end
+end
+edits.zip(oracle(edits, "--tuple-edit")).each do |edit, answer|
+  n = edit.fetch(:source).length
+  a, b = edit.values_at(:before, :after)
+  same = [0, 1].repeated_permutation(n + 1).all? { |xs| observe_effect(a, xs) == observe_effect(b, xs) }
+  abort answer.inspect unless answer.fetch("ok") == same
+  next if same
+  tags = (0..n).to_a
+  expected = { "before" => observe_effect(a, tags), "after" => observe_effect(b, tags) }
+  abort answer.inspect unless answer.fetch("witness") == expected && answer.fetch("failed") == ["origins"]
+end
+valid = edits.first
+invalid = [{ writes: [], read: 0 }, { writes: [0], read: 1 }, { writes: [-1], read: 0 },
+           { writes: [1], read: 0 }, { writes: [0], read: 0, extra: true }].map { valid.merge(after: _1) }
+input = (invalid + [valid]).map { JSON.generate(_1) + "\n" }.join
+output, status = Open3.capture2(File.expand_path("../.lake/build/bin/rbs-check", __dir__), "--tuple-edit", stdin_data: input)
+answers = output.lines.map { JSON.parse(_1) }
+abort output unless status.success? && answers.size == invalid.size + 1 &&
+                    answers.pop.fetch("ok") && answers.all? { _1.keys.sort == %w[error id] }
+puts "Passed #{edits.size} tuple edits and #{invalid.size} invalid requests."

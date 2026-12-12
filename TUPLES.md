@@ -276,3 +276,31 @@ unsupported cases included a stale array reference, safe navigation
 and overloads. Two recipients accepting the same type may still have
 different effects. A successful result alone cannot justify swapping
 them.
+
+## Comparing the array and delivered element across edits
+
+The JSONL mode `--tuple-edit` compares two sequences of in-bounds
+writes of the same forwarded value followed by one indexed read.
+Here is a change that leaves the array identical and delivers a
+different element.
+
+```json
+{"id":"read","source":[{"type":"Integer"},{"type":"Integer"}],"before":{"writes":[0],"read":0},"after":{"writes":[0],"read":1}}
+```
+
+The source fixes the length n. Initial elements have tags 0 through
+n-1, and the forwarded value has tag n. In this example the final
+array is [2,1] on both sides, and the delivered tags are 2 and 1.
+`Tuple.tags_iff` proves that comparing these symbolic results decides
+equality for arbitrary initial elements and a common forwarded value.
+The proof follows by mapping the tags to actual values. It includes
+inputs where tags represent equal values. A mismatch distinguishes
+origins, which may coincide for particular RBS literals. This mode
+alone does not check RBS membership or the consumer's identity.
+It models final state and the argument, excluding intermediate reads,
+write counts, interception and exceptions.
+
+The independent Ruby comparison tested all 1,444 pairs with one or
+two writes and widths one through three against every binary input.
+Five malformed cases were rejected. The remaining step is to pair
+this comparison with the source-level origin and contract checks.

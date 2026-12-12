@@ -402,7 +402,7 @@ private theorem read_slot {a : Shape} {k : Nat} {d : Domain} {xs : Values}
         exact ⟨x, rfl, h.1⟩
       | succ k => exact ih (k := k) slot h.2
 
-def commit (xs : Values) (writes : List Nat) (v : Return) : Values :=
+def commit (xs : List α) (writes : List Nat) (v : α) : List α :=
   writes.foldl (fun ys i => ys.set i v) xs
 
 private theorem read_commit {xs : Values} {k : Nat} (bound : k < xs.length)
@@ -453,4 +453,49 @@ theorem observation_iff {a : Shape} {k : Nat} {d : Domain}
       obtain ⟨w, hw, good⟩ := post _ ((set_iff initial slot x).mpr ok.1) _ (sample_ok actual)
       rw [read_commit (by simpa using bound), if_neg hit, List.getElem?_set_self bound] at hw
       exact Option.some.inj hw ▸ good
+
+/-- A consumer observes both the array that remains and the selected
+    argument. The contents have arbitrary identity, independent of RBS. -/
+structure Effect where
+  writes : List Nat
+  read : Nat
+
+def deliver (effect : Effect) (xs : List α) (v : α) : List α × Option α :=
+  let ys := commit xs effect.writes v
+  (ys, ys[effect.read]?)
+
+def tags (n : Nat) (effect : Effect) := deliver effect (List.range n) n
+
+private theorem commit_map (f : α → β) (xs : List α) (v : α) (writes : List Nat) :
+    commit (xs.map f) writes (f v) = (commit xs writes v).map f := by
+  induction writes generalizing xs with
+  | nil => rfl
+  | cons i rest ih =>
+    change commit ((xs.map f).set i (f v)) rest (f v) = (commit (xs.set i v) rest v).map f
+    rw [← List.map_set, ih]
+
+theorem deliver_tags (e : Effect) (xs : List α) (v : α) :
+    deliver e xs v =
+    Prod.map (List.map (fun i => xs[i]?.getD v)) (Option.map (fun i => xs[i]?.getD v))
+      (tags xs.length e) := by
+  let f := fun i : Nat => xs[i]?.getD v
+  have inputs : (List.range xs.length).map f = xs := by
+    apply List.ext_getElem (by simp)
+    intro i _ hi
+    simp [f, hi]
+  have value : f xs.length = v := by simp [f]
+  have h := commit_map f (List.range xs.length) xs.length e.writes
+  rw [inputs, value] at h
+  dsimp only [tags, deliver]
+  rw [h, List.getElem?_map]
+  rfl
+
+theorem tags_iff (n : Nat) (a b : Effect) :
+    tags n a = tags n b ↔
+      ∀ (α : Type) (xs : List α), xs.length = n → ∀ v, deliver a xs v = deliver b xs v := by
+  constructor
+  · intro h α xs len v
+    rw [deliver_tags a, deliver_tags b, len, h]
+  · exact fun h => h Nat (List.range n) (by simp) n
+
 end Rbs.Tuple
