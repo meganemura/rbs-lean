@@ -229,8 +229,16 @@ evaluation needs a separate ordering check.
 
 In the pinned library sources, one RBS call and three Steep calls had
 a method call in an argument to `&.`. For a real-site comparison,
-use RBS's `self_type_methods&.fetch(original.old_name, nil)` and
-Steep's `completion_handler&.call(handlers.values)`. Any extraction
-that changes when those subexpressions execute needs either a proof
-that the receiver cannot be nil or evidence that running the argument
-on the nil path cannot be observed.
+RBS's `self_type_methods&.fetch(original.old_name, nil)` is now checked
+by `script/safe_navigation.rb`. The supported edit gives the argument a
+fresh local within a `begin` expression that stays inside the call's
+first argument. It leaves the rest of the pinned definition builder
+source byte-identical. Lean proves that the guard still determines
+whether to run the argument. CRuby tests a successful alias routed
+through a module self type and a missing alias.
+
+Moving the expression outside the call is rejected. Any such extraction
+needs either a proof that the receiver cannot be nil or evidence that
+running the argument on the nil path cannot be observed. Next use
+Steep's `completion_handler&.call(handlers.values)` to check the same
+distinction with a block supplied by a caller.

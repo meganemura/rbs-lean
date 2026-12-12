@@ -60,4 +60,5 @@ unless hook
   require_relative "comment_block"
   require_relative "steep_send"
   require_relative "indexed_assignment"
+  require_relative "safe_navigation"
 end

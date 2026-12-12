@@ -25,6 +25,20 @@ def eager (op : Send σ ε ρ α β) : Run σ ε (Option β) :=
       | none => pureValue none
       | some value => followedBy (op.call value arg) fun result => pureValue (some result)
 
+def bindArgument (op : Send σ ε ρ α β) (lookup : α → α) : Run σ ε (Option β) :=
+  followedBy op.receiver fun receiver =>
+    match receiver with
+    | none => pureValue none
+    | some value => followedBy op.argument fun arg =>
+      followedBy (op.call value (lookup arg)) fun result => pureValue (some result)
+
+/-- An assignment and read of the same fresh local inside the guard
+    retains the argument value and its conditional evaluation. -/
+theorem binding_inside_preserves (op : Send σ ε ρ α β) (lookup : α → α)
+    (same : ∀ value, lookup value = value) (s : σ) :
+    bindArgument op lookup s = guarded op s := by
+  simp [bindArgument, guarded, same]
+
 def QuietOnNil (op : Send σ ε ρ α β) : Prop :=
   ∀ initial afterReceiver, op.receiver initial = (.ok none, afterReceiver) →
     ∃ arg, op.argument afterReceiver = (.ok arg, afterReceiver)

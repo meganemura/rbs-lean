@@ -224,10 +224,10 @@ module IndexedAssignment
     2
   end
 
-  def report(selector, proof)
-    scope = { ANCESTOR_SITE => "ancestor_graph_append", FACTORY_SITE => "method_type_cache",
-              RESOLVER_SITE => "type_name_cache" }.fetch(selector, "indexed_assignment")
-    checks = ["unchanged_operands_and_context", "fresh_locals", "regenerated_lean_proof"]
+  def report(selector, proof, scope: nil, extra_checks: [])
+    scope ||= { ANCESTOR_SITE => "ancestor_graph_append", FACTORY_SITE => "method_type_cache",
+                RESOLVER_SITE => "type_name_cache" }.fetch(selector, "indexed_assignment")
+    checks = ["unchanged_operands_and_context", "fresh_locals", "regenerated_lean_proof"] + extra_checks
     checks << "pinned_original_source" if PINNED.key?(selector)
     {
       status: "verified", scope:, checks:, sha256: Digest::SHA256.hexdigest(proof),
