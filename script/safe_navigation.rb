@@ -2,36 +2,58 @@
 
 require_relative "indexed_assignment"
 
-# Recognize a fresh local that stays inside the first argument of the
-# guarded alias lookup in the installed RBS definition builder.
+# Recognize a fresh local that stays inside a pinned safe-navigation argument.
 module SafeNavigation
   module_function
 
-  ORIGINAL_SHA256 = "31f529f6dbcd2f2ce5012858adc21c4870a46910247c8e3d4a75d8275e981c46"
+  SITES = {
+    "31f529f6dbcd2f2ce5012858adc21c4870a46910247c8e3d4a75d8275e981c46" => {
+      gem: "rbs", version: "4.2.0", path: "lib/rbs/definition_builder.rb",
+      class_name: "DefinitionBuilder", method: :define_method, receiver: "self_type_methods",
+      call: :fetch, argument: "original.old_name", scope: "guarded_alias_argument"
+    },
+    "b3e521814adafe9697f15a6f38c1e4f01ce5805cfe02420bdd8bc3a9928b8536" => {
+      gem: "steep", version: "2.1.0", path: "lib/steep/server/master.rb",
+      class_name: "GroupHandler", method: :process_response, receiver: "completion_handler",
+      call: :call, argument: "handlers.values", scope: "guarded_completion_argument"
+    }
+  }.freeze
 
-  def argument(source)
-    body = IndexedAssignment.pinned_body(source, :define_method)
+  def definition(source, site)
+    parsed = Prism.parse(source)
+    raise ArgumentError, "invalid Ruby" unless parsed.success?
+    owner = parsed.value.breadth_first_search do |node|
+      node.is_a?(Prism::ClassNode) && node.constant_path.slice == site.fetch(:class_name)
+    end
+    methods = owner&.body&.compact_child_nodes || []
+    Reader.only(methods.select { _1.is_a?(Prism::DefNode) && _1.name == site.fetch(:method) }, "guarded method")
+  end
+
+  def argument(source, site)
+    body = definition(source, site).body
     call = body.breadth_first_search do |node|
-      node.is_a?(Prism::CallNode) && node.safe_navigation? && node.name == :fetch && !node.block &&
-        IndexedAssignment.local?(node.receiver, :self_type_methods)
+      node.is_a?(Prism::CallNode) && node.safe_navigation? && node.name == site.fetch(:call) &&
+        !node.block && node.receiver&.slice == site.fetch(:receiver)
     end
-    args = call&.arguments&.arguments
-    unless args&.size == 2 && args.last.is_a?(Prism::NilNode)
-      raise ArgumentError, "expected the guarded self-type lookup and its nil fallback"
+    call&.arguments&.arguments&.first || raise(ArgumentError, "expected the guarded call with its argument")
+  end
+
+  def pinned_site(before)
+    site = SITES[Digest::SHA256.hexdigest(before)]
+    raise ArgumentError, "expected a pinned RBS or Steep source file" unless site
+    spec = Gem.loaded_specs.fetch(site.fetch(:gem))
+    unless spec.version.to_s == site.fetch(:version) &&
+           before.b == File.binread(File.join(spec.full_gem_path, site.fetch(:path)))
+      raise ArgumentError, "expected the installed source to match the pinned version and bytes"
     end
-    args.first
+    site
   end
 
   def validate(before, after)
-    spec = Gem.loaded_specs.fetch("rbs")
-    path = File.join(spec.full_gem_path, "lib/rbs/definition_builder.rb")
-    unless spec.version.to_s == "4.2.0" && Digest::SHA256.hexdigest(before) == ORIGINAL_SHA256 &&
-           before.b == File.binread(path)
-      raise ArgumentError, "expected the pinned RBS 4.2.0 definition builder"
-    end
-    old = argument(before)
-    edited = argument(after)
-    unless old.slice == "original.old_name" &&
+    site = pinned_site(before)
+    old = argument(before, site)
+    edited = argument(after, site)
+    unless old.slice == site.fetch(:argument) &&
            IndexedAssignment.outside(before, old) == IndexedAssignment.outside(after, edited) &&
            edited.is_a?(Prism::ParenthesesNode) && edited.body.is_a?(Prism::StatementsNode)
       raise ArgumentError, "expected only the first guarded argument to change"
@@ -49,6 +71,7 @@ module SafeNavigation
            write.value.slice == old.slice && IndexedAssignment.local?(read, write.name)
       raise ArgumentError, "expected one fresh local holding the original argument"
     end
+    site
   end
 
   def render(before, after)
@@ -72,14 +95,15 @@ module SafeNavigation
     unless (verify && paths.size == 3) || (mode == "issue" && paths.size == 2)
       raise ArgumentError, "usage: issue|verify BEFORE.rb AFTER.rb [PROOF.lean]"
     end
-    proof = render(*paths.first(2).map { File.read(_1, encoding: "UTF-8") })
+    before, after = paths.first(2).map { File.read(_1, encoding: "UTF-8") }
+    proof = render(before, after)
     if verify && File.binread(paths.last) != proof.b
       warn JSON.generate(status: "mismatch", reason: "proof differs from regeneration")
       return 1
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      report = IndexedAssignment.report(nil, proof, scope: "guarded_alias_argument",
+      report = IndexedAssignment.report(nil, proof, scope: pinned_site(before).fetch(:scope),
                                        extra_checks: %w[pinned_original_source argument_remains_under_nil_guard])
       puts JSON.generate(report)
     else

@@ -239,6 +239,15 @@ through a module self type and a missing alias.
 
 Moving the expression outside the call is rejected. Any such extraction
 needs either a proof that the receiver cannot be nil or evidence that
-running the argument on the nil path cannot be observed. Next use
-Steep's `completion_handler&.call(handlers.values)` to check the same
-distinction with a block supplied by a caller.
+running the argument on the nil path cannot be observed. The same
+adapter verifies a fresh local inside Steep's
+`completion_handler&.call(handlers.values)`. The CRuby test traces
+actual responses with and without a callback. An eager rewrite adds one
+`Hash#values` call when the callback is absent, even though the method
+still returns the same Boolean. The test instruments the Hash so the
+extra call can be observed.
+
+Both proofs cover the selected guarded argument under the reported
+assumptions. Next check whether a verifier can justify an intentional
+move out of the guard in a call made directly on a known non-nil
+value, without weakening the refusal for these two sites.

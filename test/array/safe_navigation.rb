@@ -81,3 +81,44 @@ Dir.mktmpdir("rbs-guarded-alias") do |dir|
   abort observations.inspect unless observations.uniq.one? && observations.first.first == ["() -> ::String"]
 end
 puts "Verified the real guarded alias lookup and rejected four source mutations and an altered proof."
+
+require "steep"
+
+group = Steep::Server::Master::GroupHandler
+group_source = File.read(group.instance_method(:process_response).source_location.first)
+callback = "completion_handler&.call(handlers.values)"
+callback_edit = "completion_handler&.call((begin; completed_handlers = handlers.values; completed_handlers; end))"
+group_updated = group_source.sub(callback, callback_edit)
+group_eager = group_source.sub(callback, "completed_handlers = handlers.values\n              completion_handler&.call(completed_handlers)")
+group_proof = SafeNavigation.render(group_source, group_updated)
+ArithmeticCertificate.replay(group_proof)
+begin
+  SafeNavigation.render(group_source, group_eager)
+  abort "accepted an eager completion argument"
+rescue ArgumentError
+  # The observed argument would escape the safe-navigation guard.
+end
+
+info = SafeNavigation.pinned_site(group_source)
+variants = [group_updated, group_eager].map do |ruby|
+  definition = SafeNavigation.definition(ruby, info)
+  Class.new(group) { class_eval(definition.slice, __FILE__) }
+end
+count = [group, *variants].map do |klass|
+  [false, true].map do |has_callback|
+    instance = klass.new
+    handler = Steep::Server::Master::ResultHandler.new(request: { id: 7 })
+    instance << handler
+    events = []
+    instance.handlers.define_singleton_method(:values) do
+      events << :values
+      super()
+    end
+    instance.on_completion { |handlers| events << handlers.map { _1.request.fetch(:id) } } if has_callback
+    [instance.process_response(id: 7, result: :ok), events, handler.result]
+  end
+end
+unchanged = [[true, [], :ok], [true, [:values, [7]], :ok]]
+eager = [[true, [:values], :ok], [true, [:values, [7]], :ok]]
+abort count.inspect unless count == [unchanged, unchanged, eager]
+puts "Verified Steep's completion argument under the nil guard; the eager form added one Hash read."
