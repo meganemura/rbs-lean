@@ -42,11 +42,12 @@ writing through an alias. Nine of 21 accepted calls in a 144-case corpus
 allow an update that invalidates the source type. The direct assignment checker now
 uses the actual position and right-hand parameter type. Two methods
 differing only in the slot can have opposite results. The forwarding
-checker now uses the enclosing method's parameters when the call is
-the first statement. It distinguishes a narrow actual argument from
-the wider writer parameter. A preceding mutation remains unsupported.
-Check whether earlier statements preserve the two inputs before
-extending the analysis beyond method entry.
+checker uses the enclosing method's parameters and optionally one
+preceding store. Computing the exact reachable shape allowed a call
+previously rejected on entry types alone. Checking the original shape
+after both stores caught a second-slot violation. Next connect local
+copies of either argument to their actual parameter origins and verify
+that a reassigned array cannot silently retain its old contract.
 
 ## Route to a usable checker
 

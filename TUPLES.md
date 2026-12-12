@@ -150,3 +150,34 @@ to Integer preserved the slot even with a broader writer parameter.
 Seven unsupported calls were rejected, including a prior mutation.
 A useful next step is to model updates preceding the call and determine
 whether their effects invalidate the entry contracts.
+
+## Refining an array before forwarding
+
+Caller mode now permits one preceding assignment using the same array
+and value parameters, for example
+
+```ruby
+def total(amount, text)
+  amount[0] = text
+  change(amount, text)
+  amount[0].bit_length
+end
+```
+
+With input `([Integer | String], Integer)`, the first assignment makes
+the argument fit a narrower `[Integer]` parameter even when its old
+element was a string. The same call without that assignment fails the
+universal read check. With `([Integer], String)` the first assignment
+itself violates the original contract and produces `prior_write`.
+A read witness in this mode describes the array **at the call**.
+The result includes `prior_index` and the callee's `index`.
+
+`Tuple.image_iff` characterizes all reachable arrays by replacing
+exactly one slot domain. `Tuple.prepare_iff` proves the five checks
+equivalent to both argument obligations and preservation of the caller
+contract after each write and the callee contract after its write.
+The second write uses the same scalar, even if the two indices differ.
+The CRuby tests cover successful narrowing and failure at a distinct
+second slot. An intervening clear, unknown value, swapped store or
+out-of-bounds assignment is unsupported. Standard unfrozen Array
+operations and the declared incoming domains are still assumptions.

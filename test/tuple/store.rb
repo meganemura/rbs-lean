@@ -68,3 +68,37 @@ rescue ArgumentError
   next
 end
 puts "Replayed the forwarded witness and a safe integer. Rejected #{calls.size} unsupported calls."
+
+# The first write refines the array at the call without erasing the
+# caller's obligation to maintain its own contract.
+prepared = source.sub("    change(amount, text)", "    amount[0] = text\n    change(amount, text)")
+refined = narrow.sub("[Integer | String]", "[Integer]").sub("total: ([Integer]", "total: ([Integer | String]")
+abort unless forward.call(source, refined)[:status] == "read"
+safe = forward.call(prepared, refined)
+abort safe.inspect unless safe[:status] == "preserved" && safe[:prior_index] == 0 && safe[:line] == 12
+shop = Module.new
+shop.module_eval(prepared)
+abort unless shop::Cart.new.total(["old"], 3) == 2
+broken = forward.call(prepared, sig)
+abort broken.inspect unless broken[:status] == "prior_write" && broken[:witness] == { value: "" }
+# A successful preparation at slot 1 cannot justify a write at slot 0.
+two = prepared.sub("    amount[0] = text\n    change", "    amount[1] = text\n    change")
+distinct = wide.sub("total: ([Integer]", "total: ([Integer, String]")
+row = forward.call(two, distinct)
+abort row.inspect unless row[:status] == "caller_write" && row[:prior_index] == 1
+shop = Module.new
+shop.module_eval(two)
+values = [0, "old"]
+begin
+  shop::Cart.new.total(values, row.fetch(:witness).fetch(:value))
+  abort "expected the second store to break the first slot"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && values == ["", ""]
+end
+["amount[1] = text", "text[0] = amount", "amount[0] = 1", "amount[0] = text; amount.clear"].each do |store|
+  forward.call(source.sub("    change(amount, text)", "    #{store}; change(amount, text)"), refined)
+  abort "unexpected prior store: #{store}"
+rescue ArgumentError
+  next
+end
+puts "Checked refinement, prior failure, distinct slots and four unsupported prefixes."

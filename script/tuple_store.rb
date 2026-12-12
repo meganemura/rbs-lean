@@ -30,6 +30,10 @@ module TupleStore
   def extract(text, owner, name)
     method, (array, value) = definition(text, owner, name)
     call = Reader.only(method.body.body, "assignment")
+    assignment(call, array, value)
+  end
+
+  def assignment(call, array, value)
     unless call.is_a?(Prism::CallNode) && call.name == :[]= && !call.block &&
            !call.call_operator_loc && call.receiver.is_a?(Prism::LocalVariableReadNode) &&
            call.receiver.name == array && call.arguments&.arguments&.size == 2
@@ -43,28 +47,30 @@ module TupleStore
     index.value
   end
 
-  # Only inspect the entry call. Later statements can observe its effects
-  # but cannot establish its preconditions.
+  # Inspect the first call, optionally preceded by one store of the same value.
   def from_caller(selector, ruby, signature)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     body, names = definition(ruby, owner, name)
-    call = body.body.body.first
+    first, second = body.body.body
+    prepare = first.is_a?(Prism::CallNode) && first.name == :[]=
+    call = prepare ? second : first
     unless call.is_a?(Prism::CallNode) && !call.receiver && !call.block && call.name.to_s != name &&
            call.arguments&.arguments&.size == 2 &&
            call.arguments.arguments.all? { _1.is_a?(Prism::LocalVariableReadNode) && _1.depth.zero? }
-      raise ArgumentError, "expected a direct forwarding call at method entry"
+      raise ArgumentError, "expected a direct forwarding call at entry or after one store"
     end
     order = call.arguments.arguments.map { names.index(_1.name) }
     raise ArgumentError, "expected both parameters once" unless [[0, 1], [1, 0]].include?(order)
     fn = Reader.method_type(MethodContract.owner(signature, owner), name)
     raise ArgumentError, "expected two caller parameters" unless fn.required_positionals.size == 2
     tuple, rhs = order.map { fn.required_positionals.fetch(_1).type }
-    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs)
+    prior = assignment(first, *names.values_at(*order)) if prepare
+    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior:)
     result.merge(caller: selector, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
   end
 
-  def check(selector, ruby, signature, source, forwarded: nil)
+  def check(selector, ruby, signature, source, forwarded: nil, prior: nil)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     i = extract(ruby, owner, name)
@@ -80,7 +86,14 @@ module TupleStore
     raise ArgumentError, "index outside the fixed tuple" unless i < a.size && i < b.size
     parameter = [Reader.domain(value)]
     rhs = forwarded ? [Reader.domain(forwarded)] : parameter
-    inputs = { read: [a, b] }
+    inputs = {}
+    entry = a.dup
+    if prior
+      raise ArgumentError, "invalid prior store" unless forwarded && prior < a.size
+      inputs[:prior_write] = [rhs, [a.fetch(prior)]]
+      entry[prior] = rhs.first
+    end
+    inputs[:read] = [entry, b]
     inputs[:value_argument] = [rhs, parameter] if forwarded
     inputs[:declared_write] = [rhs, [b.fetch(i)]]
     inputs[:caller_write] = [rhs, [a.fetch(i)]]
@@ -88,6 +101,7 @@ module TupleStore
     failure = rows.find { !_1.fetch("ok") }
     result = { method: selector, index: i, status: failure ? failure.fetch("id") : "preserved",
                sha256: [ruby, signature].map { Digest::SHA256.hexdigest(_1) } }
+    result[:prior_index] = prior if prior
     if failure
       xs = failure.fetch("witness")
       result[:witness] = failure.fetch("id") == "read" ? { tuple: xs } : { value: xs.fetch(0) }

@@ -320,4 +320,69 @@ theorem forward_iff {a b : Shape} {i : Nat} {da db : Domain}
       have updated := (post _ sampleOk v hv).1
       exact (set_iff hx sb v).mpr ((set_iff (ab _ sampleOk) sb v).mp updated)
 
+
+/-- Replacing one slot domain computes exactly the reachable arrays,
+    before applying any callee precondition. -/
+theorem image_iff {a : Shape} {j : Nat} {d : Domain}
+    (slot : a[j]? = some d) (rhs : Domain) (ys : Values) :
+    Accepts (a.set j rhs) ys ↔
+      ∃ xs v, Accepts a xs ∧ Reader.Accepts rhs v ∧ xs.set j v = ys := by
+  induction a generalizing j ys with
+  | nil => simp at slot
+  | cons head tail ih =>
+    cases j with
+    | zero =>
+      constructor
+      · intro h
+        cases ys with
+        | nil => contradiction
+        | cons y ys => exact ⟨sample head :: ys, y, ⟨sample_ok _, h.2⟩, h.1, rfl⟩
+      · rintro ⟨(_ | ⟨x, xs⟩), v, hx, hv, rfl⟩
+        · contradiction
+        · exact ⟨hv, hx.2⟩
+    | succ j =>
+      constructor
+      · intro h
+        cases ys with
+        | nil => contradiction
+        | cons y ys =>
+          obtain ⟨xs, v, hx, hv, eq⟩ := (ih slot ys).mp h.2
+          exact ⟨y :: xs, v, ⟨h.1, hx⟩, hv, by simp [eq]⟩
+      · rintro ⟨(_ | ⟨x, xs⟩), v, hx, hv, rfl⟩
+        · contradiction
+        · exact ⟨hx.1, (ih slot _).mpr ⟨xs, v, hx.2, hv, rfl⟩⟩
+
+/-- The very same scalar is written in both methods. The caller's
+    original contract must hold after each write. -/
+theorem prepare_iff {a b : Shape} {j i : Nat} {dj da db : Domain}
+    (prep : a[j]? = some dj) (sa : a[i]? = some da) (sb : b[i]? = some db)
+    (actual param : Domain) :
+    (check .read [actual] [dj] = .ok ∧ check .read (a.set j actual) b = .ok ∧
+     check .read [actual] [param] = .ok ∧ check .read [actual] [db] = .ok ∧
+     check .read [actual] [da] = .ok) ↔
+    (∀ xs, Accepts a xs → ∀ v, Reader.Accepts actual v →
+      Accepts a (xs.set j v) ∧ Accepts b (xs.set j v) ∧ Reader.Accepts param v ∧
+      Accepts b ((xs.set j v).set i v) ∧ Accepts a ((xs.set j v).set i v)) := by
+  rw [store_iff prep, check_iff, check_iff, store_iff sb, store_iff sa]
+  constructor
+  · rintro ⟨first, ⟨ab, _⟩, ⟨arg, _⟩, wb, wa⟩ xs hx v hv
+    have ha := first xs hx v hv
+    have hb := ab _ ((image_iff prep actual _).mpr ⟨xs, v, hx, hv, rfl⟩)
+    exact ⟨ha, hb, (arg [v] ⟨hv, trivial⟩).1, wb _ hb v hv, wa _ ha v hv⟩
+  · intro post
+    have single := post _ (samples_ok a)
+    refine ⟨fun xs hx v hv => (post xs hx v hv).1, ⟨?_, by simp⟩, ⟨?_, by simp⟩, ?_, ?_⟩
+    · intro ys hy
+      obtain ⟨xs, v, hx, hv, rfl⟩ := (image_iff prep actual ys).mp hy
+      exact (post xs hx v hv).2.1
+    · rintro (_ | ⟨v, vs⟩) ok
+      · contradiction
+      · exact ⟨(single v ok.1).2.2.1, ok.2⟩
+    · intro xs hx v hv
+      have h := single v hv
+      exact (set_iff hx sb v).mpr ((set_iff h.2.1 sb v).mp h.2.2.2.1)
+    · intro xs hx v hv
+      have h := single v hv
+      exact (set_iff hx sa v).mpr ((set_iff h.1 sa v).mp h.2.2.2.2)
+
 end Rbs.Tuple
