@@ -1388,3 +1388,21 @@ also needs a comparison of the resolved entries.
 Next try parsing the complete list in a separate checker process.
 Preserve locations in the original source and use nested commas and
 non-ASCII text as controls.
+
+## Sixty-seventh review • 2026-12-12
+
+[Reading a tuple and reparsing original slices](TYPE_BOUNDS.md#rechecking-argument-spans-in-the-original-buffer)
+restored six missing call errors in an isolated Steep worker. All
+fourteen valid upcase controls remained valid. The adapter checked
+the original source buffer and rejected a byte offset after an emoji.
+Lean proved that projecting each endpoint preserves the selected
+characters and replayed 52 ranges.
+
+A trailing comment exposed a limit of wrapping the arguments directly
+in brackets. Moving the closing bracket to a new line preserved the
+two types and left a comma inside a literal alone. Nine syntax probes
+document where the candidate falls back to Steep's installed parser.
+
+This comparison assumes the intended annotation already belongs to the
+call being checked. Next trace that association in actual public library
+sources and at a call moved by an edit.

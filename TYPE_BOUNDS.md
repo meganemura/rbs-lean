@@ -818,3 +818,82 @@ bundle exec ruby test/method/type_arguments.rb
 ```
 
 Use `--lean` to print the generated equalities.
+
+## Rechecking argument spans in the original buffer
+
+[The comparison](script/type_argument_span.rb) starts two Ruby processes
+with Steep 2.1.0 and RBS 4.2.0. One uses the installed parser. In the
+second, a local override of `each_rbs_type` parses the complete annotation
+inside a tuple and obtains an ordered list of types. It projects each
+span to the original buffer, parses that range again and requires the
+same type, spelling and extent. Only after every entry passes does it
+resolve the names in Steep's original context. On unsupported input the
+worker delegates to the installed parser. The experiment ends when
+the worker exits. The gem files stay unchanged.
+
+### Observations
+
+The earlier ten calls are joined by four controls. These have a comma
+inside a Unicode string literal, with and without outer parentheses,
+a grouped union and parentheses nested inside a Hash key type.
+Every client is also checked with a valid `upcase` in place of the
+invalid `bit_length`. The numbers below come from the Steep service.
+
+| Outcome | Installed | Grouped worker |
+| --- | ---: | ---: |
+| NoMethod diagnostics on 14 bit_length calls | 8 | 14 |
+| Arity hints on the same calls | 6 | 0 |
+| NoMethod diagnostics on 14 upcase calls | 0 | 0 |
+| Arity hints on the same controls | 6 | 0 |
+
+[The test](test/method/type_argument_span.rb) verifies the type arguments
+and the fetched type for each call. The worker recovered the four missing
+errors from the original corpus and the two new grouped cases.
+All fourteen `bit_length` calls failed in CRuby on the string `"s"`.
+These results compare two Steep processes. The Scarp observations above
+apply to the original ten inputs with its installed parser.
+
+### Why a newline matters
+
+The worker passes `"[" + text + "\n]"` to the RBS parser. In
+`(Integer), String # extra`, a closing bracket appended directly
+after the text becomes part of the comment. With the newline, both
+types are visible. A literal containing `"#,"` keeps both punctuation
+characters. In `String # note, Integer`, the comma belongs to the
+comment and the worker finds just String.
+
+The nine syntax probes also include a trailing comma, which the tuple
+grammar accepts. For a missing separator, a doubled separator or an
+unclosed group, the worker uses Steep's original path. The reported
+argument list can then be incomplete or absent. The candidate handles
+the intersection of the tuple grammar and types that round-trip
+through their original ranges. These probes leave the general grammar
+of malformed type applications open.
+
+### Coordinates and proof boundary
+
+The spans are half-open character ranges. In `("🍀,"), String` the
+second type is at offsets 8 through 13. A byte offset would start
+at 11. The adapter checks that each type belongs to the original
+buffer, compares the actual source slices and rejects this byte drift.
+
+[TypeArgumentSpan.project_eq](Rbs/TypeArgumentSpan.lean) proves that
+for any source prefix, annotation, remaining text and synthetic suffix,
+a range inside the tuple body selects the same characters after projection.
+Each endpoint becomes the annotation's original start plus its tuple
+offset minus one. `project_bounds` proves that the interval stays in
+the annotation and has the same length. The generated checks replay
+52 spans from 13 annotations with two types and two consumer variants.
+The Ruby side supplies the parser's ranges and validates the resolved
+types. The proof covers the coordinate transformation on lists of
+characters. Byte positions and LSP encoding conversions are separate
+observations.
+
+```sh
+lake build Rbs.TypeArgumentSpan
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_span.rb
+bundle exec ruby test/method/type_argument_span.rb
+```
+
+Use `--lean` to inspect the projected endpoint and substring checks.

@@ -266,6 +266,12 @@ Both installed CLIs missed the resulting invalid `bit_length` call.
 Lean proves when scanning from the reported end of each type preserves
 the full list of arguments.
 
+[A separate Steep worker](../../TYPE_BOUNDS.md#rechecking-argument-spans-in-the-original-buffer)
+read each complete type list and reparsed the spans in the original
+file. It caught all 14 invalid calls, including six missed by the
+installed parser. Lean checked 52 ranges, including an emoji followed
+by a comma inside a literal.
+
 ---
 
 [Japanese](README.ja.md)

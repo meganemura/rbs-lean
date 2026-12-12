@@ -32,8 +32,8 @@ module TypeArguments
     end
   end
 
-  def calls
-    INPUTS.map.with_index do |(text, key), i|
+  def calls(inputs = INPUTS)
+    inputs.map.with_index do |(text, key), i|
       annotation = text ? " # $ #{text}" : ""
       source = <<~CLIENT
         h#{i} = Hash.try_convert({#{key.inspect} => "s"})#{annotation}
@@ -52,17 +52,23 @@ module TypeArguments
     probe = TracePoint.new(:return) do |event|
       application = event.self
       loc = application.type_location
+      raise "different source" unless loc.buffer.content == text
       items = event.return_value.map do |item|
+        raise "different buffer" unless item.location.buffer.equal?(loc.buffer)
         span = [item.location.start_pos - loc.start_pos, item.location.end_pos - loc.start_pos]
         { type: item.value.to_s, span:, source: item.location.source }
       end
-      observation = { text: loc.source, items: }
+      observation = { text: loc.source, origin: loc.start_pos, items: }
       previous = parsed[application.line] ||= observation
       raise "inconsistent annotation" unless previous == observation
     end
-    types = nil
+    types = errors = nil
     trace = probe.enable(target: method) do
       BoundCall.trace(dir, text, signature: "") do |typing|
+        errors = typing.errors.map do |d|
+          loc = d.location
+          [loc.respond_to?(:start_line) ? loc.start_line : loc.line, d.diagnostic_code]
+        end.sort
         types = typing.source.node.children.each_slice(2).map do |assignment, consumer|
           node = assignment.children.last
           call = typing.call_of(node: node.type == :tapp ? node.children.first : node)
@@ -75,12 +81,12 @@ module TypeArguments
         end
       end
     end
-    { parsed:, trace:, types: }
+    { parsed:, trace:, types:, errors: }
   end
 
-  def runtime
+  def runtime(rows = calls)
     program = +"require 'json'\n"
-    calls.each do |row|
+    rows.each do |row|
       program << <<~DRIVER
         begin
         #{row[:source]}

@@ -9,32 +9,33 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** In the first Hash.try_convert overload, parentheses
-around the first explicit type can hide the location of the next
-separator. Steep recovered with an untyped key and value. Two installed
-CLIs missed four downstream errors reproduced in CRuby.
+**What changed.** Tuple parsing followed by checking original ranges
+recovered six missing Steep errors. A newline before the synthetic
+closing bracket handled comments after a type. Lean checked the range
+projection, given the intended annotation and individual type spans.
 
-**Shared with tydy.** Capture the resolved argument list and locations
-as well as the call result. Counting entries detects loss under a
-prefix scan. Edits can also change an entry while preserving the count.
+**Shared with tydy.** Use a newline before the inserted closing bracket
+to keep trailing comments separate. Compare the resolved entries and
+the owning call. A preserved comment can still affect a different call
+after the expression moves.
 
-**Next action.** In an isolated worker, parse the full list as tuple
-elements. Reparse the corresponding slices of the original buffer to
-retain source locations. Compare that worker with the installed Steep
-behavior on the same calls.
+**Next action.** Measure type application comments in the installed
+RBS and Steep Ruby sources. Compare a comment inventory with Steep's
+association between the type list and the call expression. Select a
+real call to test with a source edit.
 
-**Claim and risk.** Whole-list parsing can expose all entries even
-with root parentheses. The synthetic brackets introduce an offset,
-and commas inside nested types or string literals can mislead a
-textual split. Location preservation needs a separate check.
+**Claim and risk.** A correct list of arguments and accurate ranges
+protect only one part of a type application. An edit can retain the
+comment and still change its attachment. Calls in chains and block
+expressions need a precise notion of which send owns a comment.
 
-**Exit test.** Recover the four lost calls and preserve the six other
-decisions. Check nested commas and Unicode controls, resolved entries,
-original character ranges and the actual downstream diagnostics.
-Record any difference between tuple grammar and annotation grammar.
+**Exit test.** Count actual comments and identify their receiving calls
+by source positions. Verify the list projection separately. Compare
+an edit preserving the association with one losing or changing it.
+Check whether the resulting types and downstream diagnostics change.
 
-**Then decide.** Choose a narrower treatment of malformed annotations
-or a source edit that changes the observed argument list.
+**Then decide.** Use the observed attachment failure or the first
+unsupported real form to choose a minimal regression for edits.
 
 ## Parallel experiment on mutable tuples
 
