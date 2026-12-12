@@ -122,3 +122,31 @@ sh script/check_shop.sh ../railscan ../tydy
 The job compares the stored signatures with fresh facts. Static checks
 use the regenerated shop tree and the Rails test stub. Only the live
 run boots Rails.
+
+## When the argument moves into a local
+
+The same job runs [a separate overload experiment](test/method/local_edits.rb)
+with the two overlapping declarations from [the checker comparison](test/method/overlap.rb).
+It invokes the actual refactoring CLI on a temporary client.
+
+```rbs
+class Choice
+  def pick: (1) -> String | (Integer) -> Integer
+end
+```
+
+For the literal `choice.pick(1)`, Steep selects `String`. After extracting
+`key = 1`, the argument in `choice.pick(key)` has type `Integer`, and
+Steep selects `Integer`. The method and its declarations have not changed.
+
+| Client | Edit | Result |
+| --- | --- | --- |
+| Calls `upcase` after `pick(1)` | Extract the argument | The new Integer result lacks `upcase`. The CLI restores the file. |
+| Calls `bit_length` after `pick(key)` | Inline the local | The new String result lacks `bit_length`. The CLI restores the file. |
+| Returns `String \| Integer` without another call | Either edit | The CLI writes the proposed source. |
+
+For each of the four edits, the probe executes the original and proposed
+client twice, with the same two stub answers. All eight outcomes match,
+including the pre-existing exceptions. The local changes the static
+evidence available to the checker. These observations do not certify
+arbitrary Ruby executions or infer the static type of an expression in Lean.

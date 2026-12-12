@@ -13,3 +13,4 @@ lake build
 BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/enum/check.rb "$railscan"
 ruby script/reader_split_demo.rb "$railscan" "$tydy"
 ruby script/reader_split_demo.rb --live "$railscan" "$tydy"
+BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/local_edits.rb "$tydy"
