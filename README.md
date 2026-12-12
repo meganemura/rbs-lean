@@ -367,3 +367,7 @@ cases. They both accepted the standalone example that raises on an absent
 key. Agreement between these checkers therefore leaves the question of
 key presence open. This experiment checks the decisions at the generated
 calls only, without comparing diagnostic wording.
+
+---
+
+[Japanese](README.ja.md)
