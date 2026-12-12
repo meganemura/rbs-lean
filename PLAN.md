@@ -9,25 +9,22 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The core audit checks declarations in the imported
-model and executable. The external suite keeps pinned Steep and RBS::Test
-results separate. Planted proof holes and changed observations failed
-locally. See the [experiment log](EXPERIMENTS.md).
+**What changed.** Inclusion of literal types, scalar bases and unions
+is now decidable with proved witnesses. Steep agreed on 196 ordered
+pairs and RBS::Test confirmed all 125 counterexamples. The known record
+disagreements still supply a useful negative control.
 
-**Next action.** Decide substitution for integer and string literals,
-their base types and unions. Work with all integers and strings, including
-values that do not appear in either expression. Prove that a finite set
-of observations suffices. Keep the existing record checker stable until
-the scalar inclusion and witness theorems are in place.
+**Next action.** Run Scarp 0.1.0 on the very same files and signatures
+as Steep. Preserve distinctions between checker disagreement, shared
+divergence from the model and an adapter failure.
 
-**Exit test.** Check that a union of finitely many literals does not
-cover its base type, even if it contains every previous sample. Check
-reordering, redundant members and nested unions. Every negative answer
-needs a value in the source and outside the target.
+**Exit test.** Require the negative control on each run. Compare every
+generated record and scalar verdict, then replay the reduced arithmetic
+example. A skipped file must fail the comparison.
 
-**Then decide.** Compare with parsed RBS and actual checker calls before
-putting this algebra inside records. If a new constructor can make a
-source uninhabited, revisit the row witness construction first.
+**Then decide.** Investigate any new divergence first. Otherwise bring
+the scalar witness construction into record fields and check that a
+failure at one key can coexist with literal restrictions elsewhere.
 
 ## Route to a usable checker
 

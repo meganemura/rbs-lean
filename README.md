@@ -14,7 +14,8 @@ It distinguishes a missing key from a present `nil`, as `Hash#key?` does.
 
 Here `n` ranges over all integers. The same four rules apply to `String` fields, with all strings
 in place of integers. Even for an optional key, a non-nil value must have the declared scalar type.
-Mutation, different key sets and other RBS types are outside this model.
+Mutation, different key sets and other field types are outside this record model.
+A [separate scalar mode](#scalar-literals-and-unions) handles literal types and unions.
 
 See the [plan and experiment reviews](PLAN.md) for the scope of each result.
 
@@ -44,6 +45,39 @@ The checker returns the first witness in this order.
 
 A valid substitution returns `ok: true`, an empty `failed` array and no witness.
 Malformed requests return `error` with the request ID if available, otherwise `null`, and processing continues.
+
+## Scalar literals and unions
+
+Run the same binary with `--scalar` to check whether every value of one expression belongs to another.
+Each side is a nonempty, flat array. Use `"Integer"`, `"String"` or `{"literal":value}` with an integer
+or string value. Multiple entries form a union. The record mode still accepts only base types for fields.
+
+```sh
+.lake/build/bin/rbs-check --scalar <<'JSON'
+{"id":"ints","source":["Integer"],"target":[{"literal":0},{"literal":1}]}
+{"id":"strings","source":["String"],"target":[{"literal":""},{"literal":"s"}]}
+{"id":"mixed","source":[{"literal":1},{"literal":"s"}],"target":["String","Integer"]}
+JSON
+```
+
+```json
+{"id":"ints","ok":false,"witness":2}
+{"id":"strings","ok":false,"witness":"ss"}
+{"id":"mixed","ok":true}
+```
+
+[ScalarExpr.lean](Rbs/ScalarExpr.lean) defines membership over all integers and strings.
+Each source literal contributes its own value. For a source base type, the checker chooses
+an integer with magnitude beyond all integer literals in the target or a string longer than
+every string literal there. Such a value can only be accepted through the matching base type,
+which covers every value of that kind.
+
+`observations_iff` proves this finite test suffices for any expression, including nested unions.
+`checkSpec_iff` proves the decision equivalent to inclusion.
+`witness_valid` proves each returned value belongs to the source and falls outside the target.
+`witness_some_iff` proves a witness is returned exactly when such a value exists.
+[The examples](test/ScalarExpr.lean) include reordered and redundant members, nested unions,
+and literals covering the old record samples `0` and `"s"`.
 
 ## Multiple keys
 
@@ -223,3 +257,28 @@ scripts without `--check` keeps them useful for exploring new differences.
 
 The Verify workflow runs the core and observation checks as separate jobs.
 The core requires no checker gems.
+
+## Ask about standalone RBS types
+
+With the observation bundle installed, run the following from the repository root.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/scalars.rb 'Integer' '0 | 1 | 2'
+bundle exec ruby script/scalars.rb '0 | "s"' 'Integer | String'
+bundle exec ruby script/compare_scalars.rb
+```
+
+The first command returns a witness of 3. RBS::Test checks that the
+original source accepts it and the target rejects it. The second
+substitution succeeds. The adapter reads standalone RBS with the RBS
+parser and flattens unions. It interprets unqualified Integer and String
+as core classes, with no project aliases or lexical context. Other syntax,
+including nil and type arguments, is rejected. The proof starts with
+the decoded expression. Parsing, flattening and JSON transport are tested
+separately.
+
+The comparison uses 14 types, hence 196 ordered pairs. Steep 2.1.0 and
+Lean agreed on the generated calls. RBS::Test 4.2.0 confirmed all 125
+negative witnesses. This finite comparison does not establish that the
+external checkers agree on other types.

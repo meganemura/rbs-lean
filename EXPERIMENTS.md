@@ -143,3 +143,19 @@ the intended language specification.
 
 The next useful challenge is distinguishing a finite union of literals
 from a whole scalar type. A single fixed sample can no longer suffice.
+
+## Ninth review • 2026-12-12
+
+A fixed sample is insufficient for scalar inclusion. Both 0 and 1 fit
+the union 0 | 1, but Integer also contains 2. The new proof constructs
+a representative beyond the target literals and shows why it suffices
+for the entire base type. The checker produced 3 against 0 | 1 | 2 and
+"ss" against "" | "s". The core suite now audits 403 declarations and
+tests seven extra valid and 27 invalid scalar requests.
+
+An independent RBS parser and runtime replay confirmed all 125 witnesses
+among 196 ordered pairs. Steep accepted the same 71 calls as Lean in this
+matrix. Reordering and repetition introduced no new discrepancy. The
+adapter boundary still assumes core class names. Before embedding unions
+inside records, use the same Ruby and RBS files to compare another checker
+and test whether agreement between implementations conceals known gaps.

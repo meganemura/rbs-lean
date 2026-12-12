@@ -13,7 +13,9 @@ run_cmd do
   for claim in #[``Rbs.checkSpec_iff, ``Rbs.failure_iff, ``Rbs.Multi.verdict_spec,
                  ``Rbs.Alignment.input_error_iff, ``Rbs.Alignment.aligned_unique,
                  ``Rbs.Alignment.aligned_field, ``Rbs.Alignment.verdict_iff,
-                 ``Rbs.Alignment.verdict_witness] do
+                 ``Rbs.Alignment.verdict_witness, ``Rbs.ScalarExpr.observations_iff,
+                 ``Rbs.ScalarExpr.checkSpec_iff, ``Rbs.ScalarExpr.witness_valid,
+                 ``Rbs.ScalarExpr.witness_some_iff] do
     let some (.thmInfo _) := env.find? claim | throwError "Missing theorem {claim}"
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless mod == `Main || (`Rbs).isPrefixOf mod do continue

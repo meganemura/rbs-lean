@@ -1,4 +1,5 @@
 import Rbs.Alignment
+import Rbs.ScalarExpr
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -55,10 +56,37 @@ private def judgeMulti (id : String) (source target : Json) : Except String Json
     Json.mkObj (s.keys.filterMap fun key => entry key (d.witness (Alignment.sample s) key))
   return result id failed.isEmpty labels witness
 
-private def judge (req : Json) (id : String) : Except String Json := do
+private def readAtom : Json → Except String ScalarExpr.Expr
+  | .str "Integer" => pure .integer
+  | .str "String" => pure .string
+  | .obj fields => do
+    if fields.size != 1 then throw "expected only literal"
+    match fields.get? "literal" with
+    | some (.str s) => return .literal (.string s)
+    | some n@(.num _) => return .literal (.integer (← n.getInt?))
+    | _ => throw "expected an integer or string literal"
+  | _ => throw "unsupported scalar type"
+
+private def readUnion (j : Json) : Except String ScalarExpr.Expr := do
+  let first :: rest := (← j.getArr?).toList | throw "expected a nonempty union"
+  rest.foldlM (fun acc atom => do pure (.union acc (← readAtom atom))) (← readAtom first)
+
+private def judgeScalar (id : String) (source target : Json) : Except String Json := do
+  let answer := ScalarExpr.witness (← readUnion source) (← readUnion target)
+  let fields := [("id", toJson id), ("ok", toJson answer.isNone)]
+  match answer with
+  | none => return Json.mkObj fields
+  | some v =>
+    let value := match v with
+      | .integer n => toJson n
+      | .string s => toJson s
+    return Json.mkObj (("witness", value) :: fields)
+
+private def judge (scalar : Bool) (req : Json) (id : String) : Except String Json := do
   if (← req.getObj?).size != 3 then throw "expected id, source and target"
   let s ← req.getObjVal? "source"
   let t ← req.getObjVal? "target"
+  if scalar then return ← judgeScalar id s t
   if (← s.getObj?).contains "fields" || (← t.getObj?).contains "fields" then
     return ← judgeMulti id s t
   let source ← readRecord req "source"
@@ -93,7 +121,7 @@ private def duplicateKeys : Parser Bool := do
     | _ => pure ()
   return duplicate
 
-private def runLine (line : String) : Json :=
+private def runLine (scalar : Bool) (line : String) : Json :=
   let duplicate := duplicateKeys.run line
   match duplicate, Json.parse line with
   | .error e, _ | _, .error e => errorJson .null e
@@ -102,15 +130,19 @@ private def runLine (line : String) : Json :=
     | .error e => errorJson .null e
     | .ok id =>
       if repeated then errorJson (.str id) "duplicate JSON key" else
-      match judge req id with
+      match judge scalar req id with
       | .error e => errorJson (.str id) e
       | .ok result => result
 
-def main : IO Unit := do
+def main (args : List String) : IO UInt32 := do
+  unless args.isEmpty || args == ["--scalar"] do
+    IO.eprintln "Usage: rbs-check [--scalar]"
+    return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   repeat
     let line ← stdin.getLine
     if line.isEmpty then break
-    stdout.putStrLn (runLine line).compress
+    stdout.putStrLn (runLine (args == ["--scalar"]) line).compress
     stdout.flush
+  return 0

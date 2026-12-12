@@ -8,6 +8,7 @@ ruby -S bundle check
 lake build
 ruby -S bundle exec ruby script/compare_steep.rb --reduce --check
 ruby -S bundle exec ruby script/compare_runtime.rb --check
+ruby -S bundle exec ruby script/compare_scalars.rb --check
 ruby -S bundle exec ruby test/runtime/record.rb --check
 (
   cd test/steep

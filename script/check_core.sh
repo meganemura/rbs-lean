@@ -10,3 +10,4 @@ for example in test/*.lean; do
   lake env lean -DwarningAsError=true "$example"
 done
 ruby test/cli.rb
+ruby test/scalar_cli.rb
