@@ -157,6 +157,15 @@ evaluation and verifies that changing either a snapshot or the supplied
 proof invalidates a previously issued proof. The Lean theorem allows
 arbitrary key types.
 
+`verify` lists the checks it performed and the assumptions it could
+not check. The three library cases require the pinned gem version and
+SHA-256 of the original source. Every case checks the unchanged
+operands and surrounding context, fresh local names and regeneration
+of the Lean proof. Reflection over the new locals and inspection of
+source locations remain outside the model. The runtime test includes
+a callback that reads its caller's line and can distinguish the two
+forms.
+
 A scan of the pinned libraries found 30 indexed `||=` nodes in 109
 RBS files and 32 in 142 Steep files. The RBS ancestor graph uses
 `(parents[child] ||= Set[]) << parent`, combining a Hash key, an implicit

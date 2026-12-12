@@ -8,6 +8,14 @@ module IndexedAssignment
   ANCESTOR_SITE = "RBS::AncestorGraph#register"
   FACTORY_SITE = "Steep::AST::Types::Factory#method_type"
   RESOLVER_SITE = "RBS::Resolver::TypeNameResolver#try_cache"
+  PINNED = {
+    ANCESTOR_SITE => ["rbs", "4.2.0", "lib/rbs/ancestor_graph.rb",
+                      "9ee16a3d021b8a26040405d529b0f058c26fac4eeac6111d531ebfcb2c263459"],
+    FACTORY_SITE => ["steep", "2.1.0", "lib/steep/ast/types/factory.rb",
+                     "b2ecb4aa3538e443005fafa310d740b7f68d9f6a16f5feff2469fb4909d29a5d"],
+    RESOLVER_SITE => ["rbs", "4.2.0", "lib/rbs/resolver/type_name_resolver.rb",
+                      "c272467aa2694f00cd92bf4136e1be69c7c7368767a77bd848b6708cdf58ace9"]
+  }.freeze
 
   def statements(source, selector)
     owner, name = Reader.selector(selector)
@@ -108,22 +116,24 @@ module IndexedAssignment
     Reader.only(call.receiver.body.body, "parent append receiver")
   end
 
-  def require_installed_source(before, gem_name, version, path)
+  def require_installed_source(before, selector)
+    gem_name, version, path, digest = PINNED.fetch(selector)
     spec = Gem.loaded_specs.fetch(gem_name)
-    unless spec.version.to_s == version && before.b == File.binread(File.join(spec.full_gem_path, path))
+    unless spec.version.to_s == version && Digest::SHA256.hexdigest(before) == digest &&
+           before.b == File.binread(File.join(spec.full_gem_path, path))
       raise ArgumentError, "expected #{path} from the installed #{gem_name} #{version}"
     end
   end
 
   def validate_graph(before, after)
-    require_installed_source(before, "rbs", "4.2.0", "lib/rbs/ancestor_graph.rb")
+    require_installed_source(before, ANCESTOR_SITE)
     original = graph_receiver(before)
     edited = graph_receiver(after)
     validate_begin(before, after, original, edited, "parents[child] ||= Set[]")
   end
 
   def validate_factory(before, after)
-    require_installed_source(before, "steep", "2.1.0", "lib/steep/ast/types/factory.rb")
+    require_installed_source(before, FACTORY_SITE)
     original = pinned_body(before, :method_type)
     edited = pinned_body(after, :method_type)
     assign = Reader.only(original.body, "method type cache assignment")
@@ -149,7 +159,7 @@ module IndexedAssignment
   end
 
   def validate_resolver(before, after)
-    require_installed_source(before, "rbs", "4.2.0", "lib/rbs/resolver/type_name_resolver.rb")
+    require_installed_source(before, RESOLVER_SITE)
     original, edited = [before, after].map { pinned_body(_1, :try_cache).body.first }
     unless [original, edited].all? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == :inner && _1.depth.zero? }
       raise ArgumentError, "expected the cache result to be assigned to inner"
@@ -204,10 +214,7 @@ module IndexedAssignment
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      scope = { ANCESTOR_SITE => "ancestor_graph_append", FACTORY_SITE => "method_type_cache",
-                RESOLVER_SITE => "type_name_cache" }
-        .fetch(selector, "indexed_assignment")
-      puts JSON.generate(status: "verified", scope:, sha256: Digest::SHA256.hexdigest(proof))
+      puts JSON.generate(report(selector, proof))
     else
       $stdout.write(proof)
     end
@@ -215,6 +222,20 @@ module IndexedAssignment
   rescue ArgumentError, KeyError, SystemCallError => error
     warn JSON.generate(status: "unsupported", reason: error.message)
     2
+  end
+
+  def report(selector, proof)
+    scope = { ANCESTOR_SITE => "ancestor_graph_append", FACTORY_SITE => "method_type_cache",
+              RESOLVER_SITE => "type_name_cache" }.fetch(selector, "indexed_assignment")
+    checks = ["unchanged_operands_and_context", "fresh_locals", "regenerated_lean_proof"]
+    checks << "pinned_original_source" if PINNED.key?(selector)
+    {
+      status: "verified", scope:, checks:, sha256: Digest::SHA256.hexdigest(proof),
+      assumptions: [
+        "The program cannot observe or modify the introduced locals.",
+        "The program cannot distinguish the two source and location layouts."
+      ]
+    }
   end
 end
 

@@ -44,7 +44,11 @@ Dir.mktmpdir("indexed-proof") do |dir|
   abort issued unless status.success?
   File.binwrite(evidence, issued)
   verified, status = Open3.capture2e(*cli, "verify", selector, *paths)
-  abort verified unless status.success? && JSON.parse(verified).fetch("scope") == "indexed_assignment"
+  report = JSON.parse(verified)
+  abort verified unless status.success? && report.fetch("scope") == "indexed_assignment" &&
+                        report.fetch("checks").include?("fresh_locals") &&
+                        !report.fetch("checks").include?("pinned_original_source") &&
+                        report.fetch("assumptions").size == 2
 
   File.write(right, after.sub("target[slot] ||", "target[slot]  ||"))
   rejected, status = Open3.capture2e(*cli, "verify", selector, *paths)
@@ -67,6 +71,11 @@ observed = classes.map do |klass|
   [klass.new.update(*arguments), array, log]
 end
 abort observed.inspect unless observed == [[7, [7], %i[receiver index rhs]]] * 2
+call_lines = classes.map do |klass|
+  observer = -> { caller_locations(1, 1).first.lineno }
+  klass.new.update(-> { [nil] }, -> { 0 }, observer)
+end
+abort call_lines.inspect unless call_lines == [3, 5]
 puts "Rechecked the two Ruby snapshots with Lean and rejected seven edits, stale input and altered proof bytes."
 
 graph = RBS::AncestorGraph
@@ -179,6 +188,7 @@ factory_updated = factory_source.sub(factory_assignment.slice, factory_edit)
 factory_selector = IndexedAssignment::FACTORY_SITE
 factory_proof = IndexedAssignment.render(factory_source, factory_updated, factory_selector)
 ArithmeticCertificate.replay(factory_proof)
+abort unless IndexedAssignment.report(factory_selector, factory_proof).fetch(:checks).include?("pinned_original_source")
 delayed_factory_source = factory_source.sub(factory_assignment.slice, <<~RUBY.chomp)
   if result = @method_type_cache[method_type]
             result
