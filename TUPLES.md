@@ -285,7 +285,7 @@ Here is a change that leaves the array identical and delivers a
 different element.
 
 ```json
-{"id":"read","source":[{"type":"Integer"},{"type":"Integer"}],"before":{"writes":[0],"read":0},"after":{"writes":[0],"read":1}}
+{"id":"read","source":[{"type":"Integer","required":true,"nullable":false},{"type":"Integer","required":true,"nullable":false}],"before":{"writes":[0],"read":0},"after":{"writes":[0],"read":1}}
 ```
 
 The source fixes the length n. Initial elements have tags 0 through
@@ -304,3 +304,30 @@ The independent Ruby comparison tested all 1,444 pairs with one or
 two writes and widths one through three against every binary input.
 Five malformed cases were rejected. The remaining step is to pair
 this comparison with the source-level origin and contract checks.
+
+## Checking a proposed inline
+
+```sh
+bundle exec ruby script/tuple_edit.rb 'Basket#publish' test/tuple/consume.rb test/tuple/inlined.rb test/tuple/consume.rbs
+```
+
+The two source files share a signature. The adapter first runs the
+consumer check on each file. It requires the same writer, the same
+parameter positions for the array and forwarded value, and matching
+recipient position and selector. It then runs the symbolic comparison.
+The report includes both individual verdicts and input digests.
+Exit 0 means preservation within this scope, 1 indicates a failed
+obligation, and 2 indicates an unsupported shape. A change in origins
+may be unobservable on restricted inputs. The checker does not claim
+a concrete runtime failure for every refusal.
+
+In the integration test the two consumer parameters have the same
+class and accept both element types. Tydy actually removes the local
+binding and the checker reads the written file. In a separate two-slot
+test with identical slot types, CRuby matched five predictions. Moving
+a read, moving a write and switching recipients each changed the
+observation. Eliminating an alias and repeating the same write both
+preserved it. The latter illustrates the limit of the comparison.
+It excludes intermediate observations, overwritten local bindings
+outside the method, custom accessors and exceptions. It does not
+check other callers or verify the implementation of the recipient.

@@ -76,9 +76,12 @@ object. The optional final read now checks the origin and the exact
 observed element domain. CRuby confirmed that preserving a broad
 tuple can still leave a failing method call. Following a separate
 consumer parameter now distinguishes two destinations for the same
-write, confirmed by CRuby and RBS::Test. Next compare edits that pass
-both contracts but change the recipient or the observed slot. Check
-the actual array effect as well as the delivered value.
+write, confirmed by CRuby and RBS::Test. Comparing symbolic element
+origins now catches edits that pass both contracts but change the
+recipient, the array or the delivered argument. It accepted a real
+inline-local edit. Repeating a write exposed a remaining limitation.
+Next model the ordered writes so callers can distinguish final-state
+preservation from preserving all observable mutation events.
 
 ## Route to a usable checker
 

@@ -245,3 +245,41 @@ rescue ArgumentError
   next
 end
 puts "CRuby and RBS::Test distinguished the two consumers. Rejected eight unsupported variants."
+
+require_relative "../../script/tuple_edit"
+
+# Equal contracts do not imply equal observations. Both recipients and
+# both slots have the same types. Distinguish their identities in CRuby.
+equal_types = contract.gsub("[Integer | String]", "[String, String]").sub("::Count", "::Text")
+inlined = File.read(File.join(__dir__, "inlined.rb"))
+def run_basket(body)
+  scope = Module.new
+  scope.module_eval(body)
+  events = []
+  sinks = [:first, :second].map do |name|
+    Object.new.tap { |obj| obj.define_singleton_method(:accept) { |s| events << [name, s] } }
+  end
+  items = ["a", "b"]
+  scope::Basket.new.publish(sinks.first, items, sinks.last, "c")
+  [items, events]
+end
+baseline = run_basket(publish)
+[
+  [inlined, "preserved"],
+  [changed, "recipient"],
+  [inlined.sub("accept(items[0])", "accept(items[1])"), "origins"],
+  [inlined.sub("items[0] =", "items[1] ="), "origins"],
+  [inlined.sub("    replace(items, value)", "    items[0] = value\n    replace(items, value)"), "preserved"]
+].each do |proposal, expected|
+  report = TupleEdit.compare("Basket#publish", publish, proposal, equal_types)
+  abort report.inspect unless report[:status] == expected && report[:after][:status] == "preserved"
+  actual = run_basket(proposal)
+  abort report.inspect unless (actual == baseline) == (expected == "preserved")
+  next unless expected == "origins"
+  tags = report.dig(:check, "witness", "after")
+  abort tags.inspect unless tags.fetch("array").map { %w[a b c].fetch(_1) } == actual.first &&
+                            %w[a b c].fetch(tags.fetch("argument")) == actual.last.first.last
+end
+abort unless TupleEdit.compare("Basket#publish", publish, changed, contract)[:status] == "proposed_contract"
+abort unless TupleEdit.compare("Basket#publish", changed, publish, contract)[:status] == "baseline_contract"
+puts "Matched five edits in CRuby and distinguished two contract failures."
