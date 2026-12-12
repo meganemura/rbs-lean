@@ -1478,3 +1478,17 @@ bundle exec ruby test/method/extract_assertion.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+## Preserving the line of a transported source position
+
+An unchanged suffix can keep its selector bytes while shifting its
+source line. `Rbs.EditTransport` counts LF bytes before the position.
+Within the unchanged suffix, the line stays the same exactly when
+the removed and inserted text contain equal LF counts. An unchanged
+prefix keeps its original line.
+
+The Lean examples use a UTF-8 prefix, one CRLF-to-LF replacement
+and one inserted LF. The first preserves the line while changing
+the byte offset. The second preserves the selector bytes while
+changing the line. A refactoring client still needs independent
+evidence that the positions identify the same Ruby operation.

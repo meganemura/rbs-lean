@@ -69,4 +69,52 @@ theorem transport_rejects_crossing (edit : Replacement) (first count : Nat)
   have endsInside : ¬ first + count ≤ edit.keptBefore.length := by omega
   simp [transport, startsInside, endsInside]
 
+-- CRLF contributes one LF, just as an LF line ending does.
+def newlineCount (bytes : List UInt8) : Nat := bytes.count 10
+
+def sourceLine (bytes : List UInt8) (offset : Nat) : Nat :=
+  1 + newlineCount (bytes.take offset)
+
+private theorem sourceLine_append (leading replaced suffix : List UInt8) (offset : Nat) :
+    sourceLine (leading ++ replaced ++ suffix) (leading.length + replaced.length + offset) =
+      1 + newlineCount leading + newlineCount replaced + newlineCount (suffix.take offset) := by
+  have length : leading.length + replaced.length = (leading ++ replaced).length := by simp
+  rw [length]
+  simp only [sourceLine, List.take_length_add_append, newlineCount, List.count_append]
+  omega
+
+/-- A corresponding position in the unchanged suffix keeps its line
+    exactly when the removed and inserted bytes contain the same number
+    of line breaks. -/
+theorem sourceLine_suffix_iff (edit : Replacement) (offset : Nat) :
+    sourceLine (after edit) (edit.keptBefore.length + edit.inserted.length + offset) =
+      sourceLine (before edit) (edit.keptBefore.length + edit.removed.length + offset) ↔
+      newlineCount edit.inserted = newlineCount edit.removed := by
+  rw [before, after, sourceLine_append, sourceLine_append]
+  omega
+
+theorem transport_preserves_source_line (edit : Replacement) (first count later : Nat)
+    (transported : transport edit first count = some later)
+    (balanced : newlineCount edit.inserted = newlineCount edit.removed) :
+    sourceLine (after edit) later = sourceLine (before edit) first := by
+  unfold transport at transported
+  split at transported <;> rename_i fits
+  · simp only [Option.some.injEq] at transported
+    subst later
+    have inside : first ≤ edit.keptBefore.length := by omega
+    simp [sourceLine, after, before, List.append_assoc, List.take_append_of_le_length inside]
+  · split at transported <;> rename_i inSuffix
+    · simp only [Option.some.injEq] at transported
+      subst later
+      let offset := first - (edit.keptBefore.length + edit.removed.length)
+      have original : first = edit.keptBefore.length + edit.removed.length + offset := by
+        dsimp [offset]
+        omega
+      calc
+        sourceLine (after edit) (edit.keptBefore.length + edit.inserted.length + offset) =
+            sourceLine (before edit) (edit.keptBefore.length + edit.removed.length + offset) :=
+          (sourceLine_suffix_iff edit offset).mpr balanced
+        _ = sourceLine (before edit) first := congrArg (sourceLine (before edit)) original.symm
+    · simp at transported
+
 end Rbs.EditTransport
