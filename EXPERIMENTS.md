@@ -740,3 +740,26 @@ The proof assumes independent Integer inputs and a fixed set of supplied
 implementations. The receiver currently cannot participate in copies.
 Follow the receiver to its original parameter next, then check the
 candidate set associated with that origin.
+
+## Thirty-fifth review • 2026-12-12
+
+[GuardedReceiver](Rbs/GuardedReceiver.lean) separates the identity of
+the selected input from the assumption that the supplied implementations
+cover dynamic dispatch. The independent evaluator checked 2,240
+combinations of receiver copies, Integer copies and method groups.
+The CLI rejected 14 malformed requests. The adapter rejected eight
+unsupported cases including a missing receiver root.
+
+The original shop Discount returned 0 on a saved receiver at zero.
+Special, with the same price signature, returned nil on a rebound
+receiver. Six CRuby traces confirmed both the actual object and
+method owner or an early return. Both static checkers warned at both
+uses. The [RBS CLI comparison](PIECEWISE.md#which-receiver-reaches-the-call)
+shows another reason to identify owners. Two methods named run_diff
+in RBS 4.3.0 take different numbers of arguments.
+
+An omitted Seasonal subclass broke the saved call even though the
+receiver origin was correct. Including the subclass produced a witness.
+This negative control demonstrates the coverage assumption directly.
+Next check all lookup paths in an explicitly supplied inheritance tree,
+while retaining the assumption that the runtime receiver belongs to it.

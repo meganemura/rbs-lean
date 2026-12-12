@@ -858,6 +858,12 @@ bundle exec ruby script/piecewise.rb Discount#price "$shop/lib/pricing.rb" "$sho
 nil を返します。[Lean](Rbs/GuardedCopies.lean) は代入を辿って
 呼び出しに渡る値の由来を求め、失敗する場合は元の入力を構成します。
 
+[受け手の代入](PIECEWISE.md#which-receiver-reaches-the-call) でも結果が変わります。
+`saved = discount`、`discount = replacement` の後では、同じシグネチャでも
+`saved.price(0)` は 0、`discount.price(0)` は nil を返します。
+[Lean](Rbs/GuardedReceiver.lean) は各受け手の由来に応じて検査する実装を選びます。
+検査から漏れたサブクラスで呼び出しが失敗する例も CRuby で確認できます。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

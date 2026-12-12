@@ -8,14 +8,14 @@ require "prism"
 module Arithmetic
   module_function
 
-  def classes(text, base: nil)
+  def classes(text, bases: [])
     parsed = Prism.parse(text)
     raise ArgumentError, "invalid Ruby" unless parsed.success? && !parsed.data_loc
     classes = parsed.value.statements.body
     flat = classes.all? do |node|
       node.is_a?(Prism::ClassNode) && node.constant_path.is_a?(Prism::ConstantReadNode) &&
         node.constant_path.name != :Integer && node.body.is_a?(Prism::StatementsNode) &&
-        (!node.superclass || (node.superclass.is_a?(Prism::ConstantReadNode) && node.superclass.name.to_s == base)) &&
+        (!node.superclass || (node.superclass.is_a?(Prism::ConstantReadNode) && bases.include?(node.superclass.name.to_s))) &&
         node.body.body.all? { _1.is_a?(Prism::DefNode) && !_1.receiver }
     end
     raise ArgumentError, "expected flat classes containing ordinary instance methods" unless flat

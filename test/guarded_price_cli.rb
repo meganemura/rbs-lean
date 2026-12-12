@@ -89,3 +89,46 @@ answers = out.lines.map { JSON.parse(_1) }
 abort out unless status.success? && answers.size == bad.size + 1 && answers.pop.fetch("ok") &&
                  answers.all? { _1.keys.sort == %w[error id] }
 puts "Passed #{requests.size} guarded copy comparisons and #{bad.size} invalid requests."
+
+# Treat a receiver's candidate list as a value and replay its copies
+# independently of the Integer argument's copies.
+receivers = [
+  [[], "first"], [[], "second"], [[%w[keeper first], %w[first second]], "keeper"],
+  [[%w[keeper first], %w[first second]], "first"],
+  [[%w[keeper second], %w[second first], %w[first keeper]], "first"]
+]
+requests = []
+expected = []
+receivers.product(programs).each do |(updates, name), (copies, amount)|
+  dispatch = { parameters: %w[first second], copies: updates, reads: [name] }
+  flow = { parameters: %w[n other], checked: "n", copies:, reads: [amount] }
+  r = copied(dispatch, [0, 1])
+  i = copied(flow, [0, 1])
+  methods.each_index.to_a.repeated_permutation(2) do |a, b|
+    groups = [[methods.first, methods[a]], [methods[b]]]
+    requests << { id: requests.size.to_s, guard: "<", flow:, dispatch: dispatch.merge(groups:) }
+    expected << [r, i, r.zero? ? a : b]
+  end
+end
+oracle(requests, "--guarded-price").zip(expected).each do |reply, (r, i, mask)|
+  safe = (mask & (i.zero? ? 6 : 7)).zero?
+  abort reply.inspect unless reply["ok"] == safe && reply["receiver_origin"] == r && reply["origin"] == i
+  next if safe
+  w = reply.fetch("witness")
+  n = w.fetch("amount")
+  abort reply.inspect unless w["index"] == (r.zero? ? 1 : 0) && w["inputs"][i] == n &&
+    w["inputs"].first >= 0 && mask[(n <=> 0) + 1] == 1
+end
+base = requests.first
+bad = [{ groups: [] }, { groups: [[methods.first]] }, { groups: [[methods.first], []] },
+       { groups: [[methods.first], [nil]] }, { parameters: %w[first first] }, { reads: [] },
+       { reads: %w[first second] }, { reads: ["unused"] }, { copies: [%w[first unset]] },
+       { copies: [%w[n first]] }, { parameters: %w[first other] }, { extra: true }]
+queries = bad.map { base.merge(dispatch: base[:dispatch].merge(_1)) }
+queries += [base.except(:flow), base.merge(methods: [methods.first]), base]
+out, status = Open3.capture2(File.expand_path("../.lake/build/bin/rbs-check", __dir__), "--guarded-price",
+                            stdin_data: queries.map { JSON.generate(_1) + "\n" }.join)
+answers = out.lines.map { JSON.parse(_1) }
+abort out unless status.success? && answers.size == queries.size && answers.pop.fetch("ok") &&
+                 answers.all? { _1.keys.sort == %w[error id] }
+puts "Passed #{requests.size} receiver comparisons and #{queries.size - 1} invalid requests."

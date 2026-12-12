@@ -9,28 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The caller proof now follows copies of the guarded
-amount. Using the saved value preserves the guard after reassignment.
-Using the new value fails on a concrete input. The receiver is still
-assumed to come directly from one parameter.
+**What changed.** The receiver proof selects the correct group across
+copies, but the saved receiver still failed when its runtime class was
+missing from that group. The current adapter requires an explicit
+implementation in each direct subclass.
 
-**Next action.** Trace the receiver through copies and reassignment.
-Select the supplied candidate set for its original parameter. Keep
-the current check for the final Integer argument.
+**Next action.** Check inherited lookup in a supplied class hierarchy.
+Choose the nearest definition for each receiver and use its owner
+when reporting the result.
 
-**Claim and risk.** Two unrelated owners can declare the same method
-with the same signature and disagree at zero. The local variable's
-original name can point to the wrong implementation after a copy.
-An RBS parameter type alone cannot establish runtime coverage.
+**Claim and risk.** A child may inherit an unsafe override and a
+grandchild may replace it. Following only explicit declarations misses
+which implementation each receiver actually uses. The supplied hierarchy
+can itself be incomplete.
 
-**Exit test.** Compare a saved receiver with a rebound receiver, using
-the same guarded integer. Confirm the selected owner and failing input
-in CRuby. Reject unbound reads and confusion between Integer arguments
-and receivers. Preserve the explicit assumption that all implementations
-used by the selected receiver are among those supplied.
+**Exit test.** Compare three-level inheritance chains with and without
+overrides against CRuby's method owner. Prove that every represented
+receiver uses a candidate in the computed group. Replay a failure on
+an inheriting subclass and reject missing parents or cyclic ancestry.
+Keep the assumption that the runtime receiver is in the supplied tree.
 
-**Then decide.** Assess inherited lookup and the remaining gaps in
-the evidence for runtime dispatch.
+**Then decide.** Assess whether richer dispatch is justified or whether
+another real RBS or Steep caller provides a stronger verification target.
 
 ## Parallel experiment on mutable tuples
 

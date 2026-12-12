@@ -141,11 +141,11 @@ Indices start at zero.
 
 The [adapter](script/guarded_price.rb) requires an isolated caller with
 distinct required parameters, an early return of 0 and a call on the
-receiver parameter. Integer locals may be copied between the guard and
-the call as described below. It gets the receiver
-class from the matching RBS position and checks the Integer input and
-result. It requires matching files of top-level classes, a root receiver
-class and explicit implementations in every supplied direct subclass.
+receiver or a copy of it. Integer and receiver locals may be copied
+between the guard and the call as described below. The adapter gets
+the receiver class from the matching RBS position and checks the Integer
+inputs and result. It requires matching files of top-level classes,
+receiver roots and explicit implementations in every supplied direct subclass.
 It rejects mismatched parent classes, deeper inheritance and missing
 implementations. The report includes character spans, extracted bodies
 and file hashes. Safe exits 0, unsafe exits 1 and unsupported exits 2.
@@ -217,5 +217,73 @@ refers to the original RBS parameter list including the receiver.
 
 The model allows straight-line copies of existing Integer locals. It
 rejects unbound reads, conditional assignments, arithmetic in the copies
-and reassignment of the receiver. Input correlations such as a guarantee
+and mixing receivers with integers. Input correlations such as a guarantee
 that both arguments are always equal are outside this contract.
+
+## Which receiver reaches the call?
+
+The [saved receiver](test/method/guarded/saved_receiver.rb) and
+[rebound receiver](test/method/guarded/rebound_receiver.rb) take
+`(::Discount, ::Special, Integer)`. Both classes declare
+`price: (Integer) -> Integer?`.
+
+```ruby
+return 0 if n < 0
+saved = discount
+discount = replacement
+saved.price(n).bit_length  # or discount.price(n).bit_length
+```
+
+Combine the shop implementation with the independent
+[Special class](test/method/guarded/special.rb) in temporary files.
+
+```sh
+dir=test/method/guarded
+shop=../tydy/test/fixtures/shop
+out=$(mktemp -d)
+cat "$shop/lib/pricing.rb" "$dir/special.rb" > "$out/methods.rb"
+cat "$shop/sig/pricing.rbs" "$dir/special.rbs" > "$out/methods.rbs"
+bundle exec ruby script/guarded_price.rb "$dir/saved_receiver.rb" "$dir/receivers.rbs" "$out/methods.rb" "$out/methods.rbs"
+bundle exec ruby script/guarded_price.rb "$dir/rebound_receiver.rb" "$dir/receivers.rbs" "$out/methods.rb" "$out/methods.rbs"
+```
+
+The first check passes. The second selects `Special#price` from the
+second parameter, even though the receiver variable is still named
+`discount`. Its witness is 0. The [CRuby test](test/method/guarded_price.rb)
+traces the receiver object and method owner. Both static checkers warn
+at both uses of `bit_length`.
+
+[GuardedReceiver.select_iff](Rbs/GuardedReceiver.lean) relates the
+selected parameter index to the final receiver for **all** initial
+objects. `witness_none_iff` checks every supplied implementation of
+that receiver across the Integer copy program. `witness_valid` locates
+a failing method within that group. The adapter separates receiver
+and Integer copies, preserving their respective order. It rejects
+a local used in both roles. This extraction remains trusted.
+
+`dispatch_safe` additionally assumes that the actual implementation is
+in the selected group. The test deliberately supplies only Discount
+and Special, then passes an instance of an omitted subclass, Seasonal.
+The saved receiver is still the first argument, yet its price at zero
+is nil. Including Seasonal in the input files makes the checker produce
+the corresponding witness.
+
+The distinction also matters in RBS 4.3.0. The
+[outer CLI](https://github.com/ruby/rbs/blob/v4.3.0/lib/rbs/cli.rb#L1311)
+defines `RBS::CLI#run_diff(argv, library_options)`. Its
+[nested command](https://github.com/ruby/rbs/blob/v4.3.0/lib/rbs/cli/diff.rb#L57)
+can dispatch to `RBS::CLI::Diff#run_diff(diff)`. The owners there
+have different argument counts. The two price owners here agree on
+both argument and result types. Their behavior still differs.
+The CLI example is a comparison outside the price checker's syntax.
+
+### Receiver groups in JSON Lines
+
+With `flow` present, replace `methods` with `dispatch` to supply one
+nonempty group per receiver parameter in order. The two programs must
+use disjoint local names. This request returns `receiver_origin: 1`,
+`origin: 0` and a witness with method index 0 in the **second** group.
+
+```json
+{"id":"move","guard":"<","flow":{"parameters":["n"],"checked":"n","copies":[],"reads":["n"]},"dispatch":{"parameters":["discount","replacement"],"copies":[["saved","discount"],["discount","replacement"]],"reads":["discount"],"groups":[[{"guards":[],"last":0}],[{"guards":[{"test":"==","result":null}],"last":1}]]}}
+```

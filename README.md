@@ -989,6 +989,13 @@ now fails the Integer requirement at `n = 0, other = -1`.
 [Lean](Rbs/GuardedCopies.lean) traces the argument through local copies
 and constructs the initial inputs for a failing call.
 
+[The receiver can change too](PIECEWISE.md#which-receiver-reaches-the-call).
+After `saved = discount` and `discount = replacement`, the same
+`price(0)` call returns 0 on the saved receiver and nil on its
+replacement. [Lean](Rbs/GuardedReceiver.lean) selects the group for the
+original parameter behind each read. An omitted subclass can still
+break the call. The replay checks that failure explicitly.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

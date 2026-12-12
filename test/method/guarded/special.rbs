@@ -1,0 +1,3 @@
+class Special
+  def price: (Integer) -> Integer?
+end

@@ -4,7 +4,7 @@ import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
 import Rbs.ArithmeticLocal
-import Rbs.GuardedCopies
+import Rbs.GuardedReceiver
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -506,8 +506,31 @@ private def judgePiecewise (id : String) (req : Json) : Except String Json := do
       ("after", toJson (Piecewise.run b n))]
     return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["result"]), ("witness", witness)])
 
-private def judgeGuardedCopies (id : String) (flow : Json) (guard : Piecewise.Test)
-    (methods : List Piecewise.Method) : Except String Json := do
+private def readPrices (js : Json) : Except String (List Piecewise.Method) := do
+  let methods ← (← js.getArr?).toList.mapM readPrice
+  if methods.isEmpty then throw "expected at least one implementation"
+  return methods
+
+private def copyNames (ps : List String) (p : OriginEdit.Program) :=
+  ps ++ p.reads ++ p.copies.flatMap fun c => [c.1, c.2]
+
+private def selectReceiver (dispatch : Json) (integers : List String) :
+    Except String (Nat × List Piecewise.Method) := do
+  if (← dispatch.getObj?).size != 4 then throw "expected parameters, copies, reads and groups"
+  let rs ← dispatch.getObjValAs? (List String) "parameters"
+  unless rs.Nodup do throw "duplicate receiver parameter"
+  if rs.any String.isEmpty then throw "expected nonempty receiver names"
+  let p ← readCopies dispatch
+  if (copyNames rs p).any integers.contains then throw "receiver and Integer locals overlap"
+  let groups ← (← (← dispatch.getObjVal? "groups").getArr?).toList.mapM readPrices
+  if h : groups.length = rs.length then
+    let get := fun i : Fin rs.length => groups.get (i.cast h.symm)
+    let some (r, methods) := GuardedReceiver.select rs p get | throw "expected one bound receiver"
+    return (r.val, methods)
+  else throw "expected one group per receiver parameter"
+
+private def judgeGuardedCopies (id : String) (req : Json) (guard : Piecewise.Test) : Except String Json := do
+  let flow ← req.getObjVal? "flow"
   if (← flow.getObj?).size != 4 then throw "expected parameters, checked, copies and reads"
   let ps ← flow.getObjValAs? (List String) "parameters"
   unless ps.Nodup do throw "duplicate parameter"
@@ -518,7 +541,11 @@ private def judgeGuardedCopies (id : String) (flow : Json) (guard : Piecewise.Te
   let some [i] := Origins.positions ps p.copies p.reads | throw "unbound local"
   if h : ps.idxOf checked < ps.length then
     let f : GuardedCopies.Flow ps := ⟨⟨ps.idxOf checked, h⟩, p.copies, name⟩
-    let common := [("id", toJson id), ("origin", toJson i.val)]
+    let (extra, methods) ← if (← req.getObj?).contains "dispatch" then do
+        let (r, ms) ← selectReceiver (← req.getObjVal? "dispatch") (copyNames ps p)
+        pure ([("receiver_origin", toJson r)], ms)
+      else pure ([], ← readPrices (← req.getObjVal? "methods"))
+    let common := [("id", toJson id), ("origin", toJson i.val)] ++ extra
     match GuardedCopies.witness f i guard methods with
     | none => return Json.mkObj (common ++ [("ok", .bool true), ("failed", .arr #[])])
     | some (k, n) =>
@@ -531,9 +558,8 @@ private def judgeGuardedPrice (id : String) (req : Json) : Except String Json :=
   let flow := (← req.getObj?).contains "flow"
   if (← req.getObj?).size != (if flow then 4 else 3) then throw "unexpected guarded price fields"
   let guard ← readZeroTest (← req.getObjValAs? String "guard")
-  let methods ← (← (← req.getObjVal? "methods").getArr?).toList.mapM readPrice
-  if methods.isEmpty then throw "expected at least one implementation"
-  if flow then return ← judgeGuardedCopies id (← req.getObjVal? "flow") guard methods
+  if flow then return ← judgeGuardedCopies id req guard
+  let methods ← readPrices (← req.getObjVal? "methods")
   match GuardedPrice.witness guard methods with
   | none => return result id true [] none
   | some (i, n) =>

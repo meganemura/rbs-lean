@@ -168,3 +168,88 @@ bad.each do |candidate|
   end
 end
 puts "Guarded copies: 50 CRuby argument traces, #{bad.size} rejections, both checkers warned on both reads."
+
+KEEP, MOVE, RECEIVERS, SPECIAL, SPECIAL_SIG = %w[
+  saved_receiver.rb rebound_receiver.rb receivers.rbs special.rb special.rbs
+].map { File.read(File.join(__dir__, "guarded", _1)) }
+abort "expected only the receiver to change" unless KEEP.sub("saved.price", "discount.price") == MOVE
+TWO = BASE + SPECIAL
+TWO_SIG = BASE_SIG + SPECIAL_SIG
+SPECIAL_ZERO = { selector: "Special#price", amount: 0, inputs: { n: 0 }, result: nil }
+[KEEP, MOVE].each_with_index do |code, index|
+  actual = GuardedPrice.check(code, RECEIVERS, TWO, TWO_SIG)
+  expected = index.zero? ? nil : SPECIAL_ZERO
+  abort actual.inspect unless actual[:status] == (expected ? "unsafe" : "safe") &&
+    actual[:witness] == expected && actual.dig(:site, :call, :position) == index &&
+    actual.dig(:site, :call, :selector) == %w[Discount#price Special#price][index] &&
+    actual.dig(:site, :dispatch, :selectors) == %w[Discount#price Special#price]
+  strict = GuardedPrice.check(code.sub("n < 0", "n <= 0"), RECEIVERS, TWO, TWO_SIG)
+  abort strict.inspect unless strict[:status] == "safe"
+  env = Module.new
+  env.module_eval(TWO + code)
+  pair = [env::Discount.new, env::Special.new]
+  [-1, 0, 1].each do |n|
+    calls = []
+    trace = TracePoint.new(:call) do |event|
+      calls << [event.self, event.defined_class] if event.method_id == :price
+    end
+    value = begin
+      trace.enable { env::Probe.new.run(*pair, n) }
+    rescue NoMethodError => e
+      raise unless e.name == :bit_length && e.receiver.nil?
+      :nil_result
+    end
+    result = n.positive? ? 2 : 0
+    result = :nil_result if index == 1 && n.zero?
+    abort calls.inspect unless calls == (n.negative? ? [] : [[pair[index], pair[index].class]]) && value == result
+  end
+  static(code, client_sig: RECEIVERS, methods: TWO, sig: TWO_SIG)
+end
+
+# Correct origin still cannot establish coverage of methods outside the
+# supplied files. A runtime subclass omitted from TWO changes the result.
+scope = Module.new
+scope.module_eval(METHODS + SPECIAL + KEEP)
+abort unless scope::Seasonal < scope::Discount
+begin
+  scope::Probe.new.run(scope::Seasonal.new, scope::Special.new, 0)
+  abort "expected the omitted subclass to fail"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && e.receiver.nil?
+end
+complete = GuardedPrice.check(KEEP, RECEIVERS, METHODS + SPECIAL, SIG + SPECIAL_SIG)
+abort complete.inspect unless complete[:witness] == FAILED.merge(inputs: { n: 0 }) &&
+  complete[:methods].map { _1[:selector] } == %w[Discount#price Seasonal#price]
+
+# Integer and receiver copies may be interleaved. Order inside each
+# subsequence matters. Other assignments must not leak between them.
+both = MOVE.sub("replacement, n)", "replacement, n, other)")
+           .sub("saved = discount", "amount = n; saved = discount; n = other")
+           .sub("price(n)", "price(amount)")
+mixed = GuardedPrice.check(both, RECEIVERS.sub("Integer)", "Integer, Integer)"), TWO, TWO_SIG)
+abort mixed.inspect unless mixed.dig(:site, :amount, :position) == 2 &&
+  mixed[:witness] == SPECIAL_ZERO.merge(inputs: { n: 0, other: 0 })
+bad = [
+  KEEP.sub("saved = discount", "saved = saved"), KEEP.sub("saved = discount", "saved = n"),
+  KEEP.sub("saved = discount", "n = discount; saved = discount"),
+  KEEP.sub("saved = discount", "saved = discount; saved = n"),
+  KEEP.sub("discount = replacement", "replacement = n"),
+  KEEP.sub("price(n)", "price(replacement)"), KEEP.sub("discount = replacement", "discount = Special.new")
+]
+bad.each do |code|
+  abort "unchanged receiver mutation" if code == KEEP
+  begin
+    GuardedPrice.check(code, RECEIVERS, TWO, TWO_SIG)
+    abort "accepted invalid receiver #{code}"
+  rescue ArgumentError
+    next
+  end
+end
+begin
+  GuardedPrice.check(KEEP, RECEIVERS, BASE, BASE_SIG)
+  abort "accepted a missing receiver group"
+rescue ArgumentError
+  nil
+end
+puts "Receiver copies: six CRuby traces, eight rejections. Steep and Scarp warned at both uses."
+puts "An omitted runtime subclass failed at zero. Including its implementation produced the witness."

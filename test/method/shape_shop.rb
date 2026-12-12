@@ -138,3 +138,23 @@ rescue NoMethodError => e
   raise unless e.name == :bit_length && e.receiver.nil?
 end
 puts "Guarded shop copies: n=0 and other=-1, saved succeeded and rebound failed. Equal inputs agreed."
+
+keep, move, receivers, special, special_sig = %w[
+  saved_receiver.rb rebound_receiver.rb receivers.rbs special.rb special.rbs
+].map { File.read(File.join(__dir__, "guarded", _1)) }
+files = [source + "\n" + special, signature + "\n" + special_sig]
+reports = [keep, move].map { GuardedPrice.check(_1, receivers, *files) }
+abort reports.inspect unless reports.first[:status] == "safe" &&
+  reports.last[:witness] == { selector: "Special#price", inputs: { n: 0 }, amount: 0, result: nil }
+[keep, move].each_with_index do |text, i|
+  env = Module.new
+  env.module_eval(special + text)
+  value = begin
+    env::Probe.new.run(Discount.new, env::Special.new, 0)
+  rescue NoMethodError => e
+    raise unless e.name == :bit_length && e.receiver.nil?
+    :nil_result
+  end
+  abort reports.inspect unless value == [0, :nil_result][i]
+end
+puts "Guarded shop receivers: Discount and Special declare the same price signature and disagree at zero."
