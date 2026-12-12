@@ -1091,6 +1091,11 @@ Class and module aliases reach the missing array. Method aliases take
 a different branch. Two scopes reuse the same names with opposite
 instance and singleton return types. The replay checks all four signatures.
 
+[Sorting attributes](SORTER_VISIBILITY.md) in RBS 4.2.0 changed 28
+of 80 access decisions in the fixtures. The method types stayed the
+same. The experiment follows the temporary visibility, the emitted
+markers and the alias target, then checks actual calls in Ruby.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

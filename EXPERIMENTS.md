@@ -1050,3 +1050,22 @@ This proof assumes the extracted class chain and alias kind are faithful.
 It says nothing about effective visibility after sorting. A preliminary
 private reader example changed accessibility while keeping the same
 type. Examine that case independently next.
+
+## Fiftieth review • 2026-12-12
+
+[Attribute visibility](SORTER_VISIBILITY.md) changed in the unmodified
+RBS 4.2.0 sorter. The instance and singleton attribute branches erase
+inline visibility after the annotation pass. Their buckets retain no
+separate public and private groups. A private singleton method can also
+leave a private marker active for an unrelated instance attribute.
+
+The 34 fixtures cover 80 method and alias decisions. All method types
+stayed fixed. Twenty-four methods became public and four became private.
+CRuby matched the original accessibility. Three standalone private
+markers on singleton attributes produced temporary private annotations
+even though DefinitionBuilder reported public methods.
+
+Lean characterized when the emitted section markers preserve visibility
+and replayed all 34 cases. Next compare retaining the temporary value
+with treating a missing singleton modifier as public, and tie the
+comparison to the actual edits.

@@ -5,6 +5,7 @@ import Rbs.IndexedOrAssign
 import Rbs.SafeNavigation
 import Rbs.SorterBuckets
 import Rbs.SorterAliases
+import Rbs.SorterVisibility
 import Rbs.SourcePosition
 
 open Lean
@@ -83,6 +84,8 @@ run_cmd do
                  ``Rbs.KeywordUpdate.replay, ``Rbs.KeywordUpdate.matches_iff, ``Rbs.KeywordUpdate.extremes_iff,
                  ``Rbs.UpdatePair.call_iff, ``Rbs.UpdatePair.compose, ``Rbs.UpdatePair.preserves_iff,
                  ``Rbs.UpdatePair.sameAfter_iff, ``Rbs.UpdatePair.allContinuations_iff,
+                 ``Rbs.SorterVisibility.private_iff, ``Rbs.SorterVisibility.observe_iff,
+                 ``Rbs.SorterVisibility.preserved_iff, ``Rbs.SorterVisibility.method_control,
                  ``Rbs.SorterAliases.first_iff, ``Rbs.SorterAliases.fallback_iff,
                  ``Rbs.SorterAliases.classified, ``Rbs.SorterAliases.execute_iff,
                  ``Rbs.SorterAliases.initialized, ``Rbs.SorterAliases.without_fallback_iff,

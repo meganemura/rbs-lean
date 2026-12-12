@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Alias classification now distinguishes declarations
-from instance and singleton methods and retains the enclosing scopes.
-Bucket selection alone says little about effective visibility. In a
-preliminary run the original sorter made a private attribute reader
-and its alias public without changing either signature.
+**What changed.** The original sorter erased visibility while grouping
+attributes. Of 80 target and alias methods in the fixtures, 24 became
+public and four became private. A standalone marker on a singleton
+attribute exposed an earlier difference between the temporary annotation
+and DefinitionBuilder.
 
-**Next action.** Locate the step where the RBS sorter loses attribute
-visibility. Compare the original AST, visibility pass, buckets, returned
-declaration and written signature. Include reader, writer and accessor
-cases and use a regular method as a control.
+**Next action.** Compare an isolated edit that retains the temporary
+attribute visibility with one that also handles singleton defaults.
+Keep both edits independent of earlier sorter experiments. Link the
+accepted source changes and extracted rules to a Lean replay.
 
-**Claim and risk.** A method alias may follow the effective visibility
-of its target even if the alias is placed in a public bucket. A public
-signature does not change a private implementation in Ruby. Distinguish
-the static and runtime observations.
+**Claim and risk.** An explicit visibility should protect an attribute
+against the surrounding output markers. Blindly retaining every temporary
+annotation could make a public singleton reader private. Scope the
+claim to the checked attribute and method cases.
 
-**Exit test.** Compare RBS::DefinitionBuilder results and Ruby calls
-across private markers and explicit visibility. Keep method types,
-owners, alias targets and accessibility separate. Verify that the
-observed divergence is present in the original gem.
+**Exit test.** Repeat the same 34 declaration fixtures. Check all 80
+access decisions in both directions, owners, types and alias links.
+Require the original Ruby access decisions to stay the same. Include
+an unrelated edit and a stale proof as controls.
 
-**Then decide.** Use the observed stage of the loss to choose between
-a local repair and a more general proof about visibility propagation.
+**Then decide.** Review whether the observed scope warrants checking
+more declaration shapes or testing the repair on a larger corpus.
 
 ## Parallel experiment on mutable tuples
 
