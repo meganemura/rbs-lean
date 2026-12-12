@@ -226,3 +226,11 @@ Even an argument that returns normally can change the trace. A false
 receiver still runs the argument, which is why the model distinguishes
 false from nil. A rewrite that also moves the argument before receiver
 evaluation needs a separate ordering check.
+
+In the pinned library sources, one RBS call and three Steep calls had
+a method call in an argument to `&.`. For a real-site comparison,
+use RBS's `self_type_methods&.fetch(original.old_name, nil)` and
+Steep's `completion_handler&.call(handlers.values)`. Any extraction
+that changes when those subexpressions execute needs either a proof
+that the receiver cannot be nil or evidence that running the argument
+on the nil path cannot be observed.
