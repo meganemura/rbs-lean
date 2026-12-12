@@ -317,3 +317,9 @@ and rejects a same-spelling selector introduced by the edit.
 compares opening applications and closing assertions with and
 without a block. Steep attached some applications to the outer
 call without reading their arguments in method checking.
+
+[Array#map specialization](../../TYPE_BOUNDS.md#an-unchanged-explicit-argument-can-specialize-a-different-block)
+compares the same explicit argument and result type under two
+receiver signatures. The instantiated block parameter changes,
+and RBS::Test rejects the altered dependency signature on the
+observed original buffers.

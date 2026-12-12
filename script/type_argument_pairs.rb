@@ -106,7 +106,7 @@ module TypeArgumentPairs
     [loc.line, loc.column]
   end
 
-  def observe(dir, text, signature, factory, ids: identities(text))
+  def observe(dir, text, signature, factory, ids: identities(text), &inspect_typing)
     source = TypeArgumentHeredoc.inspect_source(text, factory, "probe.rb")
     application_type = Steep::AST::Node::TypeApplication.instance_method(:types)
     construction = Steep::TypeConstruction.instance_method(:try_method_type)
@@ -147,7 +147,7 @@ module TypeArgumentPairs
       raise "inconsistent repeated observation" unless (observations[coord] ||= seen) == seen
     end
     enters.enable(target: construction) do
-      reads.enable(target: application_type) { BoundCall.trace(dir, text, signature:) }
+      reads.enable(target: application_type) { BoundCall.trace(dir, text, signature:, &inspect_typing) }
     end
     coordinates = source[:actual].map { _1.values_at(:line, :column) }
     raise [coordinates, observations.keys, text].inspect unless coordinates.sort == observations.keys.sort

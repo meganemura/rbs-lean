@@ -94,3 +94,4 @@ ruby -S bundle exec ruby test/method/type_argument_heredoc.rb
 ruby -S bundle exec ruby test/method/type_argument_pairs.rb
 ruby -S bundle exec ruby test/method/type_argument_edit.rb
 ruby -S bundle exec ruby test/method/type_argument_precedence.rb
+ruby -S bundle exec ruby test/method/map_specialization.rb

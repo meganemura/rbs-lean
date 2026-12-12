@@ -1492,3 +1492,13 @@ its argument vector. Both checkers reported the inner String
 and Integer mismatch when they read the inner application.
 The wrappers showed that a closing assertion can be consumed by
 an outer array and passed through by an assignment or return.
+
+## Array#map specialization under a changed receiver
+
+[The specialization replay](TYPE_BOUNDS.md#an-unchanged-explicit-argument-can-specialize-a-different-block)
+kept the same explicit String, selected declaration and result
+`Array[String]` in the installed Buffer client. The changed
+receiver shifted the instantiated block parameter from
+`Range[Integer]` to Integer. Both checkers caught the difference
+once the block called `begin`. RBS::Test rejected the altered
+dependency signature on all three original buffer inputs.

@@ -287,3 +287,7 @@ Lean は対応が変わった呼び出しを示し、同じ識別子が重複し
 [ファクトリー呼び出しに付く型注釈の優先順位](../../TYPE_BOUNDS.md#outer-annotations-can-change-the-factory-mask)では、
 開始行の明示型引数と末尾行の型アサーションを、ブロックの有無ごとに比較しました。
 外側の呼び出しに注釈が構文上付いても、Steep がメソッドの型検査でその型引数を読まない場合がありました。
+
+[Array#map の型適用](../../TYPE_BOUNDS.md#an-unchanged-explicit-argument-can-specialize-a-different-block)では、
+明示型引数と戻り型を保ったまま、受け手のシグネチャを変えて比較しました。
+型適用後のブロック引数型が変わり、RBS::Test は実際のバッファに対して変更後のシグネチャを拒否しました。

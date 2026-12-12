@@ -9,40 +9,40 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** In Data.define and Struct.new, the outer opening
-application and terminal assertion can change whether an interior
-application is masked. The block case traverses the child send,
-so an outer application can exist in Steep's AST without supplying
-arguments to its method checker. In 16 paired clients, both
-checkers reported the incompatible inner value exactly where
-Steep read the String argument. CRuby returned the same members.
+**What changed.** The installed `RBS::Buffer#lines` read the
+same explicit String and selected the same `Array#map` declaration
+under two dependency signatures. Changing the element type
+returned by `ranges` changed the instantiated block argument
+while the method result remained `Array[String]`. The original
+block checked cleanly in both environments. A block that uses
+`Range#begin` exposed the change in both checkers, and RBS::Test
+rejected the altered signature on the real buffer.
 
-**Shared with tydy.** A surviving type annotation in the parsed
-tree can stop influencing a call after an edit. Compare syntax
-attachment and actual checker use for a claimed preserved call.
-A terminal assertion may reach an assignment's value or be
-consumed by an enclosing array.
+**Shared with tydy.** Keep a stable call identity through an edit
+and compare the explicit arguments and instantiated contract
+at that site. The receiver can change the block parameter
+even when the explicit argument, chosen declaration and result
+type agree.
 
-**Next action.** Use independent call correspondence to compare
-the annotation stages at the original and rewritten site.
-Include cases with a parsed annotation and no method read,
-as well as successful reads with the same resolved type vector
-and a changed method contract. Start with the installed
-`RBS::Buffer#lines`: preserve its explicit String and vary the
-RBS type of `ranges`. Observe the instantiated map block parameter
-and the final call result separately.
+**Next action.** Compare comment recognition and attachment
+with LF and CRLF source. Inventory offsets in the original
+source, its normalized parser view and the buffer passed to
+the type argument parser. Define how coordinates carry through
+the normalization and validate the slices independently.
 
-**Claim and risk.** The precedence theorem takes the local
-factory form and the availability of its closing assertion as
-input. Source recognition alone does not establish that an
-assertion reaches a nested expression or identify which phase
-discarded a type argument.
+**Claim and risk.** The specialization proof covers the observed
+block overload of `Array#map`. It projects the distinct receiver
+and method arguments into the block argument, block result and
+method result. Dependency signatures and the identity of the
+overload are supplied as evidence from the runtime and static
+checks.
 
-**Exit test.** For an actual library source edit, report the
-first observed stage that differs among recognition, attachment,
-argument read and instantiation. Retain the shared-comment and
-alias controls. Replay a mutated comparison that gives an AST
-attachment credit for a read that did not occur.
+**Exit test.** Replay an installed-source example whose comment
+slice changes under CRLF. Include an unchanged LF control, a
+comment after multibyte text and a CR outside a CRLF pair.
+Require the original and normalized positions to refer to the
+same comment payload before comparing attachments. Reproduce
+the stale-coordinate slice and have Lean reject that replay.
 
 ## Parallel experiment on mutable tuples
 

@@ -27,6 +27,7 @@ import Rbs.TypeArgumentHeader
 import Rbs.TypeArgumentRange
 import Rbs.TypeArgumentPairs
 import Rbs.EditTransport
+import Rbs.MapSpecialization
 import Rbs.SourcePosition
 
 open Lean
@@ -140,6 +141,8 @@ run_cmd do
                  ``Rbs.TypeArgumentPairs.no_difference_iff, ``Rbs.TypeArgumentPairs.preserved_iff,
                  ``Rbs.TypeArgumentPairs.difference_sound, ``Rbs.TypeArgumentPairs.common_order,
                  ``Rbs.EditTransport.transport_preserves_bytes, ``Rbs.EditTransport.transport_rejects_crossing,
+                 ``Rbs.MapSpecialization.contract_iff, ``Rbs.MapSpecialization.same_result,
+                 ``Rbs.MapSpecialization.different_block_argument,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

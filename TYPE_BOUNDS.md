@@ -1287,3 +1287,48 @@ bundle exec ruby test/method/type_argument_precedence.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### An unchanged explicit argument can specialize a different block
+
+[The map specialization probe](script/map_specialization.rb)
+checks the installed `RBS::Buffer#lines` method against two
+dependency signatures. The client supplies `#$ String` to the
+same call on `ranges`. The probe writes the same Ruby source and
+changes the declared receiver from `Array[Range[Integer]]` to
+`Array[Integer]`. It checks the method in isolation, using
+the dependency signature for `ranges`. The CRuby probe loads
+the original `RBS::Buffer`.
+
+Prism identifies the selector, and the checker trace pairs it
+with its read argument. `typing.call_of` supplies the selected
+declaration and instantiated method type. The probe confirms
+that Steep selected the installed block overload of `Array#map`.
+The explicit String, declaration, block result and method
+result stayed the same. The instantiated block argument
+changed from `Range[Integer]` to Integer. Steep and Scarp
+reported no default errors on the original block, and CRuby
+produced the same lines and range-error path. RBS::Test accepted
+the original ranges signature and rejected the altered one
+on three actual buffer inputs.
+
+The narrower block calls `_1.begin.to_s`. This checks under
+the original signature. Both checkers report `Ruby::NoMethod`
+under the altered signature, while CRuby produces the same
+result under either signature.
+
+[MapSpecialization](Rbs/MapSpecialization.lean) projects the
+receiver's element type into the block argument and the explicit
+method type argument into the block result and array result.
+It proves that a shared explicit argument gives a shared result
+type and permits different block arguments when the receiver
+element differs. The replay pairs the stable call key with
+String in both variants and rejects a stale block contract.
+
+```sh
+lake build Rbs.MapSpecialization
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/map_specialization.rb
+bundle exec ruby test/method/map_specialization.rb
+```
+
+Use `--lean` on the probe to print the replay.
