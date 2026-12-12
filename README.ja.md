@@ -366,3 +366,73 @@ Scarp 0.1.0 と Steep 2.1.0 は同じ生成ファイルを読みます。
 どちらも、キーがないため実行時に例外が発生する単独の例を受け入れました。
 したがって両者の判定が一致しても、キーの存在が保証されるかどうかは分かりません。
 この実験で比較するのは生成した呼び出しに対する判定だけで、診断文の表現は比較しません。
+
+## 復元した属性の型とメソッドの引数型を比べる
+
+`lake build` を実行し、比較用の gem をインストールしておきます。
+ここでは、サンプルの注文モデルについて保存した属性情報と、生成された RBS の該当部分、String を 1 つ受け取るメソッドを使います。
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/reader.rb Order#status ProductCode#describe \
+  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs
+bundle exec ruby script/reader.rb Order#note ProductCode#describe \
+  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs
+```
+
+`Order#status` の型は `"pending" | "paid" | "shipped"` です。
+どの値も String に渡せます。
+一方の `Order#note` は `nil` を返し得るため、2 番目のコマンドの終了コードは 1 です。
+`reader_to_parameter` に `"included":false,"counterexample":null` と表示されます。
+包含が成立するときは `counterexample` 自体がありません。
+
+| 判定 | 終了コード | 意味 |
+| --- | --- | --- |
+| `compatible` | 0 | 属性情報と生成した型が表す値の集合が一致し、その全体を引数として渡せる |
+| `reader_mismatch` | 1 | 属性情報と生成した型が食い違う。両方向の包含判定で違いを確認できる |
+| `incompatible` | 1 | 値の集合は一致するが、反例として示した値を引数に渡せない |
+| `unsupported` | 2 | 入力から必要な情報を取り出せず、包含関係は未判定 |
+
+戻り値を必須キー 1 つのレコードで表現します。
+`nil` は値として扱い、キーがない場合は戻り値として扱いません。
+[Reader.checkSpec_iff](Rbs/Reader.lean) は、3 回の包含判定がすべて成立することと、属性情報と生成した型の値域が等しく、その全体を引数に渡せることが同値だと証明します。
+値域が等しい場合、`Reader.rejected_consumer` は、最初の反例が両方の値域に属し、引数型に属さないことを証明します。
+
+### 読み取りの前提
+
+- 形式 10 の属性情報からモデルと永続化対象の属性を名前で一意に選びます。
+  `reads` を型として解釈し、`null` が真なら `nil` を加えます。
+  読み取り型の欠落、JSON キーの重複、仮想属性との衝突はエラーです。
+  書き込み型や無関係なメタデータは検証しません。
+- クラスとインターフェースは入れ子にせず、一度だけ宣言します。
+  モデルが最後に include する `::Model::_Record` の引数なしのインスタンスメソッドを調べます。
+  受け取る側は必須位置引数が 1 つで、クラスに直接宣言されたメソッドです。
+  オーバーロード、対象名を定義する別名、private 節、prepend、ディレクティブには対応していません。
+  外部の祖先やそれ以前の include が契約を変えず、String と Integer は組み込みクラスを指すと仮定します。
+- 対象は整数と文字列、それらのリテラル、和型、そしてこれらに `nil` を加えた型です。
+  `untyped` や情報の欠落、アプリケーション固有のクラスから型を推測しません。
+
+結果には `scope` として `saved_read_domains_only` を、照合した 3 ファイルの識別には SHA-256 を記録します。
+構文解析、情報の抽出、呼び出し箇所との対応、属性情報そのものの正しさは Lean の証明の範囲外です。
+`reader.rb` は対象のアプリケーションを起動しません。
+
+`bundle exec ruby test/reader/check.rb` で動作例を再検査できます。
+`bundle exec ruby test/reader/coverage.rb SHOP_ROOT` では、6 モデルを含むサンプルの `.railscan/facts.json` と `sig/railscan/` を読み、各属性を同じ引数型と比較します。
+これは検査できる範囲を測るもので、実際の呼び出しの存在は確認しません。
+
+## 実測した値を調べる
+
+```sh
+bundle exec ruby script/observe_reader.rb Order#status ProductCode#describe \
+  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs test/reader/observations.json
+```
+
+`static.status` は型同士の比較結果です。
+各観測値について、属性情報、生成された型、引数型のどれがその値を受け入れないかを `failed` に表示します。
+実測値がすべて通ると `observed_acceptance` で終了コードは 0、拒否された値があると `observed_rejection` で 1、入力を扱えなければ `unsupported` で 2 です。
+観測識別子は一意で、値には整数、文字列、`null` のいずれかが必要です。
+`value` の欠落は明示的な `null` と区別します。
+
+[サンプルを Rails で再現する手順](READER_DEMO.md)では、NOT NULL の列に列挙外の文字列が保存されていると、再読込した注文でも `status` が `nil` になる例を示します。
+`tydy` による変換の前後で同じ例外が発生し、変換が振る舞いを保存しても、元からあるエラーは残ります。
+有限個の観測が通っても、すべての実行で型を満たすことは証明できません。
