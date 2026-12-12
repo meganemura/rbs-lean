@@ -1031,3 +1031,22 @@ These measurements apply to saved expectations only.
 This round measured the checker boundary. It added no theorem about
 the tools. The prior bucket proof still takes classified events as
 inputs. Next inspect how Ruby routes different alias objects.
+
+## Forty-ninth review • 2026-12-12
+
+[SorterAliases](SORTER_BUCKETS.md#which-alias-reaches-which-branch)
+projects the ordered Ruby patterns and the RBS ancestry of four alias
+kinds. Lean proves the winning pattern criterion and connects the
+classification to append success. A synthetic earlier Members::Base
+pattern blocks the assumed method alias branch.
+
+Twelve branch visits in CRuby confirmed that only the declaration
+aliases reached the missing array. Two scopes used Tag for different
+kinds of declaration and g for both instance and singleton aliases.
+After adding the empty array and reparsing, both declaration targets,
+four method signatures, owners and alias links were preserved.
+
+This proof assumes the extracted class chain and alias kind are faithful.
+It says nothing about effective visibility after sorting. A preliminary
+private reader example changed accessibility while keeping the same
+type. Examine that case independently next.

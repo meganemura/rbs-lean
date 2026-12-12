@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Both static checkers detect the missing array at
-the original assertion, at hint level. A typed method boundary reports
-an error by default. Neither finding establishes which members reach
-the fallback append in Ruby.
+**What changed.** Alias classification now distinguishes declarations
+from instance and singleton methods and retains the enclosing scopes.
+Bucket selection alone says little about effective visibility. In a
+preliminary run the original sorter made a private attribute reader
+and its alias public without changing either signature.
 
-**Next action.** Inspect the actual case arms of Sorter#sort_decl and
-the classes of parsed aliases. Compare class and module aliases with
-instance and singleton method aliases. Connect first-match selection
-to the existing invariant for initialized destinations.
+**Next action.** Locate the step where the RBS sorter loses attribute
+visibility. Compare the original AST, visibility pass, buckets, returned
+declaration and written signature. Include reader, writer and accessor
+cases and use a regular method as a control.
 
-**Claim and risk.** A class alias and a method alias have different
-owners and ancestry. Matching must respect arm order. Source extraction,
-runtime class ancestry and ordinary Ruby class matching are assumptions.
-Keep arbitrary custom case equality outside the claim.
+**Claim and risk.** A method alias may follow the effective visibility
+of its target even if the alias is placed in a public bucket. A public
+signature does not change a private implementation in Ruby. Distinguish
+the static and runtime observations.
 
-**Exit test.** Compare the original and one-array versions. Include
-both declaration aliases and both method alias kinds. Record the selected
-branch, actual target and presence of its array. Check a changed order
-or overlapping class pattern. Limit classification guarantees to modeled
-inputs and state the remaining gap for other member kinds.
+**Exit test.** Compare RBS::DefinitionBuilder results and Ruby calls
+across private markers and explicit visibility. Keep method types,
+owners, alias targets and accessibility separate. Verify that the
+observed divergence is present in the original gem.
 
-**Then decide.** Review the first remaining uncertainty about payload
-transformation, ordering or dynamic lookup before enlarging the model.
+**Then decide.** Use the observed stage of the loss to choose between
+a local repair and a more general proof about visibility propagation.
 
 ## Parallel experiment on mutable tuples
 

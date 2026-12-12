@@ -1085,6 +1085,12 @@ The default threshold hides it. Passing the same hash directly as a
 method argument produces an error at the default threshold. The
 comparison checks the exact diagnostic spans for both tools.
 
+[Alias routing](SORTER_BUCKETS.md#which-alias-reaches-which-branch)
+connects the class patterns in Ruby with the RBS class hierarchy.
+Class and module aliases reach the missing array. Method aliases take
+a different branch. Two scopes reuse the same names with opposite
+instance and singleton return types. The replay checks all four signatures.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

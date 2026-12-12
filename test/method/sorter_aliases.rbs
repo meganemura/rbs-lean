@@ -1,0 +1,15 @@
+module ScopeA
+  def f: () -> Integer
+  def self.f: () -> String
+  alias g f
+  alias self.g self.f
+  class Tag = Object
+end
+
+module ScopeB
+  def f: () -> String
+  def self.f: () -> Integer
+  alias g f
+  alias self.g self.f
+  module Tag = Enumerable
+end

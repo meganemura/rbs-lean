@@ -143,3 +143,60 @@ encoding.
 This comparison measures the two pinned tools. The Lean result above
 still assumes the classified event sequence agrees with Ruby. Showing
 a diagnostic on the initial hash provides no proof of runtime dispatch.
+
+## Which alias reaches which branch?
+
+The [scope fixture](test/method/sorter_aliases.rbs) deliberately reuses
+`Tag`, `f` and `g` in two modules. The declaration kind, enclosing module
+and method receiver determine which alias and which signature to inspect.
+
+| Scope | Declaration target | Instance alias g → f | Singleton alias g → f |
+| --- | --- | --- | --- |
+| ScopeA | class Tag = Object | () → Integer | () → String |
+| ScopeB | module Tag = Enumerable | () → String | () → Integer |
+
+In the RBS 4.2.0 AST, `Declarations::ClassAlias` and
+`Declarations::ModuleAlias` inherit from `Declarations::AliasDecl`.
+Neither matches any class pattern in the sorter's classification case.
+They reach `other_decls`. Both method aliases have class
+`Members::Alias`. The method branch calls `singleton?` to choose
+`public_singleton_methods` or `public_instance_methods`. These are bucket
+names. They alone do not establish the methods' effective visibility.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/sorter_aliases.rb --proof | cmp - test/SorterAliasLayout.lean
+lake env lean test/SorterAliasLayout.lean
+bundle exec ruby test/method/sorter_aliases.rb
+```
+
+The [adapter](script/sorter_aliases.rb) extracts the ordered patterns
+and append sites from Ruby. It follows each class's declared parent
+through the installed RBS environment, checks the chain against CRuby
+and checks the owner of the case equality operation. The
+[generated proof](test/SorterAliasLayout.lean) specializes
+[SorterAliases](Rbs/SorterAliases.lean) to these four inputs.
+
+* A class pattern wins exactly when it belongs to the supplied chain
+  and no earlier pattern does. An earlier `Members::Base` would intercept
+  both method aliases. The projection rejects that unsupported arm.
+* For any list of these aliases, the original modeled appends succeed
+  exactly when the list contains only method aliases. The one-array
+  version succeeds for every such list.
+* Before any sorting, each bucket holds the input entries routed to it
+  in their original order. Entries carry the enclosing scope, alias
+  kind, name and target. These fields are supplied to the model.
+
+The [replay](test/method/sorter_aliases.rb) checks 12 branch visits
+across the two versions. On the original, each declaration alias fails
+after both method aliases have been appended. Removing the declaration
+aliases makes both original examples succeed. The one-array version
+writes and reparses both scopes. The environment resolves the same two
+declaration targets. DefinitionBuilder recovers the same method owners,
+alias targets and four signatures.
+
+The projection assumes ordinary class matching, the supplied ancestry,
+a faithful method kind and unchanged names and scopes in the payload.
+It narrows the earlier classification assumption to these aliases. It
+does not model arbitrary case equality, runtime class changes, other
+sorter arms or subsequent visibility changes.
