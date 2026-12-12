@@ -286,6 +286,15 @@ result and state exactly if the receiver cannot be nil.
 
 A scan of the pinned safe-navigation sites found only frozen string
 literal arguments. The mutable copy is a replay control, so the
-adapter still only accepts the pinned frozen source. Next distinguish
-allocation count from observable identity when a transformation
-turns repeated allocation into reuse of one object.
+adapter still only accepts the pinned frozen source.
+
+`SafeNavigation.sharing_changes_identity` gives a separate
+counterexample that does not require observing the allocation
+counter. Two successful fresh allocations produce distinct identity
+tokens. A caller receiving both objects can distinguish them from a
+rewrite that shares one object. The CRuby test keeps both versions
+inside the nil guard. Both return nil for an absent receiver, but a
+present receiver using `equal?` can distinguish the pair.
+
+Next evaluate how to recognize a binding preserved by an actual
+tydy edit before relying on this identity model for multiple reads.

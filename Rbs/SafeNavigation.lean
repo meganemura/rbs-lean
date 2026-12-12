@@ -102,4 +102,24 @@ theorem allocation_eager_iff (op : Send σ ε ρ α β) (allocated : σ → Nat)
   · intro live initial afterReceiver nilReceiver
     exact False.elim (live initial afterReceiver nilReceiver)
 
+def allocatePair (allocate : Run σ ε α) : Run σ ε (α × α) :=
+  followedBy allocate fun first =>
+    followedBy allocate fun second => pureValue (first, second)
+
+def sharePair (allocate : Run σ ε α) : Run σ ε (α × α) :=
+  followedBy allocate fun value => pureValue (value, value)
+
+def observeAlias [DecidableEq α] (pair : Run σ ε (α × α)) : Run σ ε Bool :=
+  followedBy pair fun (first, second) => pureValue (decide (first = second))
+
+/-- If successful allocations produce distinct identity tokens, an
+    identity-only consumer distinguishes reuse even without observing
+    allocation counts. -/
+theorem sharing_changes_identity [DecidableEq α] (allocate : Run σ ε α)
+    {s t u : σ} {first second : α}
+    (one : allocate s = (.ok first, t)) (two : allocate t = (.ok second, u))
+    (different : first ≠ second) :
+    (observeAlias (allocatePair allocate) s).1 ≠ (observeAlias (sharePair allocate) s).1 := by
+  simp [observeAlias, allocatePair, sharePair, followedBy, pureValue, one, two, different]
+
 end Rbs.SafeNavigation

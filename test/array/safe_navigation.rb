@@ -269,3 +269,16 @@ abort unless guarded_results == [nil, :present] && eager_results == guarded_resu
              guarded_keys.size == 1 && eager_keys.size == 2 &&
              (guarded_keys + eager_keys).none?(&:frozen?)
 puts "A mutable string hoisted over the nil guard allocated an extra object without changing the return values."
+
+compare_keys = Object.new
+compare_keys.define_singleton_method(:same_key) { |first, second| first.equal?(second) }
+separate = ->(receiver) { receiver&.same_key(+"source", +"source") }
+shared = lambda do |receiver|
+  receiver&.same_key((begin
+    key = +"source"
+    key
+  end), key)
+end
+abort unless [separate.call(nil), shared.call(nil)] == [nil, nil] &&
+             [separate.call(compare_keys), shared.call(compare_keys)] == [false, true]
+puts "On a present receiver, object identity alone distinguishes allocating twice from sharing a mutable argument."

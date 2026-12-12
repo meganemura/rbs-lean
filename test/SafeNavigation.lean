@@ -41,4 +41,11 @@ example : ¬ (∀ s, eager changesState s = guarded changesState s) := by
   intro same
   exact (allocation_eager_iff changesState id increases).mp same 0 1 rfl
 
+def newIdentity : Run Nat String Nat := fun ordinal => (.ok ordinal, ordinal + 1)
+
+example : (observeAlias (allocatePair newIdentity) 0).1 ≠
+    (observeAlias (sharePair newIdentity) 0).1 :=
+  sharing_changes_identity newIdentity (s := 0) (t := 1) (u := 2)
+    (first := 0) (second := 1) rfl rfl (by decide)
+
 end SafeNavigationExample
