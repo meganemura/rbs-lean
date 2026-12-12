@@ -48,6 +48,9 @@ def verify(row, expected = {})
 end
 
 verify(run("compatible"))
+latest = FACTS.sub("10", "17")
+verify(run("compatible", facts: latest))
+verify(run("incompatible", "note", facts: latest), reader_to_parameter: nil)
 verify(run("compatible", generated: GENERATED.sub('"pending" | "paid"', '"paid" | "pending"')))
 verify(run("incompatible", "note"), reader_to_parameter: nil)
 verify(run("compatible", "note", consumer: CONSUMER.sub("(String)", "(String?)")))
@@ -60,7 +63,7 @@ verify(run("reader_mismatch", "note", facts: FACTS.sub(/("name": "note",\s*"null
 # Each mutation starts from a passing status query. A failure to extract
 # a unique, supported contract must never look like a failed inclusion.
 bad_facts = [
-  "{", "null", "[]", FACTS.sub("10", "11"), FACTS.sub('"models": [', '"models": [null,'),
+  "{", "null", "[]", FACTS.sub("10", "11"), FACTS.sub("10", "17.0"), FACTS.sub("10", "18"), FACTS.sub('"models": [', '"models": [null,'),
   FACTS.sub('"attributes": [', '"attributes": [1,'),
   FACTS.sub('"null": false', '"null": 0'),
   FACTS.sub('"null": false', '"null": true, "n\u0075ll": false'),
@@ -100,4 +103,4 @@ bad_consumer = [
     run("unsupported", key => text)
   end
 end
-puts "Reader CLI: 8 comparisons, #{bad_facts.size + bad_generated.size + bad_consumer.size} unsupported inputs."
+puts "Reader CLI: 10 comparisons, #{bad_facts.size + bad_generated.size + bad_consumer.size} unsupported inputs."

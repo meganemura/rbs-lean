@@ -405,7 +405,7 @@ witness belongs to both read domains and fails the parameter check.
 
 ### Assumptions of the reader adapter
 
-* The facts projection uses format 10. It selects a unique model by
+* The facts projection accepts formats 10 and 17. It selects a unique model by
   `name` in `models`, then a unique persisted attribute by `name` in
   `attributes`. It uses a parsed `reads` type and adds nil when `null`
   is true. Missing recovery for the selected read is an error.
@@ -579,7 +579,7 @@ bundle exec ruby script/enum_writer.rb Order#status \
   "$shop/.railscan/facts.json" "$shop/sig/railscan/order.rbs"
 ```
 
-The adapter reads the selected enum's `values` from format-10 facts,
+The adapter reads the selected enum's `values` from facts in format 10 or 17,
 the reader and the two `update_columns` overloads in `_Record`.
 It checks explicit string values for one key. For a keyword it projects
 the string literals from a union of strings and symbols. For the

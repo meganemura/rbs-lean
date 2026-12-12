@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: meganemura/railscan
-          ref: 60d76ce3c7640302142fbda8937c969bf77b7019
+          ref: 052edb22afb394ef2073aa7fc749bb77bf9038f2
           path: .integration/railscan
           persist-credentials: false
       - name: Check out the refactoring verifier
@@ -31,7 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: meganemura/tydy
-          ref: 015d9d32926fc01b92bb246d5463f25cc9804dbd
+          ref: c1ddd115ec5a7660cb5fb3534165c73ce819648e
           path: .integration/tydy
           persist-credentials: false
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b

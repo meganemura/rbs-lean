@@ -41,8 +41,8 @@ module Reader
 
   def model_row(json, model)
     facts = JSON.parse(json, object_class: UniqueKeys)
-    unless facts.is_a?(Hash) && facts["railscan"].eql?(10)
-      raise ArgumentError, "expected railscan facts format 10"
+    unless facts.is_a?(Hash) && [10, 17].any? { |version| facts["railscan"].eql?(version) }
+      raise ArgumentError, "expected railscan facts format 10 or 17"
     end
     models = named_rows(facts.fetch("models"), "model")
     models.fetch(model)

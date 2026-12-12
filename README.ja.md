@@ -400,7 +400,7 @@ bundle exec ruby script/reader.rb Order#note ProductCode#describe \
 
 ### 読み取りの前提
 
-- 形式 10 の属性情報からモデルと永続化対象の属性を名前で一意に選びます。
+- 形式 10 または 17 の属性情報からモデルと永続化対象の属性を名前で一意に選びます。
   `reads` を型として解釈し、`null` が真なら `nil` を加えます。
   読み取り型の欠落、JSON キーの重複、仮想属性との衝突はエラーです。
   書き込み型や無関係なメタデータは検証しません。
@@ -524,7 +524,7 @@ bundle exec ruby script/enum_writer.rb Order#status \
   "$shop/.railscan/facts.json" "$shop/sig/railscan/order.rbs"
 ```
 
-アダプターは形式 10 の属性情報から列挙ラベルを読み、生成された `_Record` の読み取りメソッドと `update_columns` の 2 つの定義を調べます。
+アダプターは形式 10 または 17 の属性情報から列挙ラベルを読み、生成された `_Record` の読み取りメソッドと `update_columns` の 2 つの定義を調べます。
 キーワードは文字列とシンボルの和型から文字列部分を取り出し、`::Hash[::String, untyped]` には全文字列を仮定します。
 判定が一致すれば `consistent` で終了コードは 0、不一致なら `inconsistent` で 1、範囲外なら `unsupported` で 2 です。
 

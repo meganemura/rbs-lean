@@ -8,8 +8,16 @@ shop fixtures at a proposed call. It does not infer a call site.
 ## Run it
 
 Use trusted checkouts. The experiment runs code from both repositories.
-It was exercised with [railscan at 60d76ce](https://github.com/meganemura/railscan/tree/60d76ce3c7640302142fbda8937c969bf77b7019)
+CI uses [railscan at 052edb2](https://github.com/meganemura/railscan/tree/052edb22afb394ef2073aa7fc749bb77bf9038f2)
+and [tydy at c1ddd11](https://github.com/meganemura/tydy/tree/c1ddd115ec5a7660cb5fb3534165c73ce819648e).
+The original run used [railscan at 60d76ce](https://github.com/meganemura/railscan/tree/60d76ce3c7640302142fbda8937c969bf77b7019)
 and [tydy at 015d9d3](https://github.com/meganemura/tydy/tree/015d9d32926fc01b92bb246d5463f25cc9804dbd).
+
+The two Railscan snapshots use facts formats 17 and 10 respectively.
+The consumed attribute and enum fields are the same. The newer writer
+also accepts an optional `touch:` keyword. No intermediate format is
+assumed compatible.
+
 From this repository, with the other two in adjacent directories, run
 the following with Ruby 3.4 and the Lean toolchains installed.
 
@@ -79,8 +87,11 @@ BUNDLE_GEMFILE=test/observations/Gemfile bundle exec ruby test/enum/check.rb \
   ../railscan
 ```
 
-Passing the checkout runs the probe against the complete set of shop
-signatures and the Rails stub from railscan's unit tests. With no
+Passing a checkout executes its signature generator. The saved tree
+includes mixins from the full Rails signature collection, which are
+missing from the standalone stub. Rebuild the shop signatures from
+saved facts against the unit-test stub, then require the reader and
+both writer overloads to match the saved declarations in order. With no
 argument, the script uses the smaller isolated signature in this
 repository. Steep 2.1.0 and Scarp 0.1.0 accept the probe in both cases. Changing only the argument
 to `status: "unmapped"` produces a diagnostic on the update in both.
@@ -98,7 +109,7 @@ the link between these two examples remain outside the proofs.
 ## Repeat the integration check
 
 The [Verify workflow](.github/workflows/verify.yml) runs a separate
-`shop` job against the two revisions linked above. This keeps a change
+`shop` job against the pinned pair above. This keeps a change
 in a dependency from silently changing the example. When updating a
 revision, inspect the generated signatures and rerun the keyword
 control as well as the live case. With all three bundles installed,
@@ -108,6 +119,6 @@ run the same checks locally from this directory.
 sh script/check_shop.sh ../railscan ../tydy
 ```
 
-The job checks the stored signatures and compares them with fresh
-facts. It runs the static checks against the shop's full signature
-tree using the Rails test stub. Only the live run boots Rails.
+The job compares the stored signatures with fresh facts. Static checks
+use the regenerated shop tree and the Rails test stub. Only the live
+run boots Rails.

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Optional measurement on a complete format-10 shop snapshot.
+# Optional measurement on a complete shop snapshot.
 # Restrict filenames to the simple model names used by this fixture.
 require_relative "../../script/reader"
 
