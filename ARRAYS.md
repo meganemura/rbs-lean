@@ -107,5 +107,9 @@ The observation test also enables `emit_index` in a separate builder
 and gets an `:indexasgn` whose second child is an index expression.
 A manually constructed `:send` with only one child fails the overwrite
 check. The constructor layout is therefore the premise to carry
-forward when analyzing nodes built by later AST passes. Start with
-the `node.updated` calls that feed Steep's recursive synthesis.
+forward when analyzing nodes built by later AST passes. A TracePoint in
+the actual checker observes the setter calls passed to recursive
+synthesis for `self.level ||= 7` and `values[0] ||= 7`. Both carry over
+the original receiver and index arguments and append the right-hand
+side. Next compare whether different paths through the AST rewrite
+preserve the order in which the receiver and index expressions are checked.

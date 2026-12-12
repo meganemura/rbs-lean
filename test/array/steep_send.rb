@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "steep"
+require "open3"
+require "tmpdir"
 
 assignments = {
   "o.attr ||= 1" => [:send, 2, :attr],
@@ -40,3 +42,49 @@ short = Parser::AST::Node.new(:send, [nil])
 bad = oracle([{ id: "synthetic", access: "overwrite", length: short.children.length, index: 1 }], "--array").first
 abort bad.inspect unless bad.fetch("failed") == ["extends"]
 puts "Checked four Steep send layouts, two other AST node kinds, and one short synthetic send."
+
+# Observe what the recursive synthesize call receives after node.updated.
+Dir.mktmpdir("steep-send") do |dir|
+  Dir.chdir(dir) do
+    Dir.mkdir("sig")
+    File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'demo.rb'\nend\n")
+    File.write("demo.rb", <<~RUBY)
+      class Demo
+        attr_accessor :level
+        def fill
+          self.level ||= 7
+        end
+        def fill_at(values)
+          values[0] ||= 7
+        end
+      end
+    RUBY
+    File.write("sig/demo.rbs", <<~RBS)
+      class Demo
+        attr_accessor level: Integer?
+        def fill: () -> Integer
+        def fill_at: (Array[Integer?]) -> Integer
+      end
+    RBS
+    File.write("observe.rb", <<~'RUBY')
+      require "json"
+      require "steep"
+      TracePoint.new(:call) do |event|
+        next unless event.defined_class == Steep::TypeConstruction && event.method_id == :synthesize
+        node = event.binding.local_variable_get(:node)
+        next unless node.type == :send && %i[level= []=].include?(node.children[1])
+        receiver, name, *args = node.children
+        row = [receiver.type, name, args.map { _1.children.fetch(0) }]
+        File.open("observed.jsonl", "a") { _1.puts(JSON.generate(row)) }
+      end.enable
+    RUBY
+    preload = [ENV["RUBYOPT"], "-rbundler/setup", "-r./observe.rb"].compact.join(" ")
+    output, status = Open3.capture2e({ "RUBYOPT" => preload },
+                                    Gem.ruby, Gem.bin_path("steep", "steep"), "check", "-j1")
+    abort output unless status.success?
+    observed = File.readlines("observed.jsonl").map { JSON.parse(_1) }
+    expected = [["self", "level=", [7]], ["lvar", "[]=", [0, 7]]]
+    abort observed.inspect unless observed.uniq.sort == expected.sort
+  end
+end
+puts "Steep synthesized the expected setter calls with the original receiver and arguments."
