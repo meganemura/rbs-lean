@@ -1,0 +1,9 @@
+name = "rbs-lean"
+defaultTargets = ["Rbs", "rbs-check"]
+
+[[lean_lib]]
+name = "Rbs"
+
+[[lean_exe]]
+name = "rbs-check"
+root = "Main"
