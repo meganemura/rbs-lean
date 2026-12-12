@@ -800,3 +800,23 @@ but chose a declaration type that rejected the symbol. A separate
 control passed a string to the constructor and read back that string.
 The model relies on the declared layout and conforming instances.
 Next compare a coordinated type parameter reorder with a partial edit.
+
+## Thirty-eighth review • 2026-12-12
+
+[ReaderSwap](GENERIC_READERS.md#reordering-the-two-type-parameters)
+checks a simultaneous reversal of two formals and each child's actual
+arguments. The CLI passed 108 permutations and eleven invalid inputs.
+Eleven signature snapshots yielded 132 checks of owner and instantiated
+return type against RBS::DefinitionBuilder. The installed RBS 4.2.0
+signatures were unchanged.
+
+Swapping all six pairs preserved the twelve reader results. Each
+individual omission changed both results for the skipped child.
+In the equal-argument control the complete and incomplete edits produced
+byte-identical files. The concrete result types were preserved either
+way. Only the recorded swap works for all possible arguments.
+
+The generator supplies the argument origins. The same output cannot
+authenticate an edit history. A verifier taking actual before and after
+files should expose ambiguous histories while still checking the
+concrete property.

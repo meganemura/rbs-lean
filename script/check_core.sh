@@ -26,3 +26,4 @@ ruby test/piecewise_cli.rb
 ruby test/guarded_price_cli.rb
 ruby test/price_lookup_cli.rb
 ruby test/generic_reader_cli.rb
+ruby test/reader_swap_cli.rb

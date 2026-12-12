@@ -9,27 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The six subclasses of RBS 4.2.0 SingleEntry share
-both inherited readers. The actual types depend on the slot declaring
-each variable. Picking the wrong slot kept the same implementation owner
-and changed the result type.
+**What changed.** Reordering the two formals and all six subclasses
+preserved both inherited readers in the real RBS files. When the two
+actual arguments are the same, the output bytes do not determine which
+operation occurred.
 
-**Next action.** Reorder `SingleEntry[N, D]` to `SingleEntry[D, N]` in
-a temporary copy of the gem signatures. Swap the two actual arguments
-of every direct subclass, then deliberately miss one update.
+**Next action.** Recheck an actual pair of signature files. For each
+child determine the possible argument orders consistent with those files.
+Bind a replayable Lean proof to the concrete reader comparison. Separate
+any stronger assertion that depends on a supplied edit record.
 
-**Claim and risk.** A simultaneous reorder preserves the mapping from
-each formal to its actual argument. Checking only the superclass or
-only the arity can miss a stale subclass. The property is limited to
-lookup and type substitution for the selected inherited readers.
+**Claim and risk.** Concrete lookup and substitution can be compared
+from parsed signatures. A file comparison cannot identify an operational
+history when multiple orders give the same result. The checker must
+avoid claiming that an arbitrary operation is safe for all future inputs.
 
-**Exit test.** Prove the preservation condition for the reordered
-layout. Compare original, coordinated and partially updated signatures
-with RBS::DefinitionBuilder. Require the incomplete edit to identify
-the affected receiver and reader. Leave the installed gem unchanged.
+**Exit test.** Recheck the coordinated edit, an omitted child and the
+equal-argument pair. Require an explicit ambiguous case. Reject stale
+proofs, unexpected changes and contradictory origin records. Keep the
+proof scope to the inherited readers and the accepted two-slot rewrite.
 
-**Then decide.** Evaluate which other uses of the type arguments fall
-outside the checked reader inventory and whether to extend coverage.
+**Then decide.** Review which source facts still rely on trusted
+extraction before extending the supported edits.
 
 ## Parallel experiment on mutable tuples
 

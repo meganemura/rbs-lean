@@ -1014,6 +1014,13 @@ and `decl` against RBS::DefinitionBuilder and CRuby.
 BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_entry.rb
 ```
 
+[Reordering the parameters](GENERIC_READERS.md#reordering-the-two-type-parameters)
+requires updating the six subclasses. Skipping one changes both its
+reader types. In a separate control with two identical arguments, both
+edit histories produce the same bytes. [Lean](Rbs/ReaderSwap.lean)
+distinguishes preserving these concrete types from preserving every
+possible pair under the recorded operation.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

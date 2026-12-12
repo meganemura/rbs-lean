@@ -92,3 +92,85 @@ ways a correct substitution can be applied to the wrong inputs.
   Global declaration type. The observed symbol fails that type.
 * Constructing a GlobalEntry with a string as its name succeeds in CRuby.
   Its reader returns that string, and the value fails the Symbol check.
+
+## Reordering the two type parameters
+
+Change `SingleEntry[N, D]` to `SingleEntry[D, N]`. Keep each reader's
+variable fixed. The coordinated edit also exchanges the two actual
+arguments in each subclass declaration. For example, GlobalEntry
+changes from `SingleEntry[Symbol, AST::Declarations::Global]` to
+`SingleEntry[AST::Declarations::Global, Symbol]`.
+
+The [driver](script/reader_swap.rb) uses the gem's original RBS source
+and declaration spans. It edits temporary copies and leaves the gem
+unchanged. Give it a new directory to retain all eleven versions of
+`environment.rbs`. Omit the argument for just the JSON report.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+out=$(mktemp -d)
+bundle exec ruby script/reader_swap.rb "$out/files" > "$out/report.json"
+diff -u "$out/files/original.rbs" "$out/files/original_coordinated.rbs"
+diff -u "$out/files/original_coordinated.rbs" "$out/files/original_missed_GlobalEntry.rbs"
+cmp "$out/files/equal_control_coordinated.rbs" "$out/files/equal_control_missed_GlobalEntry.rbs"
+```
+
+Both `diff` commands show intentional changes and return 1. The final
+`cmp` succeeds. The report records hashes and the source position of
+each actual argument in each generated edit.
+
+For each version the driver loads the copied signatures and checks the
+owner and return type of each of the twelve inherited readers against
+RBS::DefinitionBuilder. Across the eleven versions this gives 132 checks.
+The six individual omissions each affect exactly the two readers of
+the skipped subclass. For example, skipping GlobalEntry makes `name`
+return the declaration type and `decl` return Symbol in the signature.
+The Ruby implementation has not changed.
+
+### What the files alone establish
+
+For these fixed two parameters and readers, the before and after
+signatures determine the concrete result types. If the two actual
+arguments differ, exchanging them and leaving them in place produce
+distinguishable outputs. This assumes those are the two possible edits.
+The files alone do not reveal the history of an arbitrary edit.
+
+The separate equal-argument control starts with a synthetic version of
+GlobalEntry using `SingleEntry[Symbol, Symbol]`. Its coordinated and
+incomplete outputs have **identical bytes**, including the same SHA-256.
+Both preserve the two concrete types. No comparison of those files
+can tell which operation was performed. The generator records each
+operation as it builds the replacement. The checker verifies that the
+record is consistent with the types. For equal arguments, both records
+are consistent, so a claim about the operation depends on trusting the
+record.
+
+| Generated edit | Concrete result types preserved | Works for every possible pair of arguments |
+| --- | --- | --- |
+| All six subclasses updated | Yes | Yes |
+| One original subclass skipped | No | No |
+| Equal-argument control, all updated | Yes | Yes |
+| Equal-argument control, GlobalEntry skipped | Yes | No |
+
+[ReaderSwap.preserves_iff](Rbs/ReaderSwap.lean) proves that keeping
+both reader results is equivalent to the new arguments being the
+reversal of the old pair. `concrete_iff` and `family_iff` allow a
+skipped child precisely when its two arguments are equal.
+`universal_iff` establishes the stronger condition for every possible
+pair, using distinct Boolean values to expose a missed swap.
+
+The `--reader-swap` JSON Lines mode takes an explicit operation.
+Origins `[1,0]` select the second argument then the first. Origins
+`[0,1]` leave both in place. The report's `changed` list comes from
+the concrete type comparison and `not_universal` lists children whose
+recorded operation fails the all-arguments property.
+
+```json
+{"id":"equal","owner":"SingleEntry","parameters":["N","D"],"reordered":["D","N"],"before":["Symbol","Symbol"],"after":["Symbol","Symbol"],"origins":[0,1]}
+```
+
+This returns `ok: true` and `universal: false`. Inconsistent origins
+or a malformed layout give an input error. The proof is limited to
+the two inherited reader substitutions under a common owner. It does
+not establish compatibility of constructors, other generic uses or
+arbitrary edits to the RBS files.

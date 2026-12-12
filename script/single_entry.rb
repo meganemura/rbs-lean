@@ -20,9 +20,9 @@ module SingleEntry
   # The default environment has class aliases but no module alias.
   CONTROL = "module SingleEntryControl = RBS\n"
 
-  def environment
+  def environment(signatures: ROOT + "sig")
     loader = RBS::EnvironmentLoader.new
-    loader.add(path: ROOT + "sig")
+    loader.add(path: signatures)
     Dir.mktmpdir do |dir|
       path = Pathname(dir) + "control.rbs"
       path.write(CONTROL)
@@ -67,13 +67,13 @@ module SingleEntry
     end.sort
   end
 
-  def requests(env, ruby: SOURCE.read)
+  def requests(env, ruby: SOURCE.read, signature: SIGNATURE)
     receivers = ruby_family(ruby)
     decls = env.class_decls.values.filter_map do |entry|
       d = entry.primary_decl
       next unless d.is_a?(RBS::AST::Declarations::Class) &&
                   (d.name.to_s == OWNER || d.super_class&.name&.to_s == OWNER)
-      unless entry.context_decls.one? && d.location.buffer.name.to_s == SIGNATURE.to_s
+      unless entry.context_decls.one? && d.location.buffer.name.to_s == signature.to_s
         raise ArgumentError, "unexpected or reopened class"
       end
       d

@@ -6,7 +6,7 @@ import Rbs.OriginEdit
 import Rbs.ArithmeticLocal
 import Rbs.GuardedReceiver
 import Rbs.PriceLookup
-import Rbs.GenericReader
+import Rbs.ReaderSwap
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -606,7 +606,26 @@ private def judgeGenericReader (id : String) (req : Json) : Except String Json :
     return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
       ("owner", toJson owner), ("index", toJson i), ("type", toJson t)]
 
+private def judgeReaderSwap (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 7 then throw "expected id, owner, parameters, reordered, before, after and origins"
+  let owner ← req.getObjValAs? String "owner"
+  let [x, y] ← req.getObjValAs? (List String) "parameters" | throw "expected two parameters"
+  let reordered ← req.getObjValAs? (List String) "reordered"
+  if x == y || reordered != [y, x] then throw "expected the two distinct formals in reverse order"
+  let [a, b] ← req.getObjValAs? (List String) "before" | throw "expected two original arguments"
+  let [c, d] ← req.getObjValAs? (List String) "after" | throw "expected two edited arguments"
+  if [owner, x, y, a, b, c, d].any String.isEmpty then throw "expected nonempty names and arguments"
+  let swapped ← match ← req.getObjValAs? (List Nat) "origins" with
+    | [0, 1] => pure false
+    | [1, 0] => pure true
+    | _ => throw "expected the two argument origins"
+  if ReaderSwap.applyEdit swapped (a, b) != (c, d) then throw "inconsistent argument origins"
+  let ok := decide ((c, d) = (a, b).swap)
+  return Json.mkObj [("id", toJson id), ("ok", toJson ok), ("universal", toJson swapped),
+    ("failed", toJson (if ok then [] else [x, y]))]
+
 private inductive Mode where
+  | readerSwap
   | genericReader
   | guardedPrice
   | piecewise
@@ -627,6 +646,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .readerSwap := mode then return ← judgeReaderSwap id req
   if let .genericReader := mode then return ← judgeGenericReader id req
   if let .guardedPrice := mode then return ← judgeGuardedPrice id req
   if let .piecewise := mode then return ← judgePiecewise id req
@@ -697,6 +717,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--reader-swap"] => some Mode.readerSwap
     | ["--generic-reader"] => some Mode.genericReader
     | ["--guarded-price"] => some Mode.guardedPrice
     | ["--piecewise"] => some Mode.piecewise
@@ -716,7 +737,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

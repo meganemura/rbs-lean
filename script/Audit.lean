@@ -64,6 +64,8 @@ run_cmd do
                  ``Rbs.Origins.positions_iff, ``Rbs.Origins.unbound_iff,
                  ``Rbs.GuardedPrice.witness_valid, ``Rbs.GuardedPrice.witness_none_iff,
                  ``Rbs.GuardedPrice.dispatch_safe,
+                 ``Rbs.ReaderSwap.preserves_iff, ``Rbs.ReaderSwap.concrete_iff,
+                 ``Rbs.ReaderSwap.universal_iff, ``Rbs.ReaderSwap.family_iff,
                  ``Rbs.GenericReader.instantiate_iff, ``Rbs.GenericReader.exists_iff, ``Rbs.GenericReader.interpret,
                  ``Rbs.PriceLookup.compile_valid, ``Rbs.PriceLookup.lookup_iff, ``Rbs.PriceLookup.routes_iff,
                  ``Rbs.PriceLookup.candidates_iff, ``Rbs.PriceLookup.covered,

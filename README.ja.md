@@ -881,6 +881,12 @@ nil を返します。[Lean](Rbs/GuardedCopies.lean) は代入を辿って
 BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_entry.rb
 ```
 
+[型パラメータの順序を入れ替える実験](GENERIC_READERS.md#reordering-the-two-type-parameters)
+では、子クラスを一つ更新し忘れると、そのクラスだけで 2 件の返り値型が変わりました。
+二つの型引数が同じ対照例では、更新しても省略しても結果はバイト単位で一致します。
+[Lean](Rbs/ReaderSwap.lean) では、今回の型が保たれる条件と、記録された編集が
+任意の型引数に対して型を保つ条件を分けて証明しました。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。
