@@ -355,3 +355,15 @@ end
 abort results.inspect unless results == [[[], [nil, true, true]]] * 2 &&
                              keys.size == 8 && keys.all? { _1.frozen? && _1.equal?(keys.first) }
 puts "Verified shared frozen identity through zero, skipped, and repeated block calls."
+
+reflective_class = Class.new(Array) do
+  def map(&callback)
+    super { callback.binding.local_variable_defined?(:key) }
+  end
+end
+reflected = [block_original, block_inlined].map do |source|
+  sample = Module.new.module_eval(source + "\nSample", __FILE__)
+  sample.new.compare_all(reflective_class.new([nil]))
+end
+abort reflected.inspect unless reflected == [[true], [false]]
+puts "A map implementation inspecting the block binding can observe removal of the captured local."

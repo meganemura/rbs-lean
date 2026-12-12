@@ -332,6 +332,10 @@ and two calls on present receivers. In the present cases all observed
 arguments stay identical by `equal?`. The matcher rejects block-local
 shadowing and changes to the surrounding `map`.
 
-Next check the boundary where the called method can inspect block
-metadata or the closure's locals, before extending the supported
-callers.
+The reflection control uses an Array subclass whose `map` reads the
+block's binding. It returns `[true]` when the block can see the original
+`key` local and `[false]` after inlining. An `Array` signature by
+itself does not establish the proof's premise about how `map` uses
+the block. Next look for call-site evidence that excludes closure
+inspection without requiring an assumption about every array in
+the process.
