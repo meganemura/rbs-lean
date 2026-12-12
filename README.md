@@ -873,6 +873,37 @@ copies precede the optional integer binding. The same origin check
 supports [tuple forwarding](TUPLES.md). Mutating a referenced object
 requires a separate analysis.
 
+### Would inlining a saved receiver change the call?
+
+```sh
+bundle exec ruby script/nested_call.rb --edit test/method/nested/aliases.rb test/method/nested/inlined.rb test/method/nested/aliases.rbs
+```
+
+This compares the outer and inner receivers in Ruby evaluation order.
+The example returns `changed` and exit code 1. Its witness changes
+`[1,0]` to `[2,0]`. The outer call would use the third argument
+instead of the second. The difference disappears on a run that passes
+the same object twice. The [edit test](READER_DEMO.md#inlining-a-saved-receiver)
+also checks equal types with distinct objects.
+
+`preserved` (exit 0) means every assignment of initial references
+gives the same receiver list. Both sides must resolve. The two
+nested reports retain the independent static checks. Even a pair
+of accepted calls can have different origins. The adapter requires
+the same client, parameter names, message names, decimal value and
+expression kind. Unsupported input exits 2.
+
+JSONL `--origin-edit` takes `id`, `parameters`, and two objects
+`before` and `after` containing `copies` and `reads` as above.
+Success includes `positions`. A change reports `failed: ["positions"]`
+with both lists in `witness`. An unbound read on either side reports
+`failed: ["unbound"]` and the Ruby adapter treats the input as unsupported.
+[OriginEdit.preserved_iff](Rbs/OriginEdit.lean) proves the universal
+comparison. `changed_iff` validates the distinct-position witness and
+`shared_inputs` characterizes exactly which assignments hide it.
+Only the ordered local reads are compared. The proof does not compare
+effects, method bodies or all intermediate local values.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

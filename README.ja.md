@@ -750,6 +750,29 @@ JSONL の `--origins` に重複のない引数名、`[代入先, 代入元]` の
 整数の代入の前には、分岐のないローカル変数のコピーだけを許します。
 [タプルの転送](TUPLES.md)にもこの検査を使います。オブジェクト自体への変更は別途検証が必要です。
 
+### 保存したレシーバーの展開で呼び出し先は変わるか
+
+```sh
+bundle exec ruby script/nested_call.rb --edit test/method/nested/aliases.rb test/method/nested/inlined.rb test/method/nested/aliases.rbs
+```
+
+外側と内側のレシーバーを Ruby の評価順に比べます。
+この例では `changed`、終了コード 1 となり、反例は `[1,0]` から `[2,0]` への変化です。
+外側の呼び出し先が第 2 引数から第 3 引数へ移ります。
+両方に同一オブジェクトを渡すと差が隠れます。
+[編集テスト](READER_DEMO.md#inlining-a-saved-receiver)では同じ型の別オブジェクトも使います。
+
+`preserved`（終了コード 0）は、両側で参照先が確定し、任意の初期値でレシーバーの列が一致することを表します。
+個別の型検査結果は `before` と `after` に残ります。両方とも型が通っても、参照先は変わることがあります。
+対象メソッド、引数名、呼び出すメソッド名、整数値、引数式の種類が同じ場合に限り、対象外の入力は終了コード 2 とします。
+
+JSONL の `--origin-edit` には `id`、`parameters`、`before`、`after` を渡し、後の 2 つに上記の `copies` と `reads` を指定します。
+成功すると `positions` を返します。差があれば `failed: ["positions"]` と `witness` に編集前後の位置列が入ります。
+どちらかで未定義の変数を読むと `failed: ["unbound"]` を返し、Ruby 側では対象外とします。
+[OriginEdit.preserved_iff](Rbs/OriginEdit.lean) は全初期値についての同値性を証明し、
+`changed_iff` は位置を区別した反例を、`shared_inputs` はその差が隠れる初期値の条件を検証します。
+比較対象は順序付きの読み取りです。副作用、メソッド本体、途中のすべてのローカル変数の値は比較しません。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

@@ -566,3 +566,25 @@ A matching type can conceal a different receiver. Compare the position
 lists across a proposed edit next. The proof assumes the local-copy
 program accurately represents the Ruby source. It says nothing about
 the contents of a referenced object after a mutation.
+
+## Twenty-seventh review • 2026-12-12
+
+The origin edit check compares ordered reads after two local-copy
+prefixes. It requires resolution on both sides. In Lean, assigning
+distinct position labels to the initial arguments gives a witness
+whenever the position lists differ. On the saved-receiver fixture
+the executions agree exactly when the second and third arguments
+agree. The reference evaluator matched 5,184 program pairs and the
+CLI recovered from five malformed requests.
+
+The proposed inlines were checked with both Steep and Scarp and
+compared on seven pairs of CRuby executions. Both equal-typed receivers
+passed the static checks, yet distinct objects exposed the changed
+target. The actual editing command wrote the direct inline and refused
+three edits with an intervening assignment. This also excluded
+`sink = sink`, which preserves both references. The pinned integration
+checkout and the current local checkout gave the same four outcomes.
+
+Keep the proof scoped to the ordered reads. A positional argument and
+a keyword can carry the same object but bind different parameters.
+Check the receiving slots and default selection next.

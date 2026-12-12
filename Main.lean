@@ -2,7 +2,7 @@ import Rbs.Alignment
 import Rbs.Tuple
 import Rbs.EnumCall
 import Rbs.StaticEdit
-import Rbs.Origins
+import Rbs.OriginEdit
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -232,17 +232,38 @@ private def judgeTuple (id : String) (req : Json) : Except String Json := do
     let w := Json.mkObj [("before", toJson (xs.map encodeValue)), ("index", toJson i), ("value", encodeValue v)]
     return result id false ["write"] (some w)
 
-private def judgeOrigins (id : String) (req : Json) : Except String Json := do
-  if (← req.getObj?).size != 4 then throw "expected id, parameters, copies and reads"
-  let ps ← req.getObjValAs? (List String) "parameters"
+private def readCopies (req : Json) : Except String OriginEdit.Program := do
   let reads ← req.getObjValAs? (List String) "reads"
-  unless ps.Nodup do throw "duplicate parameter"
   let pairs ← req.getObjValAs? (List (List String)) "copies"
   let copies ← pairs.mapM fun p => do
     let [dst, src] := p | throw "expected a destination and a source"
     pure (dst, src)
-  if (ps ++ reads ++ pairs.flatten).any String.isEmpty then throw "expected nonempty names"
-  match Origins.positions ps copies reads with
+  if (reads ++ pairs.flatten).any String.isEmpty then throw "expected nonempty names"
+  return ⟨copies, reads⟩
+
+private def readSide (req : Json) (key : String) : Except String OriginEdit.Program := do
+  let side ← req.getObjVal? key
+  if (← side.getObj?).size != 2 then throw "expected copies and reads"
+  readCopies side
+
+private def judgeOrigins (id : String) (req : Json) (edit : Bool) : Except String Json := do
+  if (← req.getObj?).size != 4 then throw "expected id, parameters and two origin fields"
+  let ps ← req.getObjValAs? (List String) "parameters"
+  unless ps.Nodup do throw "duplicate parameter"
+  if ps.any String.isEmpty then throw "expected nonempty names"
+  if edit then
+    let a ← readSide req "before"
+    let b ← readSide req "after"
+    match OriginEdit.check ps a b with
+    | .unbound => return result id false ["unbound"] none
+    | .preserved xs =>
+      return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
+        ("positions", toJson (xs.map Fin.val))]
+    | .changed xs ys =>
+      let witness := Json.mkObj [("before", toJson (xs.map Fin.val)), ("after", toJson (ys.map Fin.val))]
+      return result id false ["positions"] (some witness)
+  let p ← readCopies req
+  match Origins.positions ps p.copies p.reads with
   | none => return result id false ["unbound"] none
   | some indices =>
     return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
@@ -250,6 +271,7 @@ private def judgeOrigins (id : String) (req : Json) : Except String Json := do
 
 private inductive Mode where
   | origins
+  | originEdit
   | tuple
   | record
   | scalar
@@ -260,7 +282,8 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
-  if let .origins := mode then return ← judgeOrigins id req
+  if let .origins := mode then return ← judgeOrigins id req false
+  if let .originEdit := mode then return ← judgeOrigins id req true
   if let .tuple := mode then return ← judgeTuple id req
   if let .staticCall := mode then return ← judgeStaticCall id req false
   if let .staticEdit := mode then return ← judgeStaticCall id req true
@@ -322,6 +345,7 @@ def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
     | ["--origins"] => some Mode.origins
+    | ["--origin-edit"] => some Mode.originEdit
     | ["--tuple"] => some Mode.tuple
     | ["--scalar"] => some Mode.scalar
     | ["--observe"] => some Mode.observe
@@ -331,7 +355,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--origins | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

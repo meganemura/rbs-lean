@@ -49,6 +49,8 @@ run_cmd do
                  ``Rbs.Tuple.shared_iff, ``Rbs.Tuple.change_none_iff, ``Rbs.Tuple.change_valid,
                  ``Rbs.Origins.initial_at, ``Rbs.Origins.run_map, ``Rbs.Origins.execute_map,
                  ``Rbs.Origins.positions_iff, ``Rbs.Origins.unbound_iff,
+                 ``Rbs.OriginEdit.preserved_iff, ``Rbs.OriginEdit.changed_iff,
+                 ``Rbs.OriginEdit.unbound_iff, ``Rbs.OriginEdit.shared_inputs,
                  ``Rbs.StaticCall.choose_iff, ``Rbs.StaticCall.choose_none_iff,
                  ``Rbs.StaticCall.selected_at, ``Rbs.StaticCall.literal_selection,
                  ``Rbs.StaticCall.no_match_iff, ``Rbs.StaticCall.accepted_iff,

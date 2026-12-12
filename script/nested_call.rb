@@ -135,12 +135,44 @@ module NestedCall
     report.merge(source_sha256: Digest::SHA256.hexdigest(source), client: "#{owner}##{method}",
                  parameters: params, copies:, producer:, sink: sink.merge(parameter_span: type_span(type)), input:)
   end
+
+  # Only local reference flow may change. Keep the message names, argument
+  # expression kind and decimal value fixed, even for an isolated local.
+  def shape(source, report)
+    input = report.fetch(:input)
+    first, last = input.fetch(:literal_span)
+    messages = report.values_at(:sink, :producer).map { _1.fetch(:selector).split("#").last }
+    [report.fetch(:client), report.fetch(:parameters), messages, input.fetch(:origin), source[first...last]]
+  end
+
+  def program(report)
+    { copies: report.fetch(:copies), reads: report.values_at(:sink, :producer).map { _1.fetch(:receiver) } }
+  end
+
+  def edit(original, proposed, signature)
+    before = check(original, signature)
+    after = check(proposed, signature)
+    unless shape(original, before) == shape(proposed, after)
+      raise ArgumentError, "expected unchanged parameters, messages and integer argument"
+    end
+    request = { id: "receivers", parameters: before.fetch(:parameters),
+                before: program(before), after: program(after) }
+    row = oracle([request], "--origin-edit").first
+    raise ArgumentError, "unbound local variable" if row.fetch("failed") == ["unbound"]
+    { scope: "ordered_receiver_origins", status: row.fetch("ok") ? "preserved" : "changed",
+      check: row.except("id"), before:, after: }
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby script/nested_call.rb SOURCE.rb SIGNATURE.rbs" unless ARGV.size == 2
+  edit = ARGV.shift if ARGV.first == "--edit"
+  unless ARGV.size == (edit ? 3 : 2)
+    abort "Usage: ruby script/nested_call.rb SOURCE.rb SIGNATURE.rbs\n" \
+          "       ruby script/nested_call.rb --edit ORIGINAL.rb PROPOSED.rb SIGNATURE.rbs"
+  end
   begin
-    report = NestedCall.check(*ARGV.map { File.binread(_1).force_encoding("UTF-8") })
+    files = ARGV.map { File.binread(_1).force_encoding("UTF-8") }
+    report = edit ? NestedCall.edit(*files) : NestedCall.check(*files)
     puts JSON.generate(report)
     exit(report.fetch(:check).fetch("ok") ? 0 : 1)
   rescue SystemCallError, RBS::ParsingError, JSON::ParserError, KeyError, TypeError, ArgumentError => e

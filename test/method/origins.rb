@@ -95,3 +95,51 @@ end
   "saved = sink\n    missing = missing", "saved, sink = sink, other"
 ].each { reject(_1) }
 puts "Origins: 4 predictions matched Steep and Scarp, 6 CRuby identity checks, two copied receivers and 8 rejections."
+
+# Replay only fixed programs on the same arguments. A shared reference can
+# hide a stale inline that is visible with two distinct sinks of one class.
+def client(source)
+  scope = Module.new
+  scope.module_eval(source)
+  scope::Client.new
+end
+
+inlined = File.read(File.join(__dir__, "nested/inlined.rb"))
+same = SIG.sub("::Other", "::Sink")
+[
+  [BASE, inlined, SIG, true, false],
+  [BASE, inlined, same, true, true],
+  [BASE.sub("    sink = other\n", ""), inlined.sub("    sink = other\n", ""), same, false, true],
+  [BASE.sub("sink = other", "sink = sink"), inlined.sub("sink = other", "sink = sink"), same, false, true]
+].each do |original, proposed, signature, changed, fits|
+  edit = NestedCall.edit(original, proposed, signature)
+  expected = if changed
+               { "ok" => false, "failed" => ["positions"], "witness" => { "before" => [1, 0], "after" => [2, 0] } }
+             else
+               { "ok" => true, "failed" => [], "positions" => [1, 0] }
+             end
+  abort edit.inspect unless edit.fetch(:check) == expected && edit.dig(:before, :check, "ok") &&
+                            edit.dig(:after, :check, "ok") == fits
+  compare(proposed, signature, fits ? [] : [["client.rb", 4, "Ruby::ArgumentTypeMismatch"]])
+  first = Sink.new
+  [signature == SIG ? Other.new : Sink.new, first].each do |other|
+    args = [Choice.new, first, other]
+    previous = client(original).consume(*args)
+    current = client(proposed).consume(*args)
+    abort "unexpected receiver" unless previous.equal?(first) && current.equal?(changed ? other : first)
+    break if signature == SIG
+  end
+end
+
+def reject_edit(source, signature = SIG)
+  NestedCall.edit(BASE, source, signature)
+  abort "accepted a changed call shape"
+rescue ArgumentError
+  nil
+end
+reject_edit(inlined.sub("pick(1)", "pick(2)"))
+reject_edit(inlined.sub("choice, sink, other", "choice, other, sink"))
+reject_edit(inlined.sub("sink.accept", "sink.send_value"),
+            SIG.sub("def accept: (Integer)", "def send_value: (Integer)"))
+reject_edit(inlined.sub("sink.accept", "x = 1\n    sink.accept").sub("pick(1)", "pick(x)"))
+puts "Origin edits: 4 proposed inlines checked by Steep and Scarp, 7 CRuby pairs and 4 rejected shape changes."

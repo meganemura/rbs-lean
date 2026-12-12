@@ -34,6 +34,30 @@ two initial arguments coincide.
 only after fixing the call structure and evaluation order under test.
 Defer general effects and object mutation in this comparison.
 
+### Decision after the receiver comparison
+
+**What changed.** A changed reference is observable on distinct
+arguments even when both calls typecheck. The editor wrote the
+direct inline and refused all three cases with a reassignment.
+One refusal had equal receiver origins. See the twenty-seventh review.
+
+**Next action.** Check the binding of one positional argument and
+one named keyword in a method with optional parameters. Relate Ruby
+call syntax to actual RBS parameter slots.
+
+**Claim and risk.** The same value reaching a different slot can
+trigger a different default. Equal types or testing only with the
+default value can hide the change. Omission must remain distinct
+from an explicit value. Exclude splats and arbitrary defaults.
+
+**Exit test.** Compare a keyword shorthand, an explicit keyword
+and a positional call against a fixed signature. Verify the slot
+and omission evidence independently with CRuby. Include one case
+where both static checks pass and the delivered argument differs.
+
+**Then decide.** Align observations with the editing experiment.
+Defer multiple keywords, splats and default expressions with effects.
+
 ## Parallel experiment on mutable tuples
 
 [The fixed-length checker](TUPLES.md) separates reading snapshots from

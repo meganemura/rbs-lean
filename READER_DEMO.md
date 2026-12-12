@@ -244,3 +244,24 @@ Each rollback records one new argument mismatch and one new error
 call. The test verifies the final bytes against the expected version.
 These predictions cover the static argument check in this fixture.
 They do not establish that arbitrary edits preserve runtime effects.
+
+### Inlining a saved receiver
+
+The [same integration test](test/method/nested_edits.rb) now issues four
+more `inline-local` requests. The local `saved` holds the original
+`sink`. Inlining replaces `saved.accept(...)` with `sink.accept(...)`.
+The model compares the ordered receiver reads in the original and
+proposed sources, even if the CLI later refuses the edit.
+
+| Between the copy and the call | New call typechecks | Same receivers for all inputs | CLI |
+| --- | --- | --- | --- |
+| Nothing | Yes | Yes | Written |
+| `sink = other`, same sink type | Yes | No | Refused |
+| `sink = other`, different sink types | No | No | Refused |
+| `sink = sink` | Yes | Yes | Refused |
+
+The three refusals happened before rewriting. Each reported intervening
+code. This is a conservative guard in the last case. In the two middle
+cases giving each argument a distinct object exposes the change. With
+the same sink type, passing one object twice makes the two programs
+agree on that input. The tests run only these fixed clients in CRuby.
