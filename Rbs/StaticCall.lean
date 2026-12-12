@@ -103,4 +103,29 @@ theorem rejected_witness {m : Contract} {arg p : Domain} {idx : Nat} {row : Row}
       obtain ⟨y, same, admitted, _, rejected⟩ := Reader.consumer_witness eq mem
       exact ⟨c, y, (choose_iff _ _ _ _).mp selected, same, admitted, rejected⟩
 
+/-- Widening the supplied argument can lose a match but never selects
+    an earlier clause. The result domain need not be preserved. -/
+theorem widening_order {m : Contract} {a b : Domain} {c d : Overload} {i j : Nat}
+    (widened : ∀ v, Reader.Accepts a v → Reader.Accepts b v)
+    (narrow : choose m a = some (c, i)) (broad : choose m b = some (d, j)) :
+    i ≤ j := by
+  obtain ⟨_, k, hk, atK, earlier⟩ := List.find?_eq_some_iff_getElem.mp narrow
+  obtain ⟨covers, l, hl, atL, _⟩ := List.find?_eq_some_iff_getElem.mp broad
+  have ki : k = i := by simpa [List.getElem_zipIdx] using congrArg Prod.snd atK
+  have lj : l = j := by simpa [List.getElem_zipIdx] using congrArg Prod.snd atL
+  rw [← ki, ← lj]
+  apply Nat.le_of_not_gt
+  intro lt
+  have skipped := earlier l lt
+  rw [atL] at skipped
+  have fits := (Reader.inclusion_iff _ _).mp covers
+  have accepted := (Reader.inclusion_iff a d.argument).mpr (fun v h => fits v (widened v h))
+  simp [accepted] at skipped
+
+theorem no_match_widened {m : Contract} {a b : Domain}
+    (widened : ∀ v, Reader.Accepts a v → Reader.Accepts b v)
+    (noneAtA : choose m a = none) : choose m b = none :=
+  (choose_none_iff _ _).mpr fun c mem covers =>
+    (choose_none_iff _ _).mp noneAtA c mem (fun v h => covers v (widened v h))
+
 end Rbs.StaticCall

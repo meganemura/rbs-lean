@@ -161,19 +161,47 @@ Steep selects `Integer`. The method and its declarations have not changed.
 | Calls `bit_length` after `pick(key)` | Inline the local | The new String result lacks `bit_length`. The CLI restores the file. |
 | Returns `String \| Integer` without another call | Either edit | The CLI writes the proposed source. |
 
-Before invoking the CLI, the experiment supplies the two argument types
-by hand, `1` for the literal and `Integer` for the local. It supplies
-the consumer requirement separately. The constrained examples use
-String for the receiver of `upcase` or Integer for `bit_length`.
-The other two use the declared union return type. For each original and
-proposed call, [the adapter](script/static_call.rb) parses the same RBS
-file the refactoring CLI will see. Its SHA-256 must match the fixture
-bytes. The test verifies the selected index, compares the proposed
-call's verdict with the actual write or rollback, and checks the RBS
-file is unchanged. Both original calls are tested in both contexts.
-These predictions are conditional on the supplied types. A matching
-digest ties the inputs together without verifying how the types were
-inferred.
+Before invoking the CLI, [the fixture adapter](test/method/choice_input.rb)
+obtains argument evidence independently of the target declaration.
+
+* For the literal, Prism supplies the integer from the syntax.
+* For the local, the adapter retains the source prefix through
+  `key = 1` and replaces the call and its suffix with `nil`. A temporary
+  signature declares Choice without a pick method and leaves the
+  enclosing result untyped. Tydy::SteepCalls reads the local environment
+  just before that nil expression. It reports `::Integer`.
+
+Only the two simple client shapes are supported. Extra calls, rebinding
+and stale source hashes fail the test. The consumer requirement remains
+explicit. The constrained examples use String for the receiver of
+`upcase` or Integer for `bit_length`. The other two use the declared
+union return type.
+
+For each original and proposed call, [the adapter](script/static_call.rb)
+parses the same RBS file the refactoring CLI will see. Its SHA-256 must
+match the fixture bytes. The test verifies the selected index, compares
+the proposed call's verdict with the actual write or rollback, and
+checks the RBS file is unchanged.
+
+### Why inspect the local in isolation?
+
+The experiment fixes each Ruby source and varies only the declaration.
+It predicts from the independent input before inspecting the actual
+argument and call nodes with Tydy::SteepCalls. It logs both digests,
+zero-based half-open character spans and the two observed types.
+
+| Expression | Input to Lean | Order | Observed argument | Observed call |
+| --- | --- | --- | --- | --- |
+| `pick(1)` | 1 | literal first | 1 | String |
+| `pick(1)` | 1 | Integer first | Integer | Integer |
+| `pick(key)` | Integer | either | Integer | Integer |
+| `pick(key)` | Integer | disjoint 1 and 2 | Integer | untyped |
+
+Using the observed argument as a prediction input would risk reusing
+information from the selection under test. In the disjoint case neither
+literal clause accepts the whole Integer type. Both orders yielded an
+unresolved call for the local. The `untyped` observation is recorded
+separately from the Lean verdict of no matching overload.
 
 For each of the four edits, the probe executes the original and proposed
 client twice, with the same two stub answers. All eight outcomes match,

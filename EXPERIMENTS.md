@@ -457,3 +457,29 @@ were rolled back. Both edits returning the union were written.
 The original and proposed clients retained all eight Ruby outcomes.
 Predicting this fixture from the chosen input types does not verify
 how an expression acquired its type. Observe that step directly next.
+
+## Twenty-third review • 2026-12-12
+
+The Ruby source was fixed while the Choice declarations were reversed.
+Steep assigned type 1 to the literal in literal-first order and Integer
+in integer-first order. Reusing this node type to select the clause
+would risk consuming the result of selection as evidence.
+
+The fixture now extracts the integer from syntax. For the local it
+checks the original prefix in isolation, replacing the call with nil
+and removing the method declaration. This yields Integer regardless
+of the declaration used later. The test records source and signature
+hashes, character spans, supplied argument and contextual observations.
+
+Eight calls across four signatures matched the predictions. The
+disjoint controls found no matching clause for the broad local.
+Seven malformed or stale examples were rejected. Both constrained
+edits rolled back, both unconstrained edits were written, and all
+eight concrete Ruby outcomes were preserved. Consumer requirements
+are still supplied explicitly. The experiment uses a small fixed
+syntax and makes no general claim about type inference.
+
+Lean proves that widening the input cannot move a successful selection
+earlier. An input with no match cannot gain one by widening. A later
+clause can change the result, raising the question of which consumer
+contracts would be affected.

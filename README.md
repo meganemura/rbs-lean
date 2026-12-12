@@ -793,11 +793,23 @@ selection. `accepted_iff` checks all permitted results of the selected
 clause. A rejected result is a model witness, with no claim the
 implementation will return it.
 
-The [local edit experiment](READER_DEMO.md#when-the-argument-moves-into-a-local)
-compares predictions for four actual refactorings. The adapter takes
-the expression type and consumer requirement as **explicit inputs**.
-The result is conditional on those inputs and the first-covering rule.
-The checker does not infer Ruby types or justify the edit itself.
+The command accepts the expression type and consumer requirement as
+explicit inputs. The [local edit experiment](READER_DEMO.md#when-the-argument-moves-into-a-local)
+supplies the argument independently of the method declaration. It
+reads integer literal syntax with Prism or examines a simple local
+in a separate environment with the call removed. The consumer
+requirement is still supplied by hand.
+
+The same literal node was typed as 1 or Integer by Steep depending
+on declaration order. Reusing its observed type as input could make
+the comparison circular. The experiment fixes the Ruby bytes across
+orders, predicts before reading the contextual types, and verifies
+source and RBS digests. All four write or rollback predictions matched
+the local edits. `StaticCall.widening_order` proves that widening the
+argument type can only keep a selected index, move it later or lose
+the match. This does not guarantee preservation of the selected result.
+The isolated environment, source extraction and Ruby type inference
+remain outside the Lean proof.
 
 ---
 

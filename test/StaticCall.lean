@@ -24,3 +24,12 @@ example : check disjoint two int = .accepted 1 := by rfl
 private def either : Rbs.Reader.Domain := ⟨false, .union one.scalar two.scalar⟩
 example : check disjoint either both = .noMatch := by rfl
 example : check [⟨int, { str with nullable := true }⟩] one str = .rejected 0 .nilValue := by rfl
+
+-- Widening can choose a later clause and can drop the call entirely.
+example : ∀ v, Rbs.Reader.Accepts one v → Rbs.Reader.Accepts int v :=
+  (Rbs.Reader.inclusion_iff one int).mp (by rfl)
+example : choose choice one = some (⟨one, str⟩, 0) := by rfl
+example : choose choice int = some (⟨int, int⟩, 1) := by rfl
+example : choose choice both = none := by rfl
+example : choose choice.reverse one = some (⟨int, int⟩, 0) := by rfl
+example : choose choice.reverse int = some (⟨int, int⟩, 0) := by rfl
