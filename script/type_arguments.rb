@@ -20,9 +20,10 @@ module TypeArguments
 
   # Parse a complete tuple, using the RBS parser's own nested argument
   # boundaries. Strip the one-character wrapper from reported offsets.
-  def slots(text)
+  def slots(text, expected_size: 2)
     tuple = RBS::Parser.parse_type("[#{text}]", require_eof: true)
-    raise "expected a pair" unless tuple.is_a?(RBS::Types::Tuple) && tuple.types.size == 2
+    raise "unexpected type argument list" unless tuple.is_a?(RBS::Types::Tuple) &&
+      (!expected_size || tuple.types.size == expected_size)
     tuple.types.map do |type|
       loc = type.location
       start = loc.start_pos - 1

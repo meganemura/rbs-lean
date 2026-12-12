@@ -307,3 +307,8 @@ call. Comparing call IDs and argument vectors separately missed
 a swap. Identical qualified alias names could expand to different
 types. Lean replayed the pairs and reported a changed call or an
 ambiguous ID.
+
+[Selector transport for an actual edit](../../TYPE_BOUNDS.md#transporting-a-call-selector-through-a-replacement)
+follows the original `map` in `RBS::Buffer#lines` using unchanged
+byte ranges. It distinguishes the retained and detached argument
+and rejects a same-spelling selector introduced by the edit.

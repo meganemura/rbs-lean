@@ -9,42 +9,42 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The replay now compares each observed call with
-its ordered type arguments after alias expansion. Swapping the
-arguments of two calls preserved the call list and the multiset
-of argument vectors. Reversing the calls while keeping those
-vectors in source order preserved the call set and the ordered
-vector list. The replay identified the changed pair in both
-cases. Steep and Scarp reported no default diagnostics in
-either comparison, and CRuby returned the same result.
+**What changed.** A single recorded replacement in the installed
+`RBS::Buffer#lines` now identifies the matching `map` selector by
+transporting its original byte interval. Reformatting the block
+preserved the explicit String when the comment stayed on the opening
+line and detached it when it moved to the closing line. Both
+checkers' default diagnostics and CRuby's results agreed across the
+edits. A multibyte insertion before the call shifted its offset and
+introduced a second `map`, which Lean rejected as a proposed match.
+The experiment left an overwritten selector outside the comparison.
 
-**Shared with tydy.** Establish call correspondence independently
-of method spelling, source order and annotation content. Identify
-the active call when a comment is shared by sibling calls. A type
-alias can resolve to the same qualified name while its expansion
-changes in the signature environment.
+**Shared with tydy.** An unchanged source interval can connect
+a call across a concrete edit. Confirm the call in each parsed
+version and compare the resolved argument pair, including absence.
+When a selector is changed by the edit, this mapping cannot
+establish correspondence.
 
-**Next action.** Select a real source edit with explicit type
-arguments. Derive the call correspondence from the edit and
-inventory call sites that are ambiguous or lack a trace. Use
-the original required argument and selector checks for affected
-calls. Require independent evidence for every edit site claimed
-by the replay.
+**Next action.** Check factory argument masking under an explicit
+outer type application and a trailing type assertion. Extend the
+observed model with the condition that permits an otherwise
+suppressed inner comment. Include both `Data.define` and
+`Struct.new`, and check block bodies independently.
 
-**Claim and risk.** The current Lean theorem covers equality of
-the lookup for unique observed keys. The fixture uses distinct
-symbol arguments to identify all calls. A real edit can remove,
-duplicate or split a call. Strings naming expanded types record
-what the checker returned in this experiment.
+**Claim and risk.** The edit theorem proves byte preservation
+for a span wholly inside an unchanged part. The experiment couples
+that span to a matching parser selector and reads the checker's
+argument trace. A matching token alone can occur under a changed
+lexical context, and the preserved type vector is one check on a
+source edit.
 
-**Exit test.** Reproduce at least one unchanged pairing and one
-changed pairing on real source, with separate checks on comment
-recognition, attachment, use and alias expansion. Give each
-changed pair or unsupported correspondence its own location.
-Keep headers, factories and heredocs as replay controls. Check
-factory argument masking when the enclosing call itself accepts
-an explicit type application or a trailing type assertion,
-where Steep can retain an otherwise suppressed interior comment.
+**Exit test.** Replay the same inner comment when the factory has
+no outer annotation, when its opening line carries a type application,
+and when its end line carries a type assertion. Classify both the
+outer call and every affected interior call. Record actual type
+arguments when Steep reaches a method instantiation and keep cases
+with incomplete trace evidence explicit. Revisit the condition
+from the factory masking proof with the resulting controls.
 
 ## Parallel experiment on mutable tuples
 

@@ -106,8 +106,7 @@ module TypeArgumentPairs
     [loc.line, loc.column]
   end
 
-  def observe(dir, text, signature, factory)
-    ids = identities(text)
+  def observe(dir, text, signature, factory, ids: identities(text))
     source = TypeArgumentHeredoc.inspect_source(text, factory, "probe.rb")
     application_type = Steep::AST::Node::TypeApplication.instance_method(:types)
     construction = Steep::TypeConstruction.instance_method(:try_method_type)
@@ -133,7 +132,7 @@ module TypeArgumentPairs
       types = event.return_value
       raise "incomplete type list" unless types.is_a?(Array)
       raise "different source" unless location.buffer.content == text
-      slots = TypeArguments.slots(location.source)
+      slots = TypeArguments.slots(location.source, expected_size: nil)
       raise "different arity" unless types.size == slots.size
       active_factory = event.binding.local_variable_get(:subtyping).factory
       resolved, expanded = types.zip(slots).map do |item, slot|

@@ -92,3 +92,4 @@ ruby -S bundle exec ruby test/method/type_argument_guard.rb
 ruby -S bundle exec ruby test/method/type_argument_header.rb
 ruby -S bundle exec ruby test/method/type_argument_heredoc.rb
 ruby -S bundle exec ruby test/method/type_argument_pairs.rb
+ruby -S bundle exec ruby test/method/type_argument_edit.rb

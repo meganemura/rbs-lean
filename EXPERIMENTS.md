@@ -1470,3 +1470,14 @@ the probe identified the active call from the checker frame.
 Both checkers kept default diagnostics unchanged and Ruby results
 agreed across the edits. The next experiment needs a correspondence
 derived from a real source edit.
+
+## Selector transport during a real source edit
+
+[The Buffer replacement replay](TYPE_BOUNDS.md#transporting-a-call-selector-through-a-replacement)
+used the unedited part of a single replacement to locate the same
+call across a block reformat. Lean verified the selector's bytes
+and the changed or preserved argument pair. A multibyte insertion
+shifted the call and introduced a decoy with the same spelling.
+The replay rejected the decoy and stopped before comparing an
+overwritten selector. CRuby kept the same outputs and range-error
+path, and both checkers reported no default diagnostics.

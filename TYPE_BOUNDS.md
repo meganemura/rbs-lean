@@ -1199,3 +1199,44 @@ bundle exec ruby test/method/type_argument_pairs.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Transporting a call selector through a replacement
+
+[The replacement probe](script/type_argument_edit.rb) reuses the
+installed `RBS::Buffer#lines` method and its signature, along with
+the prior CRuby harness. It records a contiguous replacement as a
+prefix, removed bytes, inserted bytes and suffix. Prism independently
+finds the selector on `ranges` in each version. The paired probe
+reads the attachment and the ordered argument vector in Steep.
+
+The original `map` selector ends at the start of the replacement
+that changes its block from braces to `do` and `end`. Keeping
+`#$ String` on the opening line retains the original argument.
+Putting it on the closing line detaches it. Inserting an earlier
+line with a second `map` and a multibyte comment shifts the
+original selector by the inserted byte count. The local parser
+coordinates and resolved argument are checked at the original
+call's new location. A replacement of `map` by `collect` crosses
+the selector interval and stops the correspondence check. Steep
+still reads String at that changed selector, and both checkers keep
+the same default diagnostics. CRuby reproduces its original array
+of lines, including the Unicode input, and the same range-error
+path across all variants.
+
+[EditTransport](Rbs/EditTransport.lean) proves that a transported
+span preserves its bytes. A range through the replacement is
+rejected. This checks the byte interval through one concrete
+edit. In the replay, a separate parser observation identifies
+the new interval. The replay rejects substituting the earlier
+same-spelling selector for the transported original. The paired
+comparison keeps its own statements about the ordered arguments
+at the identified call.
+
+```sh
+lake build Rbs.EditTransport
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_edit.rb
+bundle exec ruby test/method/type_argument_edit.rb
+```
+
+Use `--lean` on the probe to print the replay.
