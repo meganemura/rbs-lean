@@ -76,3 +76,4 @@ ruby -S bundle exec ruby test/method/use_map.rb
 ruby -S bundle exec ruby test/method/validate_use.rb
 ruby -S bundle exec ruby test/method/use_client.rb
 ruby -S bundle exec ruby test/method/type_bounds.rb
+ruby -S bundle exec ruby test/method/use_self_type.rb

@@ -320,3 +320,21 @@ bundle exec ruby test/method/use_client.rb
 ```
 
 Add `--lean` to the first Ruby command to print the generated examples.
+
+## Imports in module self types
+
+[The regression](test/method/use_self_type.rb) observes the argument
+in `module Kept : _HasValue[Gone]`. With `use Lib::*`, deleting
+`Lib::Gone` while keeping another child of `Lib` and the root
+`::Gone` leaves both files valid under `rbs validate`. RBS 4.2.0
+and 4.3.0 both resolve the original argument to `::Lib::Gone` and
+the edited argument to `::Gone`. The source text of the self type
+is identical. Both versions also resolve a direct self-type name
+inside its own module, as shown by `::Lib::Kept::Gone`.
+
+Five import layouts compare both endpoints and feed the observed
+argument into the existing [UseMap](Rbs/UseMap.lean) replay. An
+absolute argument and a later alias provide controls. The replay
+requires the selected declaration to exist and the selected path
+to stay the same. RBS supplies the module and its single resolved
+type argument for these fixtures.
