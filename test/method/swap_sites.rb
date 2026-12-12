@@ -41,3 +41,26 @@ original = SingleEntry::SIGNATURE.read
   end
 end
 puts "Site scan matched 128 histories across 96 distinct RBS files and rejected 22 out-of-scope changes."
+
+# RBS locations count characters. Check the actual pinned declaration
+# with one-, two-, three- and four-byte characters before both slots.
+unicode = "# Café 茶 🍀\n" + original
+left, right = ReaderSwap.layout(unicode).fetch("::RBS::Environment::GlobalEntry")
+prefix = unicode[0...left.start_pos]
+separator = unicode[left.end_pos...right.start_pos]
+tail = unicode[right.end_pos..]
+abort unless [prefix.bytesize - prefix.length, unicode[left.start_pos...left.end_pos]] == [6, "Symbol"]
+abort if unicode.byteslice(left.start_pos...left.end_pos) == left.source
+after = ReaderSwap.replace(unicode, [[left, right.source], [right, left.source]])
+expected = unicode.sub("class GlobalEntry < SingleEntry[Symbol, AST::Declarations::Global]",
+                       "class GlobalEntry < SingleEntry[AST::Declarations::Global, Symbol]")
+abort unless after == expected && after.bytesize == unicode.bytesize
+abort unless after.byteslice(0...prefix.bytesize) == prefix &&
+             after.byteslice((prefix.bytesize + right.source.bytesize)...(after.bytesize - tail.bytesize)) ==
+               separator + left.source &&
+             after.byteslice((after.bytesize - tail.bytesize)..) == tail
+request = { id: "unicode-source", before: unicode, sites: [[prefix, left.source, separator, right.source]],
+            tail:, after: }
+row = oracle([request], "--swap-sites").first
+abort row.inspect unless row.fetch("ok") && row.fetch("choices") == [[true]]
+puts "Swapped two real RBS slots after a UTF-8 prefix without changing the surrounding bytes."

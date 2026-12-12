@@ -329,3 +329,11 @@ original RBS parser still determines which spans denote type arguments
 and which child owns them. The source theorem assumes this segmentation
 and does not verify the parser. The verifier separately checks that
 the possible orders agree with those derived from the resolved types.
+
+`SwapSites.byte_split` proves that the original site's UTF-8 byte length
+still splits the replacement from the untouched suffix after a swap,
+even if the two slots use different numbers of bytes. The Ruby
+regression prepends ASCII, accented, Japanese and non-BMP characters
+to the installed RBS signature. The character range selects `Symbol`;
+using its character offsets as byte offsets selects `Entry[` instead.
+The actual slot exchange preserves the bytes outside both spans.

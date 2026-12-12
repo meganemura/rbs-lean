@@ -25,6 +25,25 @@ theorem width (s : Site) (move : Bool) :
     (emit s false).length = (emit s move).length := by
   cases move <;> simp [emit] <;> omega
 
+def utf8 (text : Text) : List UInt8 := text.flatMap String.utf8EncodeChar
+
+/-- Exchanging slots preserves the byte boundary of the entire site,
+    even when the slots have different UTF-8 widths. -/
+theorem byte_width (s : Site) (move : Bool) :
+    (utf8 (emit s false)).length = (utf8 (emit s move)).length := by
+  cases move <;> simp [utf8, emit, List.flatMap_append] <;> omega
+
+theorem byte_split (s : Site) (move : Bool) (tail : Text) :
+    let n := (utf8 (emit s false)).length
+    let bytes := utf8 (emit s move ++ tail)
+    bytes.take n = utf8 (emit s move) ∧ bytes.drop n = utf8 tail := by
+  dsimp only
+  rw [byte_width s move]
+  have bytes : utf8 (emit s move ++ tail) = utf8 (emit s move) ++ utf8 tail := by
+    simp [utf8, List.flatMap_append]
+  rw [bytes, List.take_left, List.drop_left]
+  exact ⟨rfl, rfl⟩
+
 def original (sites : List Site) (tail : Text) :=
   sites.flatMap (fun s => emit s false) ++ tail
 
