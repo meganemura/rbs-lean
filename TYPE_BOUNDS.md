@@ -402,3 +402,61 @@ bundle exec ruby test/method/bound_call.rb
 The report contains the exact calls, both bound projections and the
 observed signatures, comparisons and diagnostics. Use `--lean` to print
 the generated checks instead.
+
+## Two independent stages
+
+Take `Pair.new("a", "b") # $ Integer, String, String`. The initializer
+requires the third type to fit the second, so String fits. After generating
+`.new`, the bound refers to the first parameter. Supplying the actual type
+for that parameter gives Integer, so the call fails. If the checker compares
+String to an unresolved type variable, both versions of the signature fail.
+
+[Four workers](script/bound_stages.rb) check the same calls as above.
+Each process loads RBS 4.2.0 and Steep 2.1.0. The first switch uses
+the [root substitution experiment](script/bound_rename.rb) while
+generating the method. The second applies Steep's substitution for the
+preceding arguments to the upper bound, immediately before the explicit
+type argument comparison in `try_method_type`. A trace point changes
+that local variable in this process. Another probe observes the actual
+operands and result of `no_subtyping?`. The report includes the
+generated method type and the signature used after instantiation.
+
+| Worker | Differences from source out of 32 | Differences from generated type out of 32 | Float value errors out of 4 |
+| --- | ---: | ---: | ---: |
+| Installed | 12 | 12 | 1 |
+| Rename the root | 12 | 12 | 1 |
+| Apply the earlier arguments | 4 | 0 | 4 |
+| Both | 0 | 0 | 4 |
+
+The four differences in the third row all concern `Pair.new`.
+Two valid calls failed, and two invalid calls passed. All four Float
+controls use String in every type slot, so they cannot distinguish
+the two possible references. Every worker also retained the diagnostics
+for the two incorrect type argument counts and the missing value.
+
+[The test](test/method/bound_stages.rb) compares every diagnosis,
+substitution and instantiated signature. It checks the 144 observed
+comparisons in Lean, including the Float controls. The separate Scarp
+0.1.0 CLI with hints matched the installed worker's diagnostic codes
+and lines. The experimental changes run inside the Steep workers.
+
+[BoundStages.both_iff](Rbs/BoundStages.lean) proves that the projected
+shadowing initializer agrees with the source for all triples of reader
+domains exactly when both switches are enabled. Integer, String, String
+witnesses every other configuration. The projection uses `none` for
+an unresolved variable and requires a concrete bound for a successful
+comparison. With a supplied bound, `applied_iff` relates the comparison
+to `BoundCall.judge`. For a fixed upper bound, `fixed` proves that either
+setting of the substitution switch gives the same decision. These
+claims assume the reported slot and the two earlier domains as inputs.
+The Ruby experiments establish the observed behavior on this corpus.
+
+```sh
+lake build Rbs.BoundStages
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/bound_stages.rb
+bundle exec ruby test/method/bound_stages.rb
+```
+
+Pass `--lean` to the report script to print the replay of the observed
+comparisons.

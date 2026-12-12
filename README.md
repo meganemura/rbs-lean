@@ -1161,6 +1161,13 @@ it used `untyped` for the last parameter. A Float argument then passed
 both checkers at the default threshold. Using a fixed String bound
 caught it.
 
+[Four isolated Steep runs](TYPE_BOUNDS.md#two-independent-stages)
+separated renaming the bound variable from applying the earlier type
+arguments. Applying the arguments alone caught all four Float errors
+but still disagreed with the source signature on four of 32 calls.
+With both changes, all 32 decisions matched. Lean proves why the
+shadowing example needs both operations in the model.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

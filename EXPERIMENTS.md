@@ -1274,3 +1274,22 @@ untyped for the final parameter. An actual Float argument then passed
 the default check in all three variable-bound cases. The fixed bound
 caught the Float. Next, vary constructor generation and upper-bound
 instantiation independently in isolated workers.
+
+## Sixty-first review • 2026-12-12
+
+[Two independent switches](TYPE_BOUNDS.md#two-independent-stages)
+isolated the generated bound and its application in Steep. Changing the
+name selected by the bound alone kept 12 differences from the original
+contract in 32 applications. Applying the earlier arguments alone matched
+the generated type but disagreed with the source on four calls. Changing
+both matched every source decision. Lean proves the need for both in
+the shadowing example and replays all 144 worker comparisons.
+
+The four Float controls used identical String arguments in all three
+slots. Applying the upper bound sufficed to catch all four value errors.
+To expose capture we needed calls with different first and second types.
+An independent run of the stock Scarp CLI matched the installed worker.
+
+The earlier arguments in this matrix were all valid. When an earlier
+argument violates its own bound, Steep can replace it with untyped.
+Next compare the declared dependency with the type used during recovery.

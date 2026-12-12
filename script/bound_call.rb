@@ -140,9 +140,10 @@ module BoundCall
         row[:after] = get.call(:method_type).to_s
       end
     end
-    tracer.enable(target: method) do
+    typing = tracer.enable(target: method) do
       Steep::Services::TypeCheckService.type_check(source:, subtyping:, constant_resolver:, cursor: nil)
     end
+    yield typing if block_given?
     rows
   end
 

@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Explicit calls exposed two distinct stages. Generating
-a constructor can change which slot a bound selects. During the Steep
-check, even a direct method can compare a concrete type to a variable
-whose actual argument is already available.
+**What changed.** Applying earlier arguments to a bound matched the
+generated signature on 32 calls. Correcting the variable selected by
+the generated constructor as well matched the source on all 32.
+All preceding arguments in these comparisons satisfied their bounds.
 
-**Next action.** In isolated Ruby workers, vary two choices independently.
-Apply substitution to complete parameter roots during generation, and
-instantiate the upper bound using the earlier arguments before checking.
-Record the original and intervened operands of the actual comparison.
+**Next action.** Check a two-step dependency such as
+`[P < String, B < P] (P, B) -> B`. Vary both arguments and observe
+the earlier type supplied, the one retained during recovery and the
+one used to check the dependent argument.
 
-**Claim and risk.** Resolving an upper bound through the right slot and
-applying that slot's argument are both needed for all 32 calls to match
-the source contract. Intervening at a trace point exercises a specific
-step of the pinned checker. Keep this separate from proposing a general
-change to inference or recovery from invalid earlier arguments.
+**Claim and risk.** A concrete result after recovery can come from a
+call which violated the first bound. Separate the evidence needed to
+accept the full application from the checker's ability to continue
+checking later arguments.
 
-**Exit test.** Compare all four configurations against source and
-generated predictions. Preserve the arity controls and check whether
-the Float controls yield value diagnostics. Verify the operands reaching
-the comparison and the resulting instantiated method type.
+**Exit test.** Compare the source contract, the installed checker and
+the isolated application worker on both valid and invalid prefixes.
+Trace the two comparisons, the resulting method type, and diagnostics
+on actual values. Check in Lean when a successful later comparison
+establishes acceptance of the whole call.
 
-**Then decide.** Use the remaining mismatch or an uncovered dependency
-shape to choose the next case.
+**Then decide.** Use any discrepancy in observed return types to choose
+a downstream consumer or move on to nested bounds.
 
 ## Parallel experiment on mutable tuples
 
