@@ -264,3 +264,27 @@ A failing observation raises a more useful question than whether the
 artifacts should be widened. Can any return contract covering that value
 fit the same parameter? A negative answer would point to the condition
 required at the call boundary.
+
+## Fifteenth review • 2026-12-12
+
+For an unguarded call, can any candidate contract cover the saved
+domain and all observations while fitting the parameter? Lean proves
+the smallest candidate is the union of the saved domain and observed
+values. It proves existence over arbitrary return predicates exactly
+when the saved domain fits and the parameter accepts every observation.
+This avoids expanding a union in the executable.
+
+The live status reader still yields three nil observations. Each alone
+rules out any contract covering that value for a String parameter.
+The direct saved-domain comparison succeeds. A nullable String parameter
+admits the lower bound. An unseen string also fits String despite failing
+the saved enum. A note sampled only at a string still fails by its saved
+nullability. Narrowing or broadening the generated signature independently
+leaves those conclusions unchanged.
+
+Ten adapter batches and thirteen malformed inputs covered these cases.
+The live refactoring demo replayed the certificate and the same three
+exceptions before and after the split. A string-keyed update can reach
+the unmapped enum state via an untyped overload in the generated writer.
+A type-only fix to the reader cannot justify passing nil to String.
+The remaining question is which values actually reach the consumer.

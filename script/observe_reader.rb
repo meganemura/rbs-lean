@@ -29,6 +29,15 @@ module ObservedReader
     end
   end
 
+  # Reader.possible_iff looks directly at the saved domain and observed
+  # values. Generated RBS can differ from both and is reported separately.
+  def evidence(domains, observations)
+    saved = Reader.inclusions(facts_to_parameter: domains.values_at(:facts, :parameter)).fetch(:facts_to_parameter)
+    rejected = observations.filter_map { |row| row[:id] if row[:failed].include?("parameter") }
+    { possible: saved.fetch(:included) && rejected.empty?, facts_to_parameter: saved,
+      rejected_observation_ids: rejected }
+  end
+
   def check(reader, target, files, bytes)
     entries = decode(reader, bytes)
     static, domains = Reader.prepare(reader, target, files)
@@ -38,7 +47,7 @@ module ObservedReader
     end
     status = observations.all? { _1[:ok] } ? "observed_acceptance" : "observed_rejection"
     { status:, scope: "provided_observations_only", static:, observations_sha256: Digest::SHA256.hexdigest(bytes),
-      observations: }
+      observations:, evidence: evidence(domains, observations) }
   end
 end
 

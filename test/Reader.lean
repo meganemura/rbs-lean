@@ -1,4 +1,4 @@
-import Rbs.Reader
+import Rbs.ReaderEvidence
 
 open Rbs.Reader
 
@@ -43,3 +43,20 @@ example : rejections nullable nullable text (.scalar (.string "note")) = [] := b
 example : rejections nullable nullable text .nilValue = [.parameter] := by rfl
 example : ∃ f g p v, rejections f g p v = [] ∧ checkSpec f g p = false :=
   ⟨nullable, nullable, text, .scalar (.string "note"), rfl, rfl⟩
+
+private def unknown : Return := .scalar (.string "unmapped")
+private def observed : List Return := [.scalar (.string "live"), .nilValue, .nilValue]
+example : possible status generated text observed = false := by rfl
+example : possible status generated nullable observed = true := by rfl
+example : possible status generated text [unknown] = true := by rfl
+example : possible nullable nullable text [.scalar (.string "hello")] = false := by rfl
+example : Accepts (lowerBound status observed) .nilValue := by rfl
+example : ¬ Accepts (lowerBound status observed) unknown := by
+  rw [lowerBound_iff]
+  simp [status, Accepts, Rbs.ScalarExpr.Accepts, draft, live, observed, unknown]
+example (candidate : Return → Prop) (coversNil : candidate .nilValue) :
+    ¬ Fits candidate text :=
+  observation_blocks (f := status) (g := generated) (by decide) coversNil
+example : ¬ ∃ candidate, Covers status observed candidate ∧ Fits candidate text := by
+  rw [← possible_iff status generated]
+  decide

@@ -477,6 +477,42 @@ reader always returns a value in its declared domain.
 See the [live reader and refactoring experiment](READER_DEMO.md)
 for the Rails reproduction and a separate local refactoring proof.
 
+## Can any reader type fit the consumer?
+
+The same observation command includes an `evidence` report.
+A candidate return type must admit the saved read domain and every
+supplied observation. Can such a type fit the parameter at an
+unguarded call? For the status example the report is
+
+```json
+{
+  "possible": false,
+  "facts_to_parameter": { "included": true },
+  "rejected_observation_ids": ["new_nil", "changed", "persisted_outside_enum"]
+}
+```
+
+The saved enum alone fits String. A single nil rules out every
+candidate that includes it. This holds even if the generated signature
+changes. An unseen string outside the enum would still fit String.
+For a nullable note, `facts_to_parameter` already fails with a nil
+counterexample even when the only sample is a string.
+
+[Reader.lowerBound_iff and Reader.least_iff](Rbs/ReaderEvidence.lean)
+show that adjoining the observed values to the saved domain gives
+the least candidate. `Reader.possible_iff` proves the necessary and
+sufficient test over arbitrary predicates on returns. The adapter
+combines one direct inclusion check with the parameter failures
+already reported for observations. The original signatures, static
+comparison, observation verdict and exit codes stay unchanged.
+
+A positive result gives a lower bound on required coverage. It cannot
+rule out further runtime values. A negative result applies when the
+rejected value can reach this call. A guard could exclude that value
+or the consumer could handle it explicitly. The [live example](READER_DEMO.md)
+also shows how a string-keyed update can introduce an unmapped enum
+value through a generated overload.
+
 ---
 
 [Japanese](README.ja.md)

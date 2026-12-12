@@ -436,3 +436,34 @@ bundle exec ruby script/observe_reader.rb Order#status ProductCode#describe \
 [サンプルを Rails で再現する手順](READER_DEMO.md)では、NOT NULL の列に列挙外の文字列が保存されていると、再読込した注文でも `status` が `nil` になる例を示します。
 `tydy` による変換の前後で同じ例外が発生し、変換が振る舞いを保存しても、元からあるエラーは残ります。
 有限個の観測が通っても、すべての実行で型を満たすことは証明できません。
+
+## 引数型に収まる戻り値の型はあるか
+
+同じコマンドの `evidence` は、保存された属性情報が許す値と観測値をすべて含み、
+そのまま引数に渡せる型が存在するかを示します。
+
+```json
+{
+  "possible": false,
+  "facts_to_parameter": { "included": true },
+  "rejected_observation_ids": ["new_nil", "changed", "persisted_outside_enum"]
+}
+```
+
+`Order#status` の列挙値はすべて `String` に収まります。
+しかし、実測した `nil` を一つでも含めると、どのような戻り値の型も `String` に収まりません。
+生成された RBS の変更だけではこの問題を解消できません。
+一方、列挙外の値でも文字列なら `String` に収まります。
+`Order#note` の場合は、実測値が文字列だけでも、すでに属性情報が `nil` を許すため
+`facts_to_parameter` に反例が出ます。
+
+[Reader.lowerBound_iff と Reader.least_iff](Rbs/ReaderEvidence.lean) は、
+保存された値域に観測値を足した集合がこの条件を満たす最小の候補であることを示します。
+`Reader.possible_iff` は、戻り値についての任意の述語を候補として、
+引数型に収まる候補が存在するための必要十分条件を証明しています。
+アダプターは保存された値域から引数型への包含判定と、観測ごとの引数型の判定を組み合わせます。
+元の型、静的な比較結果、実測値の判定、終了コードはそのままです。
+
+`possible` が真でも、将来ほかの値が返る可能性は残ります。
+偽のとき、実際にその値が呼び出し箇所に届くなら、呼び出し前の条件分岐や呼び出し先での対応が必要です。
+[実行例](READER_DEMO.md)では、文字列キーでの更新を通じて列挙外の値が保存される過程も確認できます。

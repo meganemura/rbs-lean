@@ -5,10 +5,16 @@ require "open3"
 require "tmpdir"
 require "digest"
 
-def run(reader, input, code)
+def run(reader, input, code, changes = {})
   executable = File.expand_path("../../script/observe_reader.rb", __dir__)
   files = %w[facts.json order.rbs consumer.rbs].map { File.join(__dir__, _1) }
   Dir.mktmpdir do |tmp|
+    changes.each do |index, (from, to)|
+      text = File.read(files.fetch(index))
+      abort "missing fixture text" unless text.include?(from)
+      files[index] = File.join(tmp, "changed-#{index}.rbs")
+      File.write(files[index], text.sub(from, to))
+    end
     file = File.join(tmp, "observations.json")
     File.binwrite(file, input)
     out, err, status = Open3.capture3(Gem.ruby, executable, reader, "ProductCode#describe", *files, file)
@@ -27,6 +33,13 @@ def run(reader, input, code)
   end
 end
 
+def evidence(row, possible, saved, ids)
+  expected = { "possible" => possible, "facts_to_parameter" => saved, "rejected_observation_ids" => ids }
+  abort row.inspect unless row.fetch("evidence") == expected
+end
+
+fits = { "included" => true }
+rejects_nil = { "included" => false, "counterexample" => nil }
 status = "Order#status"
 fixture = File.binread(File.join(__dir__, "observations.json"))
 observed = run(status, fixture, 1)
@@ -36,6 +49,7 @@ expected = JSON.parse(fixture).fetch("observations").map do |row|
   row.merge("ok" => ok, "failed" => ok ? [] : %w[facts generated parameter])
 end
 abort observed.inspect unless observed.fetch("observations") == expected
+evidence(observed, false, fits, %w[new_nil changed persisted_outside_enum])
 
 def batch(reader, *values)
   JSON.generate(reader:, observations: values.map.with_index { |value, i| { id: "v-#{i}", value: } })
@@ -44,6 +58,7 @@ end
 # A good sample cannot override the static failure for the entire domain.
 note = "Order#note"
 good = run(note, batch(note, "hello"), 0)
+evidence(good, false, rejects_nil, [])
 abort good.inspect unless good.dig("static", "status") == "incompatible" &&
                           good.fetch("observations") == [{ "id" => "v-0", "value" => "hello", "ok" => true, "failed" => [] }]
 [
@@ -56,6 +71,19 @@ abort good.inspect unless good.dig("static", "status") == "incompatible" &&
   abort result.inspect unless row == { "id" => "v-0", "value" => value, "ok" => false, "failed" => failures }
 end
 
+# A nullable parameter admits the lower bound even though the enum
+# declarations still reject nil. Likewise for a previously unseen string.
+evidence(run(status, fixture, 1, 2 => ["(String)", "(String?)"]), true, fits, [])
+evidence(run(status, batch(status, "other", "other"), 1), true, fits, [])
+evidence(run(note, batch(note, nil), 1), false, rejects_nil, ["v-0"])
+
+# Generated RBS alone cannot create or remove a saved-domain blocker.
+narrow = run(note, batch(note, "hello"), 0, 1 => ["::String?", "::String"])
+broad = run(status, batch(status, "paid"), 0, 1 => ['"shipped")', '"shipped")?'])
+[narrow, broad].each { |row| abort row.inspect unless row.dig("static", "status") == "reader_mismatch" }
+evidence(narrow, false, rejects_nil, [])
+evidence(broad, true, fits, [])
+
 bad = [
   "null", batch(note, "wrong reader"), batch(status), fixture.sub("new_nil", "changed"),
   fixture.sub("new_nil", ""), fixture.sub('"value": null', '"other": null'),
@@ -64,4 +92,4 @@ bad = [
   *[true, false, 3.5, {}, []].map { batch(status, "paid", _1) }
 ]
 bad.each { run(status, _1, 2) }
-puts "Reader observations: 5 batches, #{bad.size} unsupported inputs."
+puts "Reader observations: 10 batches, #{bad.size} unsupported inputs."

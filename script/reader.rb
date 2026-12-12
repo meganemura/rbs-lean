@@ -141,9 +141,7 @@ module Reader
     { required: true, nullable: nullable || values.include?(nil), type: values.compact }
   end
 
-  def compare(facts, generated, consumer)
-    checks = { facts_to_reader: [facts, generated], reader_to_facts: [generated, facts],
-               reader_to_parameter: [generated, consumer] }
+  def inclusions(checks)
     requests = checks.map { |label, (a, b)| { id: label.to_s, source: a, target: b } }
     checks.keys.zip(oracle(requests)).to_h.transform_values do |row|
       result = { included: row.fetch("ok") }
@@ -166,7 +164,9 @@ module Reader
     param = parameter(consumers, owner, method)
     domains = { facts: domain(Scalars.parse(attr.fetch("reads")), attr.fetch("null")),
                 generated: domain(type), parameter: domain(param) }
-    checks = compare(domains[:facts], domains[:generated], domains[:parameter])
+    checks = inclusions(facts_to_reader: domains.values_at(:facts, :generated),
+                        reader_to_facts: domains.values_at(:generated, :facts),
+                        reader_to_parameter: domains.values_at(:generated, :parameter))
     status = if !checks[:facts_to_reader][:included] || !checks[:reader_to_facts][:included]
                "reader_mismatch"
              elsif !checks[:reader_to_parameter][:included]

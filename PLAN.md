@@ -9,30 +9,31 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The observation checker proves which of the three
-contracts reject each supplied value. All three reject nil returned
-by an enum reader, despite static agreement. A different nullable
-reader illustrates why a passing sample cannot establish compatibility.
+**What changed.** The saved enum fits String, while a single observed
+nil rules out any contract covering that return and fitting String.
+The live example reaches nil through a string-keyed update accepted
+by both static checkers. Reader annotations alone cannot fix this call.
 
-**Next action.** Derive a lower bound on a contract covering the
-saved read domain and a finite set of observations. Check whether it
-can fit the existing parameter. Keep all input contracts untouched.
+**Next action.** Compare an unguarded call with a conditional call on
+one captured return. Check the parameter only when the captured value
+is truthy. Treat skipping the call as a separate outcome. Preserve all
+original reports and avoid changing application code.
 
-**Claim and risk.** A single observation outside the parameter rules
-out every unguarded contract that both covers that observation and
-fits the parameter. A minimal domain covering the available evidence
-does not bound future returns. Some observed values may never reach
-a particular call.
+**Claim and risk.** In the modeled fragment only nil is falsey. Prove
+when a truthiness guard permits every admitted argument to fit the
+parameter. A second read can change the value. Skipping a call can
+change observable behavior. A check of arguments cannot by itself
+justify introducing the guard as a refactoring.
 
-**Exit test.** Show that nil rules out every such contract for String.
-Check a nullable parameter, repeated observations and an unseen string
-literal that still fits String. Separate a blocker inherent in the saved
-domain from a blocker supplied by an observation. Keep the earlier
-static and observed verdicts independently reproducible.
+**Exit test.** Show the guard removes the nil blocker for the status
+and note domains. Retain an incompatible integer and test 0 and the
+empty string against CRuby. Give a counterexample to reading twice.
+Recheck the previous gates and live demo.
 
-**Then decide.** If a parameter is the blocker, investigate a precisely
-specified call guard or a changed consumer before expanding the value
-language. Runtime collection and reachability stay outside the proof.
+**Then decide.** Revisit the string-keyed writer overload and the
+link between writer inputs and reader outputs. Keep reachability,
+deserialization and full Ruby execution outside the proof until their
+assumptions can be stated independently.
 
 ## Route to a usable checker
 

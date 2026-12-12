@@ -100,6 +100,7 @@ inductive Contract where
   | facts
   | generated
   | parameter
+  deriving DecidableEq
 
 def Contract.domain (f g p : Domain) : Contract → Domain
   | .facts => f

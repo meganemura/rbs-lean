@@ -84,6 +84,12 @@ Dir.mktmpdir("reader-split") do |dir|
       abort "unexpected read evidence"
     end
 
+    expected_blockers = %w[new_nil changed persisted_outside_enum]
+    unless evidence.fetch("evidence") == { "possible" => false, "facts_to_parameter" => { "included" => true },
+                                           "rejected_observation_ids" => expected_blockers }
+      abort "expected nil to block any contract covering these observations"
+    end
+
     # Execute only the trusted shop method, in separate processes for the
     # two versions. Recording the exception matters as much as the value.
     probe = <<~'CODE'
@@ -102,7 +108,7 @@ Dir.mktmpdir("reader-split") do |dir|
     end
     expected = ["paid"] + [{ "error" => "NoMethodError", "method" => "split" }] * 3
     abort "unexpected observed behavior" unless outputs == [expected, expected]
-    result[:live] = evidence.except("static").merge("before" => outputs.first, "after" => outputs.last)
+    result[:live] = evidence.except("static", "evidence").merge("before" => outputs.first, "after" => outputs.last)
   end
   puts JSON.pretty_generate(result)
 end
