@@ -20,7 +20,9 @@ run_cmd do
                  ``Rbs.Intersection.observations_iff, ``Rbs.Intersection.witness_none_iff,
                  ``Rbs.Intersection.witness_valid, ``Rbs.Intersection.witness_some_iff,
                  ``Rbs.Intersection.atom_iff, ``Rbs.Intersection.isEmpty_iff,
-                 ``Rbs.Intersection.empty_source] do
+                 ``Rbs.Intersection.empty_source, ``Rbs.Reader.accepts_iff,
+                 ``Rbs.Reader.inclusion_iff, ``Rbs.Reader.agreement_iff, ``Rbs.Reader.checkSpec_iff,
+                 ``Rbs.Reader.consumer_witness, ``Rbs.Reader.rejected_consumer] do
     let some (.thmInfo _) := env.find? claim | throwError "Missing theorem {claim}"
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless mod == `Main || (`Rbs).isPrefixOf mod do continue

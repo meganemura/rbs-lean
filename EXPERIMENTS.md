@@ -211,3 +211,32 @@ not evidence of a runtime failure.
 A recovered reader can have a similarly narrow literal domain or a
 nullable result. Prioritize real generated RBS, where the provenance
 and validity of that domain matter to refactoring clients.
+
+## Thirteenth review • 2026-12-12
+
+Can a saved read domain justify a call to a typed method? Lean checks
+the equivalence between the three inclusion decisions and the domain
+specification. A failed parameter check after exact agreement has a
+witness in both read domains. The adapter extracts a signature from each
+file, checks the saved read and records all three input digests.
+
+The core audit includes 57 reader declarations. The observation suite
+passed eight CLI comparisons and 45 unsupported inputs. Changing the
+generated enum alone lost "shipped". Changing only nullability in the
+facts exposed nil in the reverse direction. A second owner, alias or
+visibility change had to be rejected before comparison.
+
+In the complete shop snapshot, 19 of 39 persisted attributes across
+six models had supported types. All 19 agreed with generated RBS.
+Five fit the example String parameter. Fourteen failed with nil (6)
+or 0 (8). The other 20 comprised eight TimeWithZone, two Date, four
+model-specific IDs, two Money and four unknown read types.
+The small in-tree fixture keeps the relevant declarations for three
+attributes. The optional coverage script repeats the wider measurement.
+
+A separate Rails 8.1.4.1 experiment exposed a stronger limitation.
+A persisted order assigned nil returned nil for status. Even a reloaded,
+unchanged order returned nil when SQLite held a non-null value outside
+the enum. The two artifacts agree on a domain that excludes this result.
+Prioritize checking observed values against the unchanged contracts
+before adding further nominal types.

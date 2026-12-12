@@ -368,6 +368,76 @@ key. Agreement between these checkers therefore leaves the question of
 key presence open. This experiment checks the decisions at the generated
 calls only, without comparing diagnostic wording.
 
+## Compare a recovered reader with a method parameter
+
+Build with `lake build` and install the [observation bundle](#repeat-the-checker-observations).
+The local fixture keeps the relevant lines of a generated shop signature,
+three saved attributes and a consumer taking one String.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/reader.rb Order#status ProductCode#describe \
+  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs
+bundle exec ruby script/reader.rb Order#note ProductCode#describe \
+  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs
+```
+
+The enum `"pending" | "paid" | "shipped"` fits the parameter.
+The second command exits 1. A present `nil` is a possible return of
+`Order#note` and is rejected by the String parameter.
+Look for `"included":false,"counterexample":null` in `reader_to_parameter`.
+A successful inclusion omits the counterexample key.
+
+| Status | Exit | Meaning |
+| --- | --- | --- |
+| `compatible` | 0 | The read domains agree and every such value fits the parameter. |
+| `reader_mismatch` | 1 | The saved facts and generated signature differ in at least one direction. Inspect both inclusion checks first. |
+| `incompatible` | 1 | The domains agree and the consumer rejects the supplied counterexample. |
+| `unsupported` | 2 | The input could not establish the three contracts. No inclusion verdict was issued. |
+
+The adapter batches three ordinary one-field requests.
+A required field models a return, so absence is impossible.
+[Reader.checkSpec_iff](Rbs/Reader.lean) proves that the three successful
+inclusions are equivalent to equality of the two read domains and
+acceptance of every recovered return by the parameter.
+After agreement, `Reader.rejected_consumer` proves the first failure
+witness belongs to both read domains and fails the parameter check.
+
+### Assumptions of the reader adapter
+
+* The facts projection uses format 10. It selects a unique model by
+  `name` in `models`, then a unique persisted attribute by `name` in
+  `attributes`. It uses a parsed `reads` type and adds nil when `null`
+  is true. Missing recovery for the selected read is an error.
+  Duplicate JSON keys and conflicting virtual attributes are rejected.
+  The adapter does not validate unrelated metadata or write types.
+* The RBS files use flat, unique class and interface declarations.
+  The model's final include is `::Model::_Record`. A unique ordinary
+  instance method in this interface returns the reader type.
+  The consumer class directly declares one required positional argument.
+  Overloads, aliases defining the chosen name, private sections,
+  prepends, directives and nested declarations are unsupported.
+  Earlier absolute concern includes and external ancestors are trusted
+  to leave the selected contracts in effect. Unqualified String and
+  Integer denote the built-ins. The adapter assumes no external shadows.
+* Types are Integer, String, their literals, unions and nullable variants
+  with at least one scalar alternative. The checker does not infer a
+  type from `untyped`, a missing fact or a nominal application class.
+
+The JSON result records `scope: saved_read_domains_only` and SHA-256
+digests of the three input byte strings. These pin what was compared.
+Parsing, extraction, the correspondence to a call site and the accuracy
+of the facts are outside Lean's proof. Ruby and Rails are never loaded
+from the supplied project. A persisted row can still produce nil through
+an enum reader, even when its database column forbids NULL.
+
+Run `bundle exec ruby test/reader/check.rb` to repeat the CLI cases.
+For the original six-model shop layout, pass the directory containing
+`.railscan/facts.json` and `sig/railscan/` to
+`bundle exec ruby test/reader/coverage.rb SHOP_ROOT`.
+Each persisted attribute is tested against the same example parameter.
+This measures coverage of the adapter and does not assert any calls exist.
+
 ---
 
 [Japanese](README.ja.md)

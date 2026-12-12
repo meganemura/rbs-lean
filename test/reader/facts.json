@@ -1,0 +1,25 @@
+{
+  "railscan": 10,
+  "models": [
+    {
+      "name": "Order",
+      "attributes": [
+        {
+          "name": "coupon_id",
+          "null": true,
+          "reads": "::Integer"
+        },
+        {
+          "name": "status",
+          "null": false,
+          "reads": "\"pending\" | \"paid\" | \"shipped\""
+        },
+        {
+          "name": "note",
+          "null": true,
+          "reads": "::String"
+        }
+      ]
+    }
+  ]
+}

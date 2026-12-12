@@ -1,0 +1,11 @@
+class ::Order < ::ApplicationRecord
+  include ::Order::Printable
+  include ::Order::_Record
+end
+
+interface ::Order::_Record
+  def coupon_id: () -> ::Integer?
+  def status: () -> ("pending" | "paid" | "shipped")
+  def note: () -> ::String?
+  alias remark note
+end

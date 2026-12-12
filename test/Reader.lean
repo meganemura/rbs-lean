@@ -1,0 +1,33 @@
+import Rbs.Reader
+
+open Rbs.Reader
+
+private def draft := Rbs.ScalarExpr.Expr.literal (.string "draft")
+private def live := Rbs.ScalarExpr.Expr.literal (.string "live")
+private def status : Domain := ⟨false, .union draft live⟩
+private def generated : Domain := ⟨false, .union live draft⟩
+private def text : Domain := ⟨false, .string⟩
+private def nullable : Domain := ⟨true, .string⟩
+private def liveOnly : Domain := ⟨false, live⟩
+
+-- Agreement means equal domains, regardless of the spelling order of an enum.
+example : Spec status generated text := (checkSpec_iff _ _ _).mp (by rfl)
+
+-- A permissive consumer cannot mask a changed fact or generated signature.
+example : checkSpec liveOnly generated text = false := by rfl
+example : checkSpec status liveOnly text = false := by rfl
+example : checkSpec status text text = false := by rfl
+
+-- The generated enum starts with "live", which the consumer accepts.
+-- The other branch supplies the concrete counterexample.
+example : checkSpec status generated liveOnly = false := by rfl
+example : Rbs.failures generated.field liveOnly.field = [.scalarType] := by rfl
+example : Rbs.Reason.scalarType.witness generated.field liveOnly.field = .string "draft" := by rfl
+
+-- A nullable reader always has a present observation, including when it returns nil.
+example : checkSpec nullable nullable nullable = true := by rfl
+example : checkSpec nullable nullable text = false := by rfl
+example : Rbs.failures nullable.field text.field = [.nilValue] := by rfl
+example : ¬ Rbs.Accepts nullable.field .missing := by decide
+example : Accepts nullable .nilValue ∧ ¬ Accepts text .nilValue := by
+  exact ⟨rfl, by intro h; contradiction⟩

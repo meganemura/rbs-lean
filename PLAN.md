@@ -9,25 +9,31 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Inclusion and emptiness are decidable for scalar
-intersections. Distinguishing an empty source from a source with one
-possible value gave a small, runnable precision example. The next
-opportunity to test the existing record proof is a recovered Rails
-attribute type whose nullability matters to a caller.
+**What changed.** Recovered facts and generated signatures agreed for
+19 of 39 shop attributes in the supported fragment. The Lean proof
+justifies checking their values against an actual method parameter.
+A Rails enum reader nevertheless returned nil for a persisted,
+reloaded non-null column containing an out-of-enum value.
 
-**Next action.** Compare a saved attribute read domain with the generated
-zero-argument reader, then check inclusion in the type expected by a
-consumer. Make the scope explicit. A check of two artifacts cannot
-establish that every Ruby object obeys the facts at runtime.
+**Next action.** Check explicit observations against all three existing
+domains. Keep each result separate from the static verdict. Record the
+observed value, its identifier and its input digest. Leave the declared
+domains unchanged when the observed value contradicts them.
 
-**Exit test.** Use real generated signatures. Check a finite enum,
-a nullable string and an incompatible consumer. Preserve nil as a
-value. Reject ambiguous readers and untyped evidence. Test altered
-facts and signatures independently.
+**Claim and risk.** Prove the observation verdict for any modeled
+return, including nil. If the static comparison succeeds and the facts
+admit the observation, so do the generated reader and the consumer.
+A missing observation can be confused with nil, or a handful of valid
+samples can be misreported as evidence of universal coverage.
 
-**Then decide.** If these checks work, connect the expected type to an
-actual method signature and measure uncovered attributes. Revisit
-intersections inside records when the input requires them.
+**Exit test.** Show an accepted enum value and the observed nil for the
+same compatible status signature. Also check nullable note, a wrong
+literal, integers, wrong selectors, duplicate IDs, missing values and
+unsupported JSON types. Maintain all earlier checks and CLI contracts.
+
+**Then decide.** Revisit the reliability of recovered domains using
+observed failures before adding nominal classes or intersections inside
+records. Keep runtime collection outside the proof.
 
 ## Route to a usable checker
 

@@ -12,6 +12,7 @@ ruby -S bundle exec ruby script/compare_scalars.rb --check --scarp
 ruby -S bundle exec ruby script/compare_records.rb --check --scarp
 ruby -S bundle exec ruby script/compare_intersections.rb --check --scarp --reduce
 ruby -S bundle exec ruby test/intersection/replay.rb
+ruby -S bundle exec ruby test/reader/check.rb
 ruby -S bundle exec ruby test/runtime/record.rb --check
 (
   cd test/steep

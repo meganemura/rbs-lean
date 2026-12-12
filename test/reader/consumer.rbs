@@ -1,0 +1,3 @@
+class ProductCode
+  def describe: (String) -> String
+end
