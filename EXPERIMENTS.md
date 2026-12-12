@@ -341,3 +341,24 @@ value, a finite set of non-null string labels and the assumed decoder.
 The data source alone cannot establish these conditions. Allowing nil
 in a generated reader may repair the transition while exposing a new
 incompatibility with a String consumer. Check that composition next.
+
+## Eighteenth review • 2026-12-12
+
+The write-to-call decision quantifies over every intermediate predicate
+on modeled returns. A failed check supplies a write admitted under its
+writer form, a forwarded decoded value and a rejection at the parameter.
+The generated reader check and the direct path are retained separately.
+
+For a String argument, the keyword path passes. A string key admits
+"unmapped", which decodes to nil. Making the reader nullable fixes
+the write-to-reader transition but does not change the path verdict.
+Making the parameter nullable permits that path even if the reader is
+still too narrow. Restricting the parameter to "pending" and "paid"
+rejects "shipped" through the truthiness guard. Four adapter comparisons
+and two unsupported cases passed. The live shop reused the same input
+digests, producer witness and consumer as the individual checks.
+
+These examples address a consumer input. For general method substitution,
+the permitted return can depend on which argument was passed. A method
+with its overload results swapped can have the right unions of inputs and
+outputs and still violate that relation. Study correlated contracts next.

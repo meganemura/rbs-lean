@@ -9,31 +9,32 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** With successful identity-mapped string writes,
-a reader for every string-keyed input must admit every enum label
-and nil. The shop demo replays the unknown-label witness in Rails.
-The full static comparison and the live demo now have a CI job.
+**What changed.** The composition check can rule out any intermediate
+reader contract for a decoded write and a parameter. Widening just the
+reader leaves this result unchanged. A guard excludes nil and still
+passes an incompatible non-nil label through to the call.
 
-**Next action.** Compose the writer and decoder with an actual
-consumer parameter. Test whether any intermediate reader contract
-could accommodate all decoded writes and fit that parameter. Compare
-this requirement with a conditional call on one captured return.
+**Next action.** Generalize the check from one input parameter to
+substitution of unary method contracts. Preserve argument and return
+correlations across overloads. Treat overlapping alternatives as a
+union of permitted results for that input and document this choice.
 
-**Claim and risk.** Making a reader nullable may account for every
-writer result while leaving the parameter incompatible. A rejected
-decoded value rules out any intermediate contract passing it through
-unchanged. Some writes fail or are never followed by the modeled call.
-Checking the composition must not imply that this path is reachable.
+**Claim and risk.** Every argument accepted by the required method
+must be accepted by its replacement. For each such argument every
+modeled result of the replacement must be permitted by the required
+method for that argument. Flattening inputs and outputs independently
+can hide swapped results. Ordered overload resolution, exceptions,
+mutation and identity are separate questions.
 
-**Exit test.** Distinguish the keyword and string-key overloads for
-a String parameter. Change the reader and parameter independently.
-Show a guarded call that excludes nil and an incompatible non-nil
-label that the guard forwards. Reuse the same signatures, facts and
-witness when replaying the full shop example.
+**Exit test.** Reuse the finite literal partition to prove a complete
+decision over arbitrary integers, strings and nil. Return a missing
+argument or a distinguishing argument and result. Test swapped returns,
+overlap, variance, nullable inputs, malformed declarations and a real
+unary signature. Keep the earlier evidence and shop demo reproducible.
 
-**Then decide.** Investigate tighter writer declarations or storage
-preconditions based on which edge fails. Keep the existing checks
-independent so a signature change cannot mask an observed failure.
+**Then decide.** Compare how concrete checkers resolve overlapping
+alternatives before claiming the model describes RBS overload semantics.
+Postpone new enum forms until the contract boundary is clearer.
 
 ## Route to a usable checker
 

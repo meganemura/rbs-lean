@@ -78,6 +78,14 @@ Dir.mktmpdir("reader-split") do |dir|
            enum.fetch("sha256") == checks.first.fetch("sha256").slice("facts", "generated")
       abort "unexpected enum transition"
     end
+    call = JSON.parse(run(root, "test/observations/Gemfile", "script/enum_call.rb",
+                          "Order#status", target, *inputs, code: 1))
+    unless call.fetch("static") == checks.first && call.fetch("writes") == enum &&
+           call.dig("calls", "keyword", "direct", "ok") &&
+           call.dig("calls", "string_key", "direct") == enum.dig("checks", "string_key") &&
+           call.dig("calls", "string_key", "if_captured_truthy", "ok")
+      abort "unexpected enum call composition"
+    end
     observed_path = File.join(dir, "observations.json")
     evidence = JSON.parse(run(root, "test/observations/Gemfile", "script/observe_reader.rb",
                               "Order#status", target, *inputs, observed_path, code: 1))

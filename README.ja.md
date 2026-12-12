@@ -531,3 +531,28 @@ bundle exec ruby script/enum_writer.rb Order#status \
 明示的な文字列の入力が対象です。シンボルや `nil` の書き込み、キーの省略、他の列への更新、整数で保存する列挙型、ラベルと保存値が異なる場合、保存失敗は扱いません。
 属性情報だけでは保存値との対応や保存の成功を保証できません。
 CI の shop ジョブは、実際の対応表、2 形式の正常な書き込みと反例、生成された型全体での静的検査を繰り返します。
+
+## 書き込みから引数までをまとめて調べる
+
+前節と同じ準備で、読み出した値を呼び出し先に渡せる型が存在するかを調べます。
+
+```sh
+bundle exec ruby script/enum_call.rb Order#status ProductCode#describe \
+  "$shop/.railscan/facts.json" "$shop/sig/railscan/order.rbs" test/reader/consumer.rbs
+```
+
+`static` と `writes` には前の判定とダイジェストが残ります。
+`calls` は、書き込みから復元した値を直接渡す場合と、同じ値を条件にして渡す場合を比較します。
+全体の終了コードは直接呼び出す場合の結果です。両形式で渡せれば `direct_possible` で 0、反例があれば `direct_blocked` で 1、範囲外なら `unsupported` で 2 です。
+
+| 引数型 | キーワード | 文字列キー | 文字列キーで条件付き |
+| --- | --- | --- | --- |
+| `String` | 合格 | `"unmapped"` が `nil` に | 合格 |
+| `String?` | 合格 | 合格 | 合格 |
+| `"pending" \| "paid"` | `"shipped"` | `"unmapped"` が `nil` に | `"shipped"` |
+
+読み出し側だけを `nil` 許容にしても、この表は変わりません。
+[EnumCall.possible_iff](Rbs/EnumCall.lean) は中間に置ける型が存在するための必要十分条件を、
+`EnumCall.blocked` は反例の書き込みが許され、条件を通って引数型に拒否されることを証明します。
+書き込みが成功し、値をそのまま保存して読み出す前提です。
+実際にこの経路を通るか、メソッド本体が型に従うか、条件分岐を追加しても振る舞いが保たれるかは検査しません。

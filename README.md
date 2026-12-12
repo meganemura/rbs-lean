@@ -597,6 +597,38 @@ valid writer forms and the concrete counterexample. The shop CI job
 repeats it against pinned projects and runs both static checkers on the
 complete shop signatures. The proof covers the decoded transition only.
 
+## Follow a decoded write to a parameter
+
+With the same shop setup, the following checks whether any intervening
+reader contract can pass all decoded values to the selected consumer.
+
+```sh
+bundle exec ruby script/enum_call.rb Order#status ProductCode#describe \
+  "$shop/.railscan/facts.json" "$shop/sig/railscan/order.rbs" test/reader/consumer.rbs
+```
+
+The `static` and `writes` reports retain their own verdicts and digests.
+`calls` checks the decoded values against the parameter directly and
+under the single captured truthiness guard. The outer status concerns
+only the direct call across both writer forms. It exits 0 for
+`direct_possible`, 1 for `direct_blocked` and 2 for `unsupported`.
+
+| Parameter | Keyword | String key | String key with guard |
+| --- | --- | --- | --- |
+| `String` | passes | nil from "unmapped" | passes |
+| `String?` | passes | passes | passes |
+| `"pending" \| "paid"` | "shipped" | nil from "unmapped" | "shipped" |
+
+Making only the generated reader nullable fixes the transition for
+the string key. It leaves every cell of this table unchanged.
+[EnumCall.possible_iff](Rbs/EnumCall.lean) proves existence of a
+suitable intermediate contract for each writer and policy.
+`EnumCall.blocked` proves the witness is admitted by the writer,
+forwarded by the selected policy and rejected at the parameter.
+The check assumes this path is taken after a successful identity
+write. It does not establish reachability, verify a method body or
+justify adding a guard that changes behavior.
+
 ---
 
 [Japanese](README.ja.md)

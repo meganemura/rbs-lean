@@ -80,3 +80,43 @@ bad_generated.each_with_index do |text, i|
   run(2, facts, text)
 end
 puts "Enum adapter: 4 comparisons, #{bad_facts.size + bad_generated.size} unsupported inputs."
+
+def calls(code, facts, generated, parameter)
+  executable = File.expand_path("../../script/enum_call.rb", __dir__)
+  consumer = "class Consumer\n  def accept: (#{parameter}) -> void\nend\n"
+  Dir.mktmpdir do |dir|
+    paths = %w[facts.json order.rbs consumer.rbs].map { File.join(dir, _1) }
+    paths.zip([facts, generated, consumer]) { |file, text| File.binwrite(file, text) }
+    out, err, status = Open3.capture3(Gem.ruby, executable, "Order#status", "Consumer#accept", *paths)
+    abort "#{out} #{err}" unless status.exitstatus == code
+    report = JSON.parse(out)
+    abort out unless report.fetch("status") == %w[direct_possible direct_blocked unsupported].fetch(code)
+    if code == 2
+      abort out unless report.keys.sort == %w[reason status]
+    else
+      abort out unless report.fetch("scope") == "decoded_string_writes_to_parameter_only"
+      report
+    end
+  end
+end
+
+direct = calls(1, facts, generated, "String")
+abort direct.inspect unless direct.fetch("writes") == original && direct.dig("static", "status") == "compatible" &&
+                            direct.fetch("calls") == {
+                              "keyword" => { "direct" => valid, "if_captured_truthy" => valid },
+                              "string_key" => { "direct" => reject("unmapped", nil), "if_captured_truthy" => valid }
+                            }
+changed_reader = calls(1, facts, nullable, "String")
+abort changed_reader.inspect unless changed_reader.fetch("writes") == both &&
+                                   changed_reader.fetch("calls") == direct.fetch("calls") &&
+                                   changed_reader.dig("static", "status") == "reader_mismatch"
+changed_param = calls(0, facts, generated, "String?")
+abort changed_param.inspect unless changed_param.fetch("writes") == original &&
+                                  changed_param.fetch("calls").values.all? { _1.values == [valid, valid] }
+restricted = calls(1, facts, generated, '"pending" | "paid"')
+restricted.fetch("calls").each_value do |policies|
+  abort restricted.inspect unless policies.fetch("if_captured_truthy") == reject("shipped", "shipped")
+end
+calls(2, facts, generated, "untyped")
+calls(2, facts, bad_generated.first, "String")
+puts "Enum to parameter: 4 comparisons, 2 unsupported inputs."
