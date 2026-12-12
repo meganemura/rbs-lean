@@ -97,4 +97,37 @@ theorem acceptable_iff (a b : Snapshot) (key : String) (suffix : Path) :
     have hb := (target_iff b key suffix (head ++ suffix)).mpr ⟨ok₂, head, hy, rfl, mem₂⟩
     simp [acceptable, ha, hb]
 
+
+/-- After independently checking both endpoints, comparison reduces to the
+selected heads. This theorem has no built-in assumption about a validator. -/
+theorem checked_iff (a b : Snapshot) (key : String) (suffix before after : Path)
+    (ha : target a key suffix = some before)
+    (hb : target b key suffix = some after) :
+    acceptable a b key suffix = true ↔ selected a key = selected b key := by
+  obtain ⟨_, x, hx, rfl, _⟩ := (target_iff ..).mp ha
+  obtain ⟨_, y, hy, rfl, _⟩ := (target_iff ..).mp hb
+  simp [acceptable, ha, hb, selected, last_match, hx, hy, eq_comm]
+
+/-- This extra policy inspects all explicit imports in the edited file,
+including earlier bindings shadowed by later clauses. -/
+def dangling (s : Snapshot) (explicit : List Path) : List Path :=
+  explicit.filter fun p => decide (p ∉ s.known)
+
+theorem dangling_iff (s : Snapshot) (explicit : List Path) (p : Path) :
+    p ∈ dangling s explicit ↔ p ∈ explicit ∧ p ∉ s.known := by
+  simp [dangling]
+
+def afterChecks (a b : Snapshot) (key : String) (explicit : List Path) : Bool :=
+  decide (selected a key = selected b key) && (dangling b explicit).isEmpty
+
+/-- These are precisely the two remaining checks for the stronger edit
+policy, conditional on existing targets for this reference at both ends. -/
+theorem afterChecks_iff (a b : Snapshot) (key : String) (suffix before after : Path)
+    (explicit : List Path) (ha : target a key suffix = some before)
+    (hb : target b key suffix = some after) :
+    afterChecks a b key explicit = true ↔
+      acceptable a b key suffix = true ∧ ∀ p ∈ explicit, p ∈ b.known := by
+  rw [checked_iff a b key suffix before after ha hb]
+  simp [afterChecks, dangling, List.filter_eq_nil_iff]
+
 end Rbs.UseMap

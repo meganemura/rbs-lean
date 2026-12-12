@@ -108,7 +108,7 @@ module UseMapCheck
         name = "#{order}_#{state}"
         groups = row[:groups].map do |group|
           pairs = group.map do |key, value|
-            raise "unknown name" unless %w[Other Gone].include?(key)
+            raise "unknown name" unless %w[Other Gone Saved].include?(key)
             "(#{key.to_json}, #{lean_path(value)})"
           end
           "[#{pairs.join(', ')}]"

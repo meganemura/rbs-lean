@@ -90,6 +90,7 @@ run_cmd do
                  ``Rbs.SorterUses.missing, ``Rbs.SorterUses.rebound,
                  ``Rbs.UseMap.last_match, ``Rbs.UseMap.final_alias,
                  ``Rbs.UseMap.target_iff, ``Rbs.UseMap.acceptable_iff,
+                 ``Rbs.UseMap.checked_iff, ``Rbs.UseMap.dangling_iff, ``Rbs.UseMap.afterChecks_iff,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

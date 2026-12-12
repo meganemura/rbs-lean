@@ -1124,6 +1124,12 @@ Across ten edits on each of RBS 4.2.0 and 4.3.0, three kept the same
 existing target. Lean checks ordered lookup and target existence in
 both environments.
 
+[Running `rbs validate`](SORTER_USES.md#what-validation-detects)
+on 16 edits per version accepted 9 on 4.2.0 and 11 on 4.3.0. In each
+version only 3 kept both the selected declaration and valid explicit
+imports. The experiment checks the original clauses too, including a
+binding hidden by a later alias.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

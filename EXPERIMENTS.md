@@ -1148,3 +1148,28 @@ observed snapshots and reject a planted success on a deleted target.
 The extractor supplies the clause expansion and declaration inventory.
 Only the queried path is checked. The next experiment asks which of
 these conditions the validation command already enforces.
+
+## Fifty-fifth review • 2026-12-12
+
+[Running rbs validate](SORTER_USES.md#what-validation-detects) in
+isolated directories reproduced a distinction between resolving a
+method type and checking it. RBS 4.3.0 returned the original type
+after its class disappeared under an explicit import. Validation
+caught the missing class. Version 4.2.0 also rejected the reference.
+
+Of 16 edits on each version, validation accepted 9 on 4.2.0 and 11
+on 4.3.0. Three per version kept the same target and left all explicit
+imports intact. The other successes changed the selected declaration,
+left a dangling explicit import, or did both. A later alias could
+hide a missing earlier target in the final import map.
+
+Lean shows that once both referenced targets exist, comparing the
+selected heads suffices for this one reference. Checking all explicit
+imports additionally enforces the stronger edit policy. The tests
+check the premise independently on each observed snapshot. A counterexample
+shows the shortcut fails without it.
+
+The shared refactoring cases now include a shadowed explicit import
+and simultaneous failures. The next experiment follows a changed
+target into a concrete consumer where the selected class can differ
+without changing the method's scalar return.

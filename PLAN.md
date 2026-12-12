@@ -9,30 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** On both RBS versions only three of ten edits kept the
-same declared target. On 4.3.0 a deleted class can still appear in a
-method type returned by DefinitionBuilder. A preliminary CLI check
-caught that reference but accepted a wildcard switching its target.
+**What changed.** Validation accepted a wildcard switching the reader
+to a different existing class. Comparing the selected declaration catches
+that switch. The effect on a specific consumer still depends on what the
+consumer reads from the new class.
 
-**Next action.** Compare the validation command with the per-reference
-check in the same environments. Include a dangling explicit import
-which no method uses. Record map construction failures separately from
-errors in a referenced type.
+**Next action.** Follow a nullable return through the concrete expression
+`input.value&.size`. Compare a competing class with a compatible size
+result to one whose result violates the consumer's declared return.
+Keep both class lookups and the caller's type visible.
 
-**Claim and risk.** Even if every referenced type resolves to a declared
-path after the edit, changing which path a relative name selects can
-invalidate a caller. Requiring unused explicit imports to stay valid
-is an additional edit policy. Specify which checks need both snapshots.
+**Claim and risk.** Changing a selected declaration need not change the
+return type of this expression. Under method lookup and result-domain
+assumptions, check inclusion in the required consumer domain including
+nil. Preserve the distinction between the stronger stable-reference
+policy and this single use.
 
-**Exit test.** For both pinned versions identify the edits that validate
-successfully while changing a referenced target. Exercise a successful
-control, an absent target, an unused explicit import and an empty
-wildcard. Separate the Lean assumptions about successful validation
-from the empirical behavior of the actual CLI.
+**Exit test.** Compare original and edited environments, validation,
+resolved method types, Lean inclusion and actual Steep and Scarp
+diagnostics. Include a changed target that keeps the client well typed,
+a changed result that breaks it, and the nil return case.
 
-**Then decide.** Prioritize a minimal check of before/after input for
-the remaining gaps, coordinating the fixture and scope with the
-refactoring experiment.
+**Then decide.** Use any gap between the conditional prediction and
+checker behavior to choose the next observable assumption.
 
 ## Parallel experiment on mutable tuples
 

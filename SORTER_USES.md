@@ -187,3 +187,72 @@ BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/use_map.rb
 
 With either bundle, `bundle exec ruby script/use_map.rb` prints the
 observed snapshots and `--lean` prints the generated Lean examples.
+
+## What validation detects
+
+[The validation probe](script/validate_use.rb) runs the installed
+`rbs -I . validate` executable in a fresh directory for every input.
+It uses the five directive lists above and three more. Each of the
+eight inputs starts with both child classes. Each is edited in two
+ways, deleting only `Lib::Gone` or deleting both children.
+
+* **Unused** adds `use Lib::Gone as Saved` to the plain file. The method
+  still names the global `Gone`. No method uses `Saved`.
+* **Shadowed** uses `use Lib::Gone` followed by
+  `use Lib::Other as Gone`. The second binding wins. Deleting only
+  `Lib::Gone` leaves the method type pointing to `::Lib::Other?`.
+  Checking only the final import map would miss the first clause.
+* **Combined** uses `use Lib::Gone as Saved` and `use Lib::*`. Deleting
+  only `Lib::Gone` changes the reference to `::Gone?` and leaves a
+  dangling explicit import at the same time.
+
+All eight baselines validated on both versions. The following rows
+partition the sixteen edits per version. The last four rows all had
+exit status zero. They record the result of independently comparing
+the reference and checking the remaining explicit imports.
+
+| Outcome | 4.2.0 | 4.3.0 |
+| --- | ---: | ---: |
+| Empty wildcard raised KeyError before validation | 4 | 0 |
+| Referenced class missing, NoTypeFoundError | 3 | 5 |
+| Existing target changed | 2 | 3 |
+| Only a dangling explicit import | 3 | 3 |
+| Both a changed target and a dangling import | 1 | 2 |
+| Same declared target and all explicit imports intact | 3 | 3 |
+
+Thus 9 and 11 edited files respectively passed validation. For example,
+when the explicit `use Lib::Gone` still supplies the method's return
+type, validation rejected the absent class on both versions. This
+catches the case where 4.3.0 returned a method type from
+`DefinitionBuilder` alone. A/B comparison addresses a different
+question. The file with only a wildcard and a competing top-level
+class is valid on both sides, even when the reference changes.
+
+### Checks after validation
+
+For one relative reference with a fixed suffix, suppose both snapshots
+have a successfully resolved, declared target.
+[UseMap.checked_iff](Rbs/UseMap.lean) proves that comparing the selected
+heads suffices and is necessary for reference preservation under that
+assumption. Requiring all explicit imports in the edited file to name
+declared targets is an additional policy.
+`UseMap.dangling_iff` characterizes each reported violation and
+`UseMap.afterChecks_iff` proves the conjunction for this policy.
+
+[The regression test](test/method/validate_use.rb) separately checks
+that success of this version's CLI coincides with an existing target
+on these 24 inputs. It replays the incremental checks in Lean for
+successful edits. The proof does not establish that a validator checks
+every reference. A [counterexample](test/UseMap.lean) shows why the
+precondition matters when neither side has a valid target. The test
+uses the same fixed method and class inventory as the wildcard probe.
+It does not inspect arbitrary signature edits or all callers.
+
+Run the two probes from the same directories as above. With either
+bundle, `bundle exec ruby script/validate_use.rb` prints individual
+observations and `--lean` emits the examples.
+
+```sh
+BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby test/method/validate_use.rb
+BUNDLE_GEMFILE="$TYDY/Gemfile" bundle exec ruby test/method/validate_use.rb
+```
