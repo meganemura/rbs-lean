@@ -56,6 +56,14 @@ theorem isOverwrite_iff (padding : α) (xs : List α) (n : Nat) (v : α) :
     isOverwrite xs.length n = true ↔ storeWith padding xs n v = xs.set n v := by
   simp [isOverwrite, storeWith_eq_set_iff]
 
+/-- A parser send constructor puts the receiver and selector ahead of
+    any argument children. Changing the selector leaves that suffix intact. -/
+theorem store_selector (padding receiver selector replacement : α) (args : List α) :
+    isOverwrite (receiver :: selector :: args).length 1 = true ∧
+      storeWith padding (receiver :: selector :: args) 1 replacement =
+        receiver :: replacement :: args := by
+  exact ⟨by simp [isOverwrite], rfl⟩
+
 theorem store_iff {a : Domain} {xs : Values} (h : Fits a xs) (n : Nat) (v : Return) :
     Fits a (store xs n v) ↔ Reader.Accepts a v ∧
       (xs.length < n → Reader.Accepts a .nilValue) := by

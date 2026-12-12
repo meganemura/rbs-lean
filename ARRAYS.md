@@ -95,6 +95,17 @@ array with a receiver and selector in four attribute and indexed
 assignments using `||=` and `&&=`. The oracle confirms that each
 selector write is in bounds. A safe-navigation assignment gave
 `:csend`, outside the analyzed `:send` branch. This checks actual
-parser output. Establishing the length invariant for all send nodes,
-including those constructed by later AST passes, requires a model of
-their constructors.
+parser output. The pinned Prism 2.1.0 visitors call Parser 3.3.14.0's
+`call_method` or `index`. The first builds children as receiver,
+selector, then arguments. The second gives the same layout with
+`:[]` when `emit_index` is disabled, as in Steep's builder.
+`op_assign` leaves either send's children intact. The
+`GenericArray.store_selector` theorem verifies the replacement for
+any receiver, selector and argument list with that layout.
+
+The observation test also enables `emit_index` in a separate builder
+and gets an `:indexasgn` whose second child is an index expression.
+A manually constructed `:send` with only one child fails the overwrite
+check. The constructor layout is therefore the premise to carry
+forward when analyzing nodes built by later AST passes. Start with
+the `node.updated` calls that feed Steep's recursive synthesis.
