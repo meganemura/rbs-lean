@@ -348,6 +348,10 @@ runtime array conforms to both tested domains.
 trace a type argument into an identity call's parameter,
 result and nested empty array.
 
+[Nested generic context](../../TYPE_BOUNDS.md#a-nested-generic-call-can-interrupt-contextual-typing)
+shows an outer explicit argument preserve the selected contract
+while the inner element remains untyped.
+
 ---
 
 [Japanese](README.ja.md)

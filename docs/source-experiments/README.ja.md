@@ -313,3 +313,6 @@ Tydyの二つの実出力から、利用側の呼び出しと配列を生成す�
 
 [ネストした呼び出しの明示型引数](../../TYPE_BOUNDS.md#explicit-array-arguments-in-a-nested-identity-call)では、
 `id` の明示型引数が、適用後のメソッド型と内側の空配列の推論型にどう反映されるかを照合しました。
+
+[ネストしたジェネリック呼び出し](../../TYPE_BOUNDS.md#a-nested-generic-call-can-interrupt-contextual-typing)では、
+外側の明示型引数で外側のメソッド型が決まっても、内側の空配列は `untyped` のままになることを確認しました。

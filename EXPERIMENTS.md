@@ -1556,3 +1556,11 @@ tracked an Array argument to the selected id contract and
 its nested empty array. Tydy preserved all three original
 forms when extracting. Dropping the String annotation changed
 the producer type while default diagnostics stayed stable.
+
+## Explicit arguments at different levels of a generic call
+
+[The nested context replay](TYPE_BOUNDS.md#a-nested-generic-call-can-interrupt-contextual-typing)
+kept the same selected outer contract with either an untyped
+or a String-typed inner literal. Conflicting raw applications
+were both read and then produced an outer selection error.
+CRuby kept the same empty result.

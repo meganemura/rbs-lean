@@ -9,36 +9,37 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy preserved the explicit application when
-extracting `id([])`. The bare form leaves the nested literal's
-element unknown. Giving id `Array[String]` supplies String
-to the literal and to the selected method's argument and result.
-Giving it `Array[Integer]` instead preserves the existing consumer
-mismatch on both sides of extraction. Removing the argument in
-a separate control loses the String type and leaves diagnostics
-unchanged.
+**What changed.** In a two-call identity chain, an explicit
+String-array argument to the outer call fixes its selected
+contract while the inner call and literal remain untyped.
+Supplying the same argument to the inner call resolves the
+literal. With an inner Integer-array argument and an outer
+String-array argument, Steep reports a mismatch and records
+no selected outer contract. CRuby returns the same empty array.
 
-**Shared with tydy.** Keep distinct evidence for the explicit
-argument, selected contract and context seen by the literal.
-Diagnostic equality can coexist with an unresolved array element
-or with an existing consumer error.
+**Shared with tydy.** Track the inner and outer calls by
+separate identities. Comparing the outer selected type can
+miss a change in the nested producer. An explicit argument
+read can coexist with a failed selection. Keep failed
+selection separate from a selected untyped call.
 
-**Next action.** Move the same typed producer through a second
-generic call and observe where the resolved argument stops
-propagating. Keep the set of affected call identities and
-the producer expression distinct.
+**Next action.** Replay a nested call with more than one
+eligible declaration. Compare the explicit arguments read,
+the chosen overload, and the block or value-expression type
+that each candidate supplies. Preserve the distinction
+between a checked candidate and the final selected contract.
 
-**Claim and risk.** The model specializes the observed identity
-signature for explicit Array arguments. The replay checks the
-actual selected parameter and result plus the nested literal's
-type. An empty runtime result does not distinguish the String
-and Integer specializations.
+**Claim and risk.** The current model projects String and
+Integer arrays and an untyped inner element for a two-call
+chain. The replay checks each shape against its observed
+selected type or error. It uses the enclosing consumer as
+an independent control.
 
-**Exit test.** Compare a chain with an explicit argument that
-reaches the literal, one whose inner argument remains unknown,
-and a concrete nonempty probe. Record the first stage with a
-different contract and reject a replay that promotes an
-unresolved argument to a known array element type.
+**Exit test.** Reproduce an overload change or failed
+selection while the comment and final result are held
+constant. Track the selected declaration using the call
+identity. Reject a replay that claims a selected contract
+from an attempted argument application alone.
 
 ## Parallel experiment on mutable tuples
 

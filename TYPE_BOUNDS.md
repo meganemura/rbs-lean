@@ -1570,3 +1570,43 @@ bundle exec ruby test/method/explicit_context.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### A nested generic call can interrupt contextual typing
+
+[The nested context probe](script/nested_context.rb) checks a
+String-array consumer around `id(wrap([]))`. The model
+tracks the distinct id and wrap sites and the literal nested
+inside wrap. Steep supplies the selected method contracts,
+and Prism identifies the selectors independently.
+
+An explicit outer `Array[String]` gives id that argument
+and result. The inner wrap and the literal still have an
+untyped element. When wrap receives an explicit
+`Array[String]`, its literal gains the String element.
+Adding that inner argument to the outer-only case leaves the
+selected outer contract unchanged. In the bare nonempty
+control, the String value establishes the element type.
+
+With an inner explicit Integer array and an outer explicit
+String array, Steep reads both applications and records an
+error rather than a selected id contract. Both checkers
+report the argument mismatch. The bare outer call retains a
+selected untyped contract, so the probe records these two
+outcomes separately. The outer consumer contract remains
+the same, and CRuby returns the same empty array across the
+empty controls.
+
+[NestedContext](Rbs/NestedContext.lean) projects the observed
+outer selection for concrete String and Integer elements
+and an unknown inner element. The replay checks the argument
+vectors and producer types, and rejects a fabricated String
+element in the outer-only case.
+
+```sh
+lake build Rbs.NestedContext
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/nested_context.rb
+bundle exec ruby test/method/nested_context.rb
+```
+
+Use `--lean` on the probe to print the replay.
