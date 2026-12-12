@@ -2,8 +2,8 @@ import Rbs.Multi
 
 open Rbs.Multi
 
-private def optionalToRequired : Field := ⟨"id", ⟨false, false⟩, ⟨true, false⟩⟩
-private def bothRequired : Field := ⟨"id", ⟨true, false⟩, ⟨true, false⟩⟩
+private def optionalToRequired : Field := ⟨"id", ⟨false, false, .integer⟩, ⟨true, false, .integer⟩⟩
+private def bothRequired : Field := ⟨"id", ⟨true, false, .integer⟩, ⟨true, false, .integer⟩⟩
 private def conflict := [optionalToRequired, bothRequired]
 
 -- The first field alone suggests an absent key as a witness, but the second

@@ -31,9 +31,27 @@ structure Failure where
   field : Field
   reason : Reason
 
-/-- Zero satisfies every other field, so a single counterexample extends to a whole row. -/
-def Failure.witness (d : Failure) (key : String) : Row :=
-  if key = d.field.key then d.reason.witness else .integer 0
+/-- Replace one observation of a source row by a failing observation. -/
+def Failure.witness (d : Failure) (fill : String → Row) (key : String) : Row :=
+  if key = d.field.key then d.reason.witness d.field.source else fill key
+
+/-- Construct a source row even when a caller supplies only paired fields. -/
+def sample (fields : List Field) (key : String) : Row :=
+  match fields.find? (fun f => f.key == key) with
+  | none => .missing
+  | some f => f.source.sample
+
+theorem sample_accepts {fields : List Field} (wf : WellFormed fields) :
+    Accepts Field.source fields (sample fields) := by
+  intro f hf
+  unfold sample
+  cases h : fields.find? (fun g => g.key == f.key) with
+  | none => exact (List.find?_eq_none.mp h f hf (by simp)).elim
+  | some g =>
+    have found := List.find?_some h
+    have same := wf g (List.mem_of_find?_eq_some h) f hf (eq_of_beq found)
+    subst g
+    exact Rbs.sample_accepts _
 
 def failures (fields : List Field) : List Failure :=
   fields.flatMap fun f => (Rbs.failures f.source f.target).map (Failure.mk f)
@@ -48,8 +66,9 @@ theorem failure_iff (fields : List Field) (d : Failure) :
   simp [failures]
 
 theorem failure_witness {fields : List Field} (wf : WellFormed fields)
-    {d : Failure} (mem : d ∈ failures fields) :
-    Accepts Field.source fields d.witness ∧ ¬ Accepts Field.target fields d.witness := by
+    {d : Failure} (mem : d ∈ failures fields)
+    {fill : String → Row} (valid : Accepts Field.source fields fill) :
+    Accepts Field.source fields (d.witness fill) ∧ ¬ Accepts Field.target fields (d.witness fill) := by
   obtain ⟨hf, reason⟩ := (failure_iff fields d).mp mem
   obtain ⟨hs, ht⟩ := (Rbs.failure_iff _ _ _).mp reason
   constructor
@@ -57,7 +76,7 @@ theorem failure_witness {fields : List Field} (wf : WellFormed fields)
     by_cases same : g.key = d.field.key
     · rw [wf g hg d.field hf same]
       simpa [Failure.witness] using hs
-    · simp [Failure.witness, same, Rbs.Accepts]
+    · simpa [Failure.witness, same] using valid g hg
   · intro accepted
     apply ht
     simpa [Failure.witness] using accepted d.field hf
@@ -82,8 +101,8 @@ theorem checkSpec_complete {fields : List Field} (wf : WellFormed fields) (h : S
   | nil => rfl
   | cons d rest =>
     have mem : d ∈ failures fields := by simp [eq]
-    obtain ⟨hs, ht⟩ := failure_witness wf mem
-    exact (ht (h d.witness hs)).elim
+    obtain ⟨hs, ht⟩ := failure_witness wf mem (sample_accepts wf)
+    exact (ht (h (d.witness (sample fields)) hs)).elim
 
 theorem checkSpec_iff {fields : List Field} (wf : WellFormed fields) :
     checkSpec fields = true ↔ Spec fields :=
@@ -109,14 +128,15 @@ theorem verdict_spec (fields : List Field) :
     | none => ¬ WellFormed fields
     | some [] => WellFormed fields ∧ Spec fields
     | some (first :: rest) => WellFormed fields ∧ ∀ d ∈ first :: rest,
-        Accepts Field.source fields d.witness ∧ ¬ Accepts Field.target fields d.witness := by
+        Accepts Field.source fields (d.witness (sample fields)) ∧
+        ¬ Accepts Field.target fields (d.witness (sample fields)) := by
   unfold verdict
   by_cases valid : validate fields = true
   · rw [if_pos valid]
     have wf := (validate_iff fields).mp valid
     cases eq : failures fields with
     | nil => exact ⟨wf, checkSpec_sound (by simp [checkSpec, eq])⟩
-    | cons d ds => exact ⟨wf, fun _ mem => failure_witness wf (eq.symm ▸ mem)⟩
+    | cons d ds => exact ⟨wf, fun _ mem => failure_witness wf (eq.symm ▸ mem) (sample_accepts wf)⟩
   · rw [if_neg valid]
     exact fun wf => valid ((validate_iff fields).mpr wf)
 

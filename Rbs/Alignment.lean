@@ -96,14 +96,27 @@ theorem verdict_iff (s t : Fields) :
     simpa [Spec, h] using iff
   · simp_all
 
+/-- Fill unrelated keys directly from the decoded source, by name. -/
+def sample (s : Fields) (key : String) : Row :=
+  match s[key]? with
+  | some t => t.sample
+  | none => .missing
+
+theorem sample_accepts (s : Fields) : Accepts s (sample s) := by
+  intro k hk
+  unfold sample
+  rw [getElem?_eq_some_getElem hk]
+  exact Rbs.sample_accepts _
+
 theorem verdict_witness {s t : Fields} {ds : List Multi.Failure}
     (v : verdict s t = some ds) {d : Multi.Failure} (mem : d ∈ ds) :
-    Accepts s d.witness ∧ ¬ Accepts t d.witness := by
+    Accepts s (d.witness (sample s)) ∧ ¬ Accepts t (d.witness (sample s)) := by
   unfold verdict at v
   split at v
   · rename_i h
     cases Option.some.inj v
-    simpa only [source_iff h, target_iff h] using Multi.failure_witness (aligned_wf h) mem
+    have valid := (source_iff h _).mpr (sample_accepts s)
+    simpa only [source_iff h, target_iff h] using Multi.failure_witness (aligned_wf h) mem valid
   · contradiction
 
 end Rbs.Alignment

@@ -9,27 +9,26 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The checker now proves key alignment, row inclusion
-and witness validity for two independent decoded maps. The next test
-exposed a difference that the Integer-only model cannot express.
-RBS::Test 4.2.0 accepts `{id: "s"}` against `{ ?id: Integer }`. It also
-accepts an explicit nil. Check the value contract independently before
-attributing these results to a parser or runtime checker.
+**What changed.** Integer and String records have proved substitution
+and typed witnesses. A direct comparison found eight differences between
+Lean and RBS::Test across 32 values. Six concern present optional fields.
+The one-key Steep differences all concern missing fields. Keep the two
+questions separate. See the [experiment log](EXPERIMENTS.md).
 
-**Next action.** Introduce String alongside Integer. Construct a value
-from each source field to fill the rest of a counterexample. Prove the
-single-field and map decisions and witnesses for both types. Retain the
-default Integer input and replay the old corpus.
+**Next action.** Reduce Steep disagreements to reproducible programs.
+Delete matching fields on both sides, retaining a candidate only when
+the checker pair still disagrees in the same direction. Replay the
+result with real Ruby and RBS files. Preserve cases where a read fails
+and distinguish them from cases where only presence is observable.
 
-**Exit test.** Cross the two scalar types with required and nullable flags.
-Check missing, explicit nil, integer and string values at each type against
-the actual RBS parser and RBS::Test. Require a concrete one-key reproducer
-for every new class of disagreement. Include a failing two-key substitution
-whose non-failing key requires a String.
+**Exit test.** Each of the 63 two-key differences should reduce to a
+one-key pair that still disagrees. Require a real Steep run and an
+independent Ruby observation for the reduced programs. Do not count
+a parser error or an unchecked file as a successful reduction.
 
-**Then decide.** If discrepancies survive the parser, separate runtime
-value checks from static substitution and test each with the same witness.
-If a witness fails its source, fix construction before adding other types.
+**Then decide.** If any pair is irreducible, investigate key interaction
+first. Otherwise protect the reduced corpus and decide how to extend
+membership beyond two scalar types.
 
 ## Route to a usable checker
 

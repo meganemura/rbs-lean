@@ -13,7 +13,7 @@ end
 
 def record(type)
   fields = type.fetch(:fields) { { id: type } }
-  items = fields.map { |key, t| "#{'?' unless t[:required]}#{key}: Integer#{'?' if t[:nullable]}" }
+  items = fields.map { |key, t| "#{'?' unless t[:required]}#{key}: #{t.fetch(:type, 'Integer')}#{'?' if t[:nullable]}" }
   "{ #{items.join(', ')} }"
 end
 
@@ -79,6 +79,10 @@ end
 
 pairs = TYPES.product(TYPES).map { |id, age| { fields: { id:, age: } } }
 groups = { "one key" => matrix(TYPES, ""), "two keys" => matrix(pairs, "pair") }
+extended = TYPES + TYPES.map { _1.merge(type: "String") }
+groups["one key involving String"] = matrix(extended, "scalar").select do |c|
+  c[:source].key?(:type) || c[:target].key?(:type)
+end
 cases = groups.values.flatten
 results = oracle(cases).to_h { |r| [r.fetch("id"), r] }
 rejected = steep(cases)

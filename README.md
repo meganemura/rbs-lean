@@ -12,7 +12,9 @@ It distinguishes a missing key from a present `nil`, as `Hash#key?` does.
 | `{ ?id: Integer }` | false | false | `{id: n}`, `{}` |
 | `{ ?id: Integer? }` | false | true | `{id: n}`, `{}`, `{id: nil}` |
 
-Here `n` ranges over all integers. Mutation, extra keys and other RBS types are outside this model.
+Here `n` ranges over all integers. The same four rules apply to `String` fields, with all strings
+in place of integers. Even for an optional key, a non-nil value must have the declared scalar type.
+Mutation, different key sets and other RBS types are outside this model.
 
 See the [plan and experiment reviews](PLAN.md) for the scope of each result.
 
@@ -30,9 +32,16 @@ echo '{"id":"example","source":{"required":false,"nullable":true},"target":{"req
 ```
 
 Send one JSON object per line with exactly the fields shown. The top-level `id` is a request string.
+Each field accepts `"type":"Integer"` (the default) or `"type":"String"`.
 Each failure names a row the source admits and the target rejects.
-The checker returns the first witness in order, `{}` for `missing_key` and `{"id":null}` for `nil_value`.
-The latter represents Ruby `{id: nil}`, with a symbol key.
+The checker returns the first witness in this order.
+
+| Failure | Witness |
+| --- | --- |
+| `missing_key` | `{}` |
+| `nil_value` | `{"id":null}` for Ruby `{id: nil}` |
+| `scalar_type` | `{"id":0}` for an Integer source or `{"id":"s"}` for a String source |
+
 A valid substitution returns `ok: true`, an empty `failed` array and no witness.
 Malformed requests return `error` with the request ID if available, otherwise `null`, and processing continues.
 
@@ -42,16 +51,16 @@ Use `fields` on both sides to compare any nonempty set of keys. Each key has its
 The checker aligns the two sides by key, so the order may differ.
 
 ```json
-{"id":"case","source":{"fields":{"id":{"required":true,"nullable":false},"age":{"required":false,"nullable":true}}},"target":{"fields":{"age":{"required":true,"nullable":false},"id":{"required":true,"nullable":false}}}}
+{"id":"case","source":{"fields":{"name":{"required":true,"nullable":false,"type":"String"},"age":{"required":false,"nullable":true}}},"target":{"fields":{"age":{"required":true,"nullable":false},"name":{"required":true,"nullable":false,"type":"String"}}}}
 ```
 
 ```json
-{"id":"case","ok":false,"failed":["age:missing_key","age:nil_value"],"witness":{"id":0}}
+{"id":"case","ok":false,"failed":["age:missing_key","age:nil_value"],"witness":{"name":"s"}}
 ```
 
 Each diagnostic starts with the key and a colon. Keys are sorted lexicographically.
-For the first failing key, the witness omits that key or sets it to `null`, filling every other key with zero.
-In this example, Ruby `{id: 0}` fits the source and lacks the required `:age` at the target.
+The first failing key determines the witness. Every other key receives a value of its source type,
+either `0` or `"s"`. In this example, Ruby `{name: "s"}` fits the source and lacks the required `:age` at the target.
 A different set of keys, an empty map, an empty key name or mixed request formats give an input error.
 Each JSON object must have unique property names, including in nested fields.
 For example, `"x"` and `"\u0078"` name the same key. Repeated names produce an input error
@@ -60,8 +69,10 @@ even if their values are identical. A repeated top-level `id` gives `id: null` i
 ## What Lean checks
 
 In [Rbs.lean](Rbs.lean), `Spec` defines substitution by inclusion of accepted rows.
-The theorems `required_preserved` and `nullable_preserved` derive the two constraints from that definition.
-The executable checks flags directly. `checkSpec_iff` proves that it accepts exactly the substitutions satisfying `Spec`.
+The theorems `required_preserved`, `nullable_preserved` and `scalar_preserved` derive the constraints
+on key presence, nil and scalar types from that definition. `sample_accepts` proves that each field
+admits the chosen sample for its scalar type.
+The executable checks the flags and scalar types directly. `checkSpec_iff` proves that it accepts exactly the substitutions satisfying `Spec`.
 `failure_iff` proves each diagnostic corresponds to its counterexample.
 
 In [Rbs/Multi.lean](Rbs/Multi.lean), a row assigns an observation to every key.
@@ -91,12 +102,16 @@ when reading a request. The decoder, witness rendering, Ruby scripts and Steep i
 ```sh
 lake env lean --stdin <<'LEAN'
 import Rbs.Alignment
+#print axioms Rbs.sample_accepts
+#print axioms Rbs.scalar_preserved
 #print axioms Rbs.checkSpec_iff
 #print axioms Rbs.failure_iff
+#print axioms Rbs.Multi.sample_accepts
 #print axioms Rbs.Multi.checkSpec_iff
 #print axioms Rbs.Multi.failure_witness
 #print axioms Rbs.Multi.validate_iff
 #print axioms Rbs.Multi.verdict_spec
+#print axioms Rbs.Alignment.sample_accepts
 #print axioms Rbs.Alignment.input_error_iff
 #print axioms Rbs.Alignment.aligned_keys
 #print axioms Rbs.Alignment.aligned_unique
@@ -113,8 +128,9 @@ The listed proofs use only Lean's standard axioms `propext`, `Classical.choice` 
 [The alignment test](test/Alignment.lean) changes insertion order, removes keys and changes a spelling.
 [The validation test](test/Validation.lean) constructs conflicting entries that would otherwise
 report a missing-key witness even though every source row has that key.
-The CLI test uses Ruby's standard library to exercise 16 single-key substitutions, 256 two-key substitutions,
-one five-key example, a quoted-key example and 20 invalid inputs.
+The CLI test uses Ruby's standard library to exercise all 64 single-key substitutions and 4,096 two-key
+substitutions. It also tests four controls (explicit Integer, a required String beside a missing key,
+a five-key example and a quoted key) and 22 invalid inputs.
 
 ## Compare with Steep
 
@@ -125,11 +141,43 @@ ruby script/compare_steep.rb
 ```
 
 The script generates real Ruby calls and RBS declarations, runs Steep and reports differences.
-For a single key Steep accepts three substitutions that fail here.
-All three pass an optional key to a required key and have the witness `{}`.
+For one key Steep accepts six substitutions that fail here, three each for Integer and String.
+All six pass an optional key to a required key and have the witness `{}`.
 For a required `Integer`, reading the absent key yields `nil`, which can break arithmetic.
 For a required `Integer?`, a plain `[]` read hides the difference, while `key?` reveals it.
-Among 256 two-key substitutions, Steep accepts 63 that the model rejects.
+Among 256 two-key Integer substitutions, Steep accepts 63 that the model rejects.
 For example, `{ id: Integer, ?age: Integer }` admits `{id: 0}`, which lacks
 the required `:age` in `{ id: Integer, age: Integer }`.
 The comparison measures agreement with this presence-sensitive interpretation.
+
+## Compare concrete values with RBS::Test
+
+Run the value comparison and the independent method-hook example with the same gems.
+
+```sh
+ruby script/compare_runtime.rb
+ruby test/runtime/record.rb
+```
+
+[Values.lean](script/Values.lean) evaluates `Accepts` directly on four rows
+for each of the eight one-key records. The Ruby driver checks the parsed
+field and its optionality, then calls `RBS::Test::TypeCheck#value`.
+This tests a single argument at a time. Steep's experiment asks whether
+every argument of one type can safely be used at another type.
+
+RBS::Test 4.2.0 accepts eight rows rejected by the model.
+
+| Condition | Example signature | Example argument | Cases |
+| --- | --- | --- | --- |
+| Wrong scalar at a present optional key | `{ ?id: Integer }` | `{id: "s"}` | 4 |
+| Explicit nil at an optional non-nullable key | `{ ?id: Integer }` | `{id: nil}` | 2 |
+| Missing required nullable key | `{ id: Integer? }` | `{}` | 2 |
+
+The [Ruby example](test/runtime/record.rb) loads [real signatures](test/runtime/sig/record.rbs)
+and uses `rbs/test/setup`. It first checks that a required Integer rejects
+a string and accepts zero. The three rows above then pass through the hooks.
+In this version the record check iterates `fields` and reads each value
+with `[]`. The parser stores optional keys in `optional_fields`, which that
+loop skips. A missing required key reads as nil on an ordinary empty Hash.
+The first two differences point to unchecked optional values. The third
+also depends on whether a required key promises presence or only a read result.

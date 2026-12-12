@@ -91,3 +91,21 @@ The decoder and serialization still need tests outside that proof.
 A probe of RBS::Test 4.2.0 accepted an explicit nil at an optional Integer
 and even a present string. The parser put id in optional_fields. This
 makes a second scalar and direct value comparison the next useful test.
+
+## Sixth review • 2026-12-12
+
+The new String scalar invalidated the old zero filler. Each source type
+now supplies an accepted sample. Lean proves that changing one coordinate
+of any accepted source row to a failing observation gives a counterexample.
+The CLI checks covered 4,164 substitutions and controls and 22 malformed
+requests. The Steep matrix found three more disagreements in the 48 extra
+one-key pairs. All three involve an optional String becoming required.
+
+Comparing concrete values exposed a separate issue. RBS::Test 4.2.0
+accepted 8/32 values that the model rejects. The parser preserved optional
+keys. Six of these eight are present optional fields with incompatible
+values, so the meaning of a missing key cannot explain them. The other
+two involve missing required nullable keys. Argument hooks independently
+confirmed all three patterns. Keep these as observations under pinned
+versions. Next reduce the 63 two-key Steep differences automatically
+and rerun the reduced programs before extending the type language.

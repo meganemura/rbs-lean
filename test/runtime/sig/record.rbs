@@ -1,0 +1,5 @@
+class RecordProbe
+  def required: ({ id: Integer }) -> void
+  def optional: ({ ?id: Integer }) -> void
+  def nullable: ({ id: Integer? }) -> void
+end

@@ -4,12 +4,21 @@ require "json"
 require "open3"
 
 # Independent examples for each observable row. Lean proves the general result.
-types = [
-  [{ required: true,  nullable: false }, [{ id: 1 }]],
-  [{ required: true,  nullable: true  }, [{ id: 1 }, { id: nil }]],
-  [{ required: false, nullable: false }, [{ id: 1 }, {}]],
-  [{ required: false, nullable: true  }, [{ id: 1 }, {}, { id: nil }]]
-]
+types = [{}, { type: "String" }].flat_map do |kind|
+  row = { id: kind.empty? ? 0 : "s" }
+  [
+    [kind.merge(required: true,  nullable: false), [row]],
+    [kind.merge(required: true,  nullable: true),  [{ id: nil }, row]],
+    [kind.merge(required: false, nullable: false), [{}, row]],
+    [kind.merge(required: false, nullable: true),  [{}, { id: nil }, row]]
+  ]
+end
+
+def reason(row)
+  return "missing_key" if row.empty?
+
+  row[:id].nil? ? "nil_value" : "scalar_type"
+end
 
 requests = []
 expected = []
@@ -17,7 +26,7 @@ types.product(types).each_with_index do |((source, before), (target, after)), in
   id = "case-#{index}"
   requests << JSON.generate(id:, source:, target:)
   differences = before - after
-  failed = differences.map { |row| row.empty? ? "missing_key" : "nil_value" }
+  failed = differences.map { |row| reason(row) }
   response = { id:, ok: differences.empty?, failed: }
   response[:witness] = differences.first unless differences.empty?
   expected << response
@@ -27,27 +36,44 @@ end
 # Keep the JSON key order opposite on each side to detect positional pairing.
 pairs = types.product(types).map do |(id_type, id_rows), (age_type, age_rows)|
   rows = id_rows.product(age_rows).map do |id_row, age_row|
-    id_row.merge(age_row.transform_keys { :age }).transform_values { |n| n && 0 }
+    id_row.merge(age_row.transform_keys { :age })
   end
   [{ id: id_type, age: age_type }, rows]
 end
-candidates = {
-  "age:missing_key" => { id: 0 },
-  "age:nil_value" => { id: 0, age: nil },
-  "id:missing_key" => { age: 0 },
-  "id:nil_value" => { age: 0, id: nil }
-}
+admitted = types.to_h
 pairs.product(pairs).each_with_index do |((source, before), (target, after)), index|
   id = "pair-#{index}"
   requests << JSON.generate(id:, source: { fields: source }, target: { fields: target.to_a.reverse.to_h })
   differences = before - after
-  reasons = candidates.select { |_, row| differences.include?(row) }
+  # Classify each failing coordinate independently, but check the actual
+  # whole-row witness against the full product difference.
+  reasons = {}
+  source.keys.sort.each do |key|
+    (admitted.fetch(source[key]) - admitted.fetch(target[key])).each do |row|
+      reasons["#{key}:#{reason(row)}"] = [key, row]
+    end
+  end
   response = { id:, ok: differences.empty?, failed: reasons.keys }
-  response[:witness] = reasons.values.first unless differences.empty?
+  unless differences.empty?
+    key, row = reasons.values.first
+    witness = source.except(key).transform_values { |type| admitted.fetch(type).last[:id] }
+    witness[key] = row[:id] if row.key?(:id)
+    abort "Invalid expected witness at #{id}" unless differences.include?(witness)
+    response[:witness] = witness
+  end
   expected << response
 end
 
-# An arbitrary number of keys may be filled with zero around a witness.
+# An explicit Integer is interchangeable with the default.
+requests << JSON.generate(id: "explicit", source: types[0].first.merge(type: "Integer"), target: types[0].first)
+expected << { id: "explicit", ok: true, failed: [] }
+
+# A missing age cannot erase or mistype the required name.
+caller = { age: types[2].first, name: types[4].first }
+requests << JSON.generate(id: "typed", source: { fields: caller }, target: { fields: caller.merge(age: types[0].first) })
+expected << { id: "typed", ok: false, failed: ["age:missing_key"], witness: { name: "s" } }
+
+# An arbitrary number of keys may be filled around a witness.
 wide = %i[amount cost count id price].to_h { |key| [key, types.first.first] }
 requests << JSON.generate(id: "wide", source: { fields: wide.merge(price: types[1].first) },
                           target: { fields: wide })
@@ -63,7 +89,9 @@ bad = [
   [JSON.generate(valid.merge(id: 42)), nil],
   [JSON.generate(valid.except(:target)), valid[:id]],
   [JSON.generate(valid.merge(source: { required: "false", nullable: false })), valid[:id]],
-  [JSON.generate(valid.merge(target: valid[:target].merge(type: "String"))), valid[:id]],
+  [JSON.generate(valid.merge(target: valid[:target].merge(type: "Symbol"))), valid[:id]],
+  [JSON.generate(valid.merge(target: valid[:target].merge(type: nil))), valid[:id]],
+  [JSON.generate(valid.merge(target: valid[:target].merge(type: "String", extra: true))), valid[:id]],
   [JSON.generate(valid.merge(unknown: true)), valid[:id]],
   [JSON.generate(multi.merge(target: valid[:target])), "wide"],
   [JSON.generate(multi.merge(source: { fields: {} })), "wide"],

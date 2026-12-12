@@ -8,17 +8,24 @@ private def readRecord (req : Json) (key : String) : Except String Record := do
   let t ← req.getObjVal? key
   let required ← t.getObjValAs? Bool "required"
   let nullable ← t.getObjValAs? Bool "nullable"
-  if (← t.getObj?).size != 2 then throw s!"unexpected field in {key}"
-  return { required, nullable }
+  let obj ← t.getObj?
+  let scalar : Scalar ← match obj.get? "type" with
+    | none | some (.str "Integer") => pure .integer
+    | some (.str "String") => pure .string
+    | _ => throw s!"expected Integer or String in {key}"
+  if (obj.erase "type").size != 2 then throw s!"unexpected field in {key}"
+  return { required, nullable, scalar }
 
 private def reasonName : Reason → String
   | .missingKey => "missing_key"
   | .nilValue   => "nil_value"
+  | .scalarType => "scalar_type"
 
 private def entry (key : String) : Row → Option (String × Json)
   | .missing   => none
   | .nilValue  => some (key, .null)
   | .integer i => some (key, toJson i)
+  | .string s  => some (key, toJson s)
 
 private def result (id : String) (ok : Bool) (failed : List String)
     (witness : Option Json) : Json :=
@@ -45,7 +52,7 @@ private def judgeMulti (id : String) (source target : Json) : Except String Json
     | throw "source and target need the same keys"
   let labels := failed.map fun d => d.field.key ++ ":" ++ reasonName d.reason
   let witness := failed.head?.map fun d =>
-    Json.mkObj (s.keys.filterMap fun key => entry key (d.witness key))
+    Json.mkObj (s.keys.filterMap fun key => entry key (d.witness (Alignment.sample s) key))
   return result id failed.isEmpty labels witness
 
 private def judge (req : Json) (id : String) : Except String Json := do
@@ -57,7 +64,7 @@ private def judge (req : Json) (id : String) : Except String Json := do
   let source ← readRecord req "source"
   let target ← readRecord req "target"
   let failed := failures source target
-  let witness := failed.head?.map fun r => Json.mkObj (entry "id" r.witness).toList
+  let witness := failed.head?.map fun r => Json.mkObj (entry "id" (r.witness source)).toList
   return result id (checkSpec source target) (failed.map reasonName) witness
 
 private def errorJson (id : Json) (message : String) : Json :=
