@@ -90,6 +90,11 @@ three. This verifies the length and write shape, under the assumption
 that the prefix test cannot mutate the fresh tuple.
 
 Steep 2.1.0 writes index one of a copy of a send node's children in
-`lib/steep/type_construction.rb`. Next determine whether the parser's
-layout implies the same length fact for every send node that reaches
-that store.
+`lib/steep/type_construction.rb`. Steep's own parser supplied a child
+array with a receiver and selector in four attribute and indexed
+assignments using `||=` and `&&=`. The oracle confirms that each
+selector write is in bounds. A safe-navigation assignment gave
+`:csend`, outside the analyzed `:send` branch. This checks actual
+parser output. Establishing the length invariant for all send nodes,
+including those constructed by later AST passes, requires a model of
+their constructors.
