@@ -982,6 +982,12 @@ signature as `Discount#price`. Returning early on `n <= 0` covers both.
 [Lean](Rbs/GuardedPrice.lean) checks every integer for each supplied
 implementation. This assumes the actual dispatch is among them.
 
+After `saved = n` and `n = other`, [the same guard](PIECEWISE.md#which-value-did-the-guard-check)
+still protects `price(saved)`. For the original shop method, `price(n)`
+now fails the Integer requirement at `n = 0, other = -1`.
+[Lean](Rbs/GuardedCopies.lean) traces the argument through local copies
+and constructs the initial inputs for a failing call.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

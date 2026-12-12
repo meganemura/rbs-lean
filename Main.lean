@@ -4,7 +4,7 @@ import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
 import Rbs.ArithmeticLocal
-import Rbs.GuardedPrice
+import Rbs.GuardedCopies
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -506,11 +506,34 @@ private def judgePiecewise (id : String) (req : Json) : Except String Json := do
       ("after", toJson (Piecewise.run b n))]
     return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["result"]), ("witness", witness)])
 
+private def judgeGuardedCopies (id : String) (flow : Json) (guard : Piecewise.Test)
+    (methods : List Piecewise.Method) : Except String Json := do
+  if (← flow.getObj?).size != 4 then throw "expected parameters, checked, copies and reads"
+  let ps ← flow.getObjValAs? (List String) "parameters"
+  unless ps.Nodup do throw "duplicate parameter"
+  if ps.any String.isEmpty then throw "expected nonempty names"
+  let checked ← flow.getObjValAs? String "checked"
+  let p ← readCopies flow
+  let [name] := p.reads | throw "expected one local read"
+  let some [i] := Origins.positions ps p.copies p.reads | throw "unbound local"
+  if h : ps.idxOf checked < ps.length then
+    let f : GuardedCopies.Flow ps := ⟨⟨ps.idxOf checked, h⟩, p.copies, name⟩
+    let common := [("id", toJson id), ("origin", toJson i.val)]
+    match GuardedCopies.witness f i guard methods with
+    | none => return Json.mkObj (common ++ [("ok", .bool true), ("failed", .arr #[])])
+    | some (k, n) =>
+      let inputs := List.ofFn (GuardedCopies.inputs i guard n)
+      let w := Json.mkObj [("index", toJson k), ("amount", toJson n), ("inputs", toJson inputs)]
+      return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["nil_result"]), ("witness", w)])
+  else throw "expected guard on a parameter"
+
 private def judgeGuardedPrice (id : String) (req : Json) : Except String Json := do
-  if (← req.getObj?).size != 3 then throw "expected id, guard and methods"
+  let flow := (← req.getObj?).contains "flow"
+  if (← req.getObj?).size != (if flow then 4 else 3) then throw "unexpected guarded price fields"
   let guard ← readZeroTest (← req.getObjValAs? String "guard")
   let methods ← (← (← req.getObjVal? "methods").getArr?).toList.mapM readPrice
   if methods.isEmpty then throw "expected at least one implementation"
+  if flow then return ← judgeGuardedCopies id (← req.getObjVal? "flow") guard methods
   match GuardedPrice.witness guard methods with
   | none => return result id true [] none
   | some (i, n) =>

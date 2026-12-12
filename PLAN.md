@@ -9,29 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The guarded caller is safe on the original Discount
-implementation. A supplied override with the same signature fails at
-zero. The stricter positive guard covers both. This analysis assumes
-that the guarded amount is exactly the amount used by the call.
+**What changed.** The caller proof now follows copies of the guarded
+amount. Using the saved value preserves the guard after reassignment.
+Using the new value fails on a concrete input. The receiver is still
+assumed to come directly from one parameter.
 
-**Next action.** Track the value passed to the method across local
-copies and reassignment. Combine the existing parameter origin proof
-with the guard and implementation checks.
+**Next action.** Trace the receiver through copies and reassignment.
+Select the supplied candidate set for its original parameter. Keep
+the current check for the final Integer argument.
 
-**Claim and risk.** A sign check applies to a value at the point where
-the condition is evaluated. A copy made before reassignment keeps the
-checked value. If the argument comes from an independent Integer
-parameter, it can be negative even when the first input passed its
-guard. Equal types alone do not imply equal origins.
+**Claim and risk.** Two unrelated owners can declare the same method
+with the same signature and disagree at zero. The local variable's
+original name can point to the wrong implementation after a copy.
+An RBS parameter type alone cannot establish runtime coverage.
 
-**Exit test.** Require safety when a saved copy of the guarded amount
-is passed after the original is overwritten. Require a concrete pair
-of inputs when the overwritten amount is used instead. Replay both
-cases in CRuby, including a control where the two inputs happen to
-agree. Retain the explicit dispatch coverage assumption.
+**Exit test.** Compare a saved receiver with a rebound receiver, using
+the same guarded integer. Confirm the selected owner and failing input
+in CRuby. Reject unbound reads and confusion between Integer arguments
+and receivers. Preserve the explicit assumption that all implementations
+used by the selected receiver are among those supplied.
 
-**Then decide.** Evaluate whether the next missing link is receiver
-reassignment or inherited implementation lookup.
+**Then decide.** Assess inherited lookup and the remaining gaps in
+the evidence for runtime dispatch.
 
 ## Parallel experiment on mutable tuples
 

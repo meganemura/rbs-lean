@@ -719,3 +719,24 @@ also requires that the amount reaches the call unchanged. The parallel
 array experiment showed how clearing an array invalidates a length check.
 Test whether a local copy of a checked amount survives reassignment of
 the original, and whether checking the wrong value yields a counterexample.
+
+## Thirty-fourth review • 2026-12-12
+
+[GuardedCopies](Rbs/GuardedCopies.lean) connects the parameter origin
+proof to the guarded caller. It constructs a full integer input vector
+for each reported failure. The independent evaluator covered 2,688
+combinations of guards, ordered method pairs and copy sequences. The
+checker rejected 11 malformed requests and the adapter rejected eight
+unsupported caller changes.
+
+In the original shop, n = 0 and other = −1 reached the call after
+saving n and overwriting it with other. Passing the saved value
+succeeded. Passing n raised a missing method on nil. Setting both
+inputs to zero hid the difference. Fifty CRuby traces in the isolated
+test verified the forwarded argument or the absence of a call. Steep
+and Scarp warned on both versions.
+
+The proof assumes independent Integer inputs and a fixed set of supplied
+implementations. The receiver currently cannot participate in copies.
+Follow the receiver to its original parameter next, then check the
+candidate set associated with that origin.

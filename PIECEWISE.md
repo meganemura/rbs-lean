@@ -140,8 +140,9 @@ Indices start at zero.
 ### What to check before relying on a result
 
 The [adapter](script/guarded_price.rb) requires an isolated caller with
-two distinct required parameters, an early return of 0 and a direct
-call on one parameter passing the other unchanged. It gets the receiver
+distinct required parameters, an early return of 0 and a call on the
+receiver parameter. Integer locals may be copied between the guard and
+the call as described below. It gets the receiver
 class from the matching RBS position and checks the Integer input and
 result. It requires matching files of top-level classes, a root receiver
 class and explicit implementations in every supplied direct subclass.
@@ -156,3 +157,65 @@ Reopening classes, singleton methods, mixins, refinements or later changes
 can invalidate coverage. A witness demonstrates a possible failure for
 one supplied implementation. Whether production code can reach that
 implementation on that input is a separate question.
+
+## Which value did the guard check?
+
+The [saved](test/method/guarded/saved.rb) and [rebound](test/method/guarded/rebound.rb)
+callers share a [signature](test/method/guarded/copies.rbs). Both execute
+the same assignments. Only the final argument differs.
+
+```ruby
+return 0 if n < 0
+saved = n
+n = other
+discount.price(saved).bit_length  # or discount.price(n).bit_length
+```
+
+Use the original shop implementation for this comparison.
+
+```sh
+dir=test/method/guarded
+shop=../tydy/test/fixtures/shop
+bundle exec ruby script/guarded_price.rb "$dir/saved.rb" "$dir/copies.rbs" "$shop/lib/pricing.rb" "$shop/sig/pricing.rbs"
+bundle exec ruby script/guarded_price.rb "$dir/rebound.rb" "$dir/copies.rbs" "$shop/lib/pricing.rb" "$shop/sig/pricing.rbs"
+```
+
+The saved case passes. The second exits 1 and reports this witness.
+
+```json
+{"selector":"Discount#price","amount":-1,"result":null,"inputs":{"n":0,"other":-1}}
+```
+
+At entry, zero passes the guard. The two locals then hold 0 and −1.
+The [shop replay](test/method/shape_shop.rb) observes 0 for the saved
+call and a missing method on nil for the rebound call. Giving both
+parameters zero hides the difference. The [isolated test](test/method/guarded_price.rb)
+also traces the actual arguments and checks the warnings from Steep
+and Scarp. Both report a possible missing method on both reads.
+
+[GuardedCopies.witness_none_iff](Rbs/GuardedCopies.lean) quantifies over
+all integer argument vectors and supplied implementations. It uses
+[Origins.execute_map](Rbs/Origins.lean) to relate the final read to an
+initial parameter. If the guard checked that parameter, the original
+guard applies. Otherwise any integer can reach the call because the
+parameters are independent. The checker covers both half-lines.
+`witness_valid` proves that the constructed inputs get past the guard,
+execute the given copies and pass the failing amount to the selected
+implementation.
+
+For JSON Lines, the optional `flow` field in `--guarded-price` looks like this.
+
+```json
+{"parameters":["n","other"],"checked":"n","copies":[["saved","n"],["n","other"]],"reads":["n"]}
+```
+
+Each copy lists destination first. There is exactly one final read. The
+checker returns its zero-based `origin` in the Integer parameter list.
+On failure the witness includes `inputs` in that same order. The Ruby
+adapter maps those values back to names. Its `site.amount.position`
+refers to the original RBS parameter list including the receiver.
+
+The model allows straight-line copies of existing Integer locals. It
+rejects unbound reads, conditional assignments, arithmetic in the copies
+and reassignment of the receiver. Input correlations such as a guarantee
+that both arguments are always equal are outside this contract.

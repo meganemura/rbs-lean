@@ -112,3 +112,29 @@ rescue NoMethodError => e
   raise unless e.name == :bit_length && e.receiver.nil?
 end
 puts "Guarded shop: base passed, adding Seasonal broke the call at zero, positive guard passed."
+
+saved, rebound, copies_sig = %w[saved.rb rebound.rb copies.rbs].map do |file|
+  File.read(File.join(__dir__, "guarded", file))
+end
+kept = GuardedPrice.check(saved, copies_sig, source, signature)
+stale = GuardedPrice.check(rebound, copies_sig, source, signature)
+abort kept.inspect unless kept[:status] == "safe"
+w = stale.fetch(:witness)
+abort stale.inspect unless w == { selector: "Discount#price", amount: -1, result: nil, inputs: { n: 0, other: -1 } }
+clients = [saved, rebound].map do |text|
+  env = Module.new
+  env.module_eval(text)
+  env::Probe.new
+end
+n, other = w.fetch(:inputs).values_at(:n, :other)
+clients.each do |probe|
+  abort "equal inputs should agree" unless probe.run(Discount.new, n, n).zero?
+end
+abort "expected saved value" unless clients.first.run(Discount.new, n, other).zero?
+begin
+  clients.last.run(Discount.new, n, other)
+  abort "expected a missing method on nil"
+rescue NoMethodError => e
+  raise unless e.name == :bit_length && e.receiver.nil?
+end
+puts "Guarded shop copies: n=0 and other=-1, saved succeeded and rebound failed. Equal inputs agreed."

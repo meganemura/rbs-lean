@@ -850,6 +850,12 @@ bundle exec ruby script/piecewise.rb Discount#price "$shop/lib/pricing.rb" "$sho
 [Lean](Rbs/GuardedPrice.lean) で証明できます。実行時に選ばれる実装が
 検査対象に含まれていることが前提です。
 
+元の shop の実装で、負の入力を除いてから `saved = n`、`n = other` と
+代入すると、[最初の条件](PIECEWISE.md#which-value-did-the-guard-check) は
+`price(saved)` には有効です。`price(n)` は `n = 0, other = -1` で
+nil を返します。[Lean](Rbs/GuardedCopies.lean) は代入を辿って
+呼び出しに渡る値の由来を求め、失敗する場合は元の入力を構成します。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

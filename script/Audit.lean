@@ -60,6 +60,7 @@ run_cmd do
                  ``Rbs.Origins.positions_iff, ``Rbs.Origins.unbound_iff,
                  ``Rbs.GuardedPrice.witness_valid, ``Rbs.GuardedPrice.witness_none_iff,
                  ``Rbs.GuardedPrice.dispatch_safe,
+                 ``Rbs.GuardedCopies.witness_none_iff, ``Rbs.GuardedCopies.witness_valid,
                  ``Rbs.Piecewise.select_same, ``Rbs.Piecewise.nil_iff, ``Rbs.Piecewise.nonnegative_iff,
                  ``Rbs.Piecewise.observations_iff, ``Rbs.Piecewise.witness_none_iff,
                  ``Rbs.Piecewise.witness_valid, ``Rbs.Piecewise.calls_iff,

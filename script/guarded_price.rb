@@ -17,28 +17,47 @@ module GuardedPrice
     klass = Reader.lookup(decls, CLASS, owner)
     f = Reader.method_type(klass, name)
     types = f.required_positionals
-    unless decls.one? && !klass.super_class && params.size == 2 && types.size == 2 &&
-           Reader.domain(f.return_type) == INTEGER && body.size == 2
-      raise ArgumentError, "expected one caller with two parameters, guard and Integer result"
+    unless decls.one? && !klass.super_class && params.size == types.size &&
+           Reader.domain(f.return_type) == INTEGER && body.size >= 2
+      raise ArgumentError, "expected one caller with matching parameters, guard and Integer result"
     end
-    early, use = body
+    early, *between, use = body
     unless use.is_a?(Prism::CallNode) && use.call_operator == "." && use.name == :bit_length &&
            !use.arguments && !use.block
       raise ArgumentError, "expected Integer#bit_length"
     end
     call = use.receiver
     arg = NestedCall.unary(call)
-    unless arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? &&
-           params.sort == [arg.name, call.receiver.name].sort
-      raise ArgumentError, "expected the two separate parameters as argument and receiver"
+    receiver = call.receiver.name
+    unless arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && params.include?(receiver)
+      raise ArgumentError, "expected a local argument and a parameter as receiver"
     end
-    position = params.index(arg.name)
-    raise ArgumentError, "expected Integer argument" unless Reader.domain(types[position].type) == INTEGER
-    guard = Piecewise.guard(early, arg.name)
+    integers = params - [receiver]
+    unless integers.all? { |p| Reader.domain(types[params.index(p)].type) == INTEGER }
+      raise ArgumentError, "expected Integer parameters apart from receiver"
+    end
+    unless early.is_a?(Prism::IfNode) && early.predicate.is_a?(Prism::CallNode) &&
+           early.predicate.receiver.is_a?(Prism::LocalVariableReadNode) &&
+           integers.include?(checked = early.predicate.receiver.name)
+      raise ArgumentError, "expected a guard on an Integer parameter"
+    end
+    guard = Piecewise.guard(early, checked)
     raise ArgumentError, "expected early return 0" unless guard.fetch(:result) == 0
-    { caller: "#{owner}##{name}", guard: guard.fetch(:test), guard_span: NestedCall.span(early),
-      amount: { name: arg.name, position:, span: NestedCall.span(arg), type_span: NestedCall.type_span(types[position].type) },
-      call: NestedCall.call(call, params.index(call.receiver.name), types) }
+    copies = Origins.copies(between)
+    if copies.flatten.include?(receiver) || arg.name == receiver
+      raise ArgumentError, "receiver cannot participate in integer copies"
+    end
+    # Prism also parses an uninitialized self-copy (x = x) as a local read.
+    bound = integers.dup
+    copies.each do |dst, src|
+      raise ArgumentError, "expected a previously bound local" unless bound.include?(src)
+      bound << dst
+    end
+    raise ArgumentError, "unbound argument" unless bound.include?(arg.name)
+    flow = { parameters: integers, checked:, copies:, reads: [arg.name] }
+    site = { caller: "#{owner}##{name}", guard: guard.fetch(:test), guard_span: NestedCall.span(early),
+             call: NestedCall.call(call, params.index(receiver), types) }
+    [site, flow, params, types, arg]
   end
 
   def implementations(selector, source, signature, caller)
@@ -72,14 +91,24 @@ module GuardedPrice
   def check(probe, probe_sig, source, signature)
     files = { caller: probe, caller_rbs: probe_sig, methods: source, methods_rbs: signature }
     raise ArgumentError, "expected UTF-8" unless files.values.all?(&:valid_encoding?)
-    site = client(probe, probe_sig)
+    site, flow, params, types, arg = client(probe, probe_sig)
     methods = implementations(site.dig(:call, :selector), source, signature, site.fetch(:caller).split("#").first)
     req = { id: site.fetch(:caller), guard: site.fetch(:guard), methods: methods.map { _1.fetch(:computation) } }
+    # The direct two-parameter case retains its original report shape.
+    if flow[:parameters].size > 1 || !flow[:copies].empty?
+      site[:flow] = req[:flow] = flow
+    end
     row = oracle([req], "--guarded-price").first
+    origin = flow[:parameters].fetch(req[:flow] ? row.fetch("origin") : 0)
+    position = params.index(origin)
+    site[:amount] = { name: arg.name, position:, span: NestedCall.span(arg), type_span: NestedCall.type_span(types[position].type) }
     report = { status: row.fetch("ok") ? "safe" : "unsafe", site:, methods:,
                sha256: files.transform_values { Digest::SHA256.hexdigest(_1) } }
     if (w = row["witness"])
       report[:witness] = { selector: methods.fetch(w.fetch("index")).fetch(:selector), amount: w.fetch("amount"), result: nil }
+      if req[:flow]
+        report[:witness][:inputs] = flow[:parameters].zip(w.fetch("inputs")).to_h
+      end
     end
     report
   end

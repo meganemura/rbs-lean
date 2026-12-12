@@ -10,16 +10,17 @@ BASE, BASE_SIG = [METHODS, SIG].map { _1.split("class Seasonal").first }
 STRICT = PROBE.sub("n < 0", "n <= 0")
 FAILED = { selector: "Seasonal#price", amount: 0, result: nil }
 
-def static(probe)
+def static(probe, client_sig: CLIENT_SIG, methods: METHODS, sig: SIG)
   Dir.mktmpdir do |dir|
     Dir.mkdir("#{dir}/sig")
-    File.write("#{dir}/sig/price.rbs", SIG + CLIENT_SIG)
+    File.write("#{dir}/sig/price.rbs", sig + client_sig)
     File.write("#{dir}/probe.rb", probe)
-    File.write("#{dir}/price.rb", METHODS)
+    File.write("#{dir}/price.rb", methods)
     File.write("#{dir}/Steepfile", "target :app do\n  signature 'sig'\n  check 'price.rb', 'probe.rb'\nend\n")
     steep = typecheck("Steep", dir, Gem.ruby, Gem.bin_path("steep", "steep", "2.1.0"), "check", "-j1")
     scarp = typecheck("Scarp", dir, Scarp.command_env, Scarp.executable, "check", "--jobs=1")
-    expected = [["probe.rb", 4, "Ruby::NoMethod"]]
+    line = probe.lines.index { _1.include?(".bit_length") } + 1
+    expected = [["probe.rb", line, "Ruby::NoMethod"]]
     abort "#{steep} #{scarp}" unless steep == expected && scarp == expected
   end
 end
@@ -105,3 +106,65 @@ Dir.mktmpdir do |dir|
                      (rc == 2 ? parsed.key?(:reason) : parsed[:sha256][:caller] == Digest::SHA256.hexdigest(code))
   end
 end
+
+SAVED, REBOUND, COPIES_SIG = %w[saved.rb rebound.rb copies.rbs].map do |file|
+  File.read(File.join(__dir__, "guarded", file))
+end
+abort "expected only the final read to change" unless SAVED.sub("price(saved)", "price(n)") == REBOUND
+stale = { selector: "Discount#price", amount: -1, result: nil, inputs: { n: 0, other: -1 } }
+[SAVED, REBOUND].each do |source|
+  saved = source == SAVED
+  report = GuardedPrice.check(source, COPIES_SIG, BASE, BASE_SIG)
+  abort report.inspect unless report[:status] == (saved ? "safe" : "unsafe") &&
+    report.dig(:site, :amount, :position) == (saved ? 1 : 2) &&
+    report[:witness] == (saved ? nil : stale)
+  strict = GuardedPrice.check(source.sub("n < 0", "n <= 0"), COPIES_SIG, METHODS, SIG)
+  expected = FAILED.merge(inputs: { n: 1, other: 0 })
+  abort strict.inspect unless strict[:status] == (saved ? "safe" : "unsafe") &&
+    strict[:witness] == (saved ? nil : expected)
+  env = Module.new
+  env.module_eval(BASE + source)
+  caller = env::Probe.new
+  values = [-10**30, -1, 0, 1, 10**30]
+  values.product(values).each do |n, other|
+    passed = []
+    trace = TracePoint.new(:call) do |event|
+      if event.defined_class == env::Discount && event.method_id == :price
+        passed << event.binding.local_variable_get(:amount)
+      end
+    end
+    actual = begin
+      trace.enable { caller.run(env::Discount.new, n, other) }
+    rescue NoMethodError => e
+      raise unless e.name == :bit_length && e.receiver.nil?
+      :nil_result
+    end
+    value = saved ? n : other
+    expected = if n.negative? || value.zero?
+                 0
+               elsif value.negative?
+                 :nil_result
+               else
+                 (value + 1).bit_length
+               end
+    abort [passed, n, other, actual].inspect unless passed == (n.negative? ? [] : [value]) && actual == expected
+  end
+  static(source, client_sig: COPIES_SIG, methods: BASE, sig: BASE_SIG)
+end
+# Receiver in the middle. The guard checks the second Integer.
+reordered = GuardedPrice.check(REBOUND.sub("(discount, n, other)", "(other, discount, n)"),
+                               COPIES_SIG.sub("::Discount, Integer", "Integer, ::Discount"), BASE, BASE_SIG)
+abort reordered.inspect unless reordered.dig(:site, :amount, :position).zero? && reordered[:witness] == stale
+bad = ["saved = discount", "discount = other", "saved = saved", "saved = 0", "saved = n + 1",
+       "saved = n if other < 0", "saved = n; touch"].map { SAVED.sub("saved = n", _1) }
+bad << SAVED.sub("n < 0", "saved < 0")
+bad.each do |candidate|
+  abort "unchanged copy mutation" if candidate == SAVED
+  begin
+    GuardedPrice.check(candidate, COPIES_SIG, BASE, BASE_SIG)
+    abort "accepted invalid copy #{candidate}"
+  rescue ArgumentError
+    next
+  end
+end
+puts "Guarded copies: 50 CRuby argument traces, #{bad.size} rejections, both checkers warned on both reads."
