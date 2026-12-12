@@ -85,3 +85,4 @@ ruby -S bundle exec ruby test/method/bound_recovery.rb
 ruby -S bundle exec ruby test/method/bound_client.rb
 ruby -S bundle exec ruby test/method/array_convert.rb
 ruby -S bundle exec ruby test/method/array_alias.rb
+ruby -S bundle exec ruby test/method/type_arguments.rb

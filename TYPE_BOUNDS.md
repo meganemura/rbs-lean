@@ -734,3 +734,87 @@ Pass `--lean` to the report command to print the kernel replay.
 [Writing through this result](ARRAYS.md#appending-through-the-result-of-arraytry_convert)
 exposes a separate risk. Even a valid concrete result type can allow
 an append that changes the element type seen by the original caller.
+
+## Reading an explicit type argument list
+
+```ruby
+a = Hash.try_convert({1 => "s"}) # $ Integer, String
+a.fetch(1).bit_length
+
+b = Hash.try_convert({1 => "s"}) # $ (Integer), String
+b.fetch(1).bit_length
+```
+
+Both calls to `bit_length` raise `NoMethodError` on the string
+`"s"`. Steep 2.1.0 and Scarp 0.1.0 report the first at their default
+threshold. For the second, enabling hints reveals
+`Ruby::InsufficientTypeArgument` at the conversion.
+
+[The probe](script/type_arguments.rb) checks the first core overload,
+`[K, V] (::hash[K, V] hash) -> ::Hash[K, V]`. Neither type parameter
+has a bound. The difference occurs before checking any bounds.
+
+### Which arguments reach the call?
+
+For the two explicit lists, Steep selects the same declaration. The
+observed substitutions and the type of the fetched value differ.
+
+| Comment after the dollar sign | Arguments read | Result type | Type after fetch |
+| --- | --- | --- | --- |
+| Integer, String | Integer and String | Hash[Integer, String] | String |
+| (Integer), String | Integer | Hash[untyped, untyped] | untyped |
+| Integer, (String) | Integer and String | Hash[Integer, String] | String |
+
+The experiment obtains the intended entries by parsing the whole list
+as the elements of an RBS tuple. It subtracts the opening bracket from
+the character offsets and checks every source slice. In the second row,
+the first span covers `Integer` at positions 1 through 7. The next
+character at position 8 is `)`. Steep's `each_rbs_type` searches for
+optional whitespace followed by a comma starting at that end position.
+It stops before reading String. In the third row the closing parenthesis
+follows the final entry, so both entries have already been read.
+
+The Steep observation records the actual values and spans returned by
+`TypeApplication#types`, the arguments used by `try_method_type`, the
+selected declaration and instantiated type, and the type at `fetch`.
+The Scarp measurement covers its CLI diagnostics on the same source.
+
+### Ten runtime checks
+
+[The regression](test/method/type_arguments.rb) combines one ordinary
+call and nine applications with explicit types. Both CLIs caught six
+invalid calls to `bit_length`. These include the ordinary call and
+five explicit lists with a visible first separator. An optional
+`(Integer)?`, `Array[(Integer)]`, and a nested `Hash[Integer, String]`
+retain that separator. When grouping the entire first type, the
+single and double Integer groups and the grouped Array and Hash
+keys all lost the second argument. These four cases produced only
+the arity hint. CRuby raised on the same receiver in all ten runs.
+
+### What follows from the spans
+
+[TypeArguments](Rbs/TypeArguments.lean) takes an ordered list of
+entries with a flag at each reported end position. Each flag indicates
+whether the separator is visible there. `read_prefix` proves the
+scanner returns an initial segment of that list. `all_iff` proves that
+it preserves the whole ordered list exactly when each nonfinal entry
+has a visible separator. `arity_iff` establishes that retaining the
+count is equivalent under this prefix rule. The argument uses no
+uniqueness assumption on values.
+
+The Ruby adapter supplies the intended entries and the observed
+separators. Its fixtures use built-in names with known normalization.
+Lean replays all nine explicit lists against the observed arguments.
+Changing one separator flag while retaining the original trace makes
+the generated equality fail. The model assumes correct individual
+parses and ordering. Resolving type names, reporting spans and
+inferring method types remain Ruby observations.
+
+```sh
+lake build Rbs.TypeArguments
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_arguments.rb
+bundle exec ruby test/method/type_arguments.rb
+```
+
+Use `--lean` to print the generated equalities.

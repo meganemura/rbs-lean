@@ -260,6 +260,12 @@ concrete result type allowed an empty string to enter an integer array.
 A copy protected the original. Lean proves the condition for all
 permitted appends and checks both arrays in 12 executions.
 
+[Grouping a type argument](../../TYPE_BOUNDS.md#reading-an-explicit-type-argument-list)
+in `Hash.try_convert` hid the second type from Steep in four examples.
+Both installed CLIs missed the resulting invalid `bit_length` call.
+Lean proves when scanning from the reported end of each type preserves
+the full list of arguments.
+
 ---
 
 [Japanese](README.ja.md)

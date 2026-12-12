@@ -1369,3 +1369,22 @@ A separate observation from tydy concerns parentheses at the root of
 the first explicit type argument. Next test this on the unbounded
 Hash.try_convert overload so forward references cannot mask lost
 arguments.
+
+## Sixty-sixth review • 2026-12-12
+
+[Reading explicit type arguments](TYPE_BOUNDS.md#reading-an-explicit-type-argument-list)
+isolated the location problem found in the parallel tydy investigation.
+For Hash.try_convert, grouping the whole first type hid the next argument
+in four examples. The return type became Hash[untyped, untyped]. Both
+installed CLIs reported an arity hint and missed the method call error.
+The other six cases produced a call error. All ten failed in CRuby.
+
+The measured argument lists agree with a prefix scan. Lean proves the
+precise separator condition for complete coverage, and changing one
+observed flag breaks the replay. The count criterion depends on the
+prefix property. An edit that can replace one argument with another
+also needs a comparison of the resolved entries.
+
+Next try parsing the complete list in a separate checker process.
+Preserve locations in the original source and use nested commas and
+non-ASCII text as controls.

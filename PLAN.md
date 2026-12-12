@@ -9,35 +9,32 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Applying all type arguments restored append
-diagnostics for an explicit narrow array. A wider concrete type still
-permitted a write that broke the original array. Lean combined the
-forward bound with an obligation conditional on sharing.
+**What changed.** In the first Hash.try_convert overload, parentheses
+around the first explicit type can hide the location of the next
+separator. Steep recovered with an untyped key and value. Two installed
+CLIs missed four downstream errors reproduced in CRuby.
 
-**Shared with tydy.** Compare both the selected type and the write
-access it permits. The tydy probe also found that grouping the first
-type argument in parentheses can cause a later argument to disappear
-in Steep. Preserve the intended argument count and slot correspondence
-as evidence before interpreting a type application.
+**Shared with tydy.** Capture the resolved argument list and locations
+as well as the call result. Counting entries detects loss under a
+prefix scan. Edits can also change an entry while preserving the count.
 
-**Next action.** Use the real first overload of Hash.try_convert,
-which has two unbounded type parameters. Compare ordinary calls,
-explicit applications, parentheses around the first or last type,
-and parentheses nested inside a type constructor.
+**Next action.** In an isolated worker, parse the full list as tuple
+elements. Reparse the corresponding slices of the original buffer to
+retain source locations. Compare that worker with the installed Steep
+behavior on the same calls.
 
-**Claim and risk.** If the parser reports only the inner type's span,
-a separator search starting at that end position can stop at a closing
-parenthesis. Arity recovery can erase the type of a later value and
-hide a downstream call error even with no upper bound.
+**Claim and risk.** Whole-list parsing can expose all entries even
+with root parentheses. The synthetic brackets introduce an offset,
+and commas inside nested types or string literals can mislead a
+textual split. Location preservation needs a separate check.
 
-**Exit test.** Compare the intended list with the RBS spans, the
-arguments Steep reads, the selected method and result type, the two
-CLI diagnostic thresholds and the downstream call in CRuby. Verify
-a condition for retaining all arguments under the supplied span and
-separator observations.
+**Exit test.** Recover the four lost calls and preserve the six other
+decisions. Check nested commas and Unicode controls, resolved entries,
+original character ranges and the actual downstream diagnostics.
+Record any difference between tuple grammar and annotation grammar.
 
-**Then decide.** Use the first loss of coverage to choose a narrow
-repair experiment or inspect how edits change the source spans.
+**Then decide.** Choose a narrower treatment of malformed annotations
+or a source edit that changes the observed argument list.
 
 ## Parallel experiment on mutable tuples
 
