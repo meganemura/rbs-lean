@@ -4,6 +4,7 @@ import Main
 import Rbs.IndexedOrAssign
 import Rbs.SafeNavigation
 import Rbs.SorterBuckets
+import Rbs.SourcePosition
 
 open Lean
 
@@ -88,6 +89,7 @@ run_cmd do
                  ``Rbs.KeywordReaders.sources_iff, ``Rbs.KeywordReaders.counterexample, ``Rbs.KeywordReaders.reader_type,
                  ``Rbs.SwapSites.width, ``Rbs.SwapSites.scan_iff, ``Rbs.SwapSites.check_iff, ``Rbs.SwapSites.choices_iff,
                  ``Rbs.SwapSites.byte_width, ``Rbs.SwapSites.byte_split,
+                 ``Rbs.SourcePosition.utf16_extra, ``Rbs.SourcePosition.decode_iff,
                  ``Rbs.ReaderSwap.preserves_iff, ``Rbs.ReaderSwap.concrete_iff,
                  ``Rbs.ReaderSwap.possible_iff, ``Rbs.ReaderSwap.ambiguous_iff, ``Rbs.ReaderSwap.possible_preserves_iff,
                  ``Rbs.ReaderSwap.universal_iff, ``Rbs.ReaderSwap.family_iff,

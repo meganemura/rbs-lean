@@ -337,3 +337,21 @@ regression prepends ASCII, accented, Japanese and non-BMP characters
 to the installed RBS signature. The character range selects `Symbol`;
 using its character offsets as byte offsets selects `Entry[` instead.
 The actual slot exchange preserves the bytes outside both spans.
+
+### Source columns
+
+The [column model](Rbs/SourcePosition.lean) distinguishes UTF-8 bytes,
+Unicode scalar values and UTF-16 code units within one decoded line.
+The executable decoder returns a scalar index only when the supplied
+column is an exact boundary. `decode_iff` proves the accepted indices
+are precisely the in-range prefixes with that column. UTF-16 columns
+exceed scalar columns by the number of supplementary characters in the
+prefix, as proved by `utf16_extra`.
+
+The [RBS observation](test/method/source_position.rb) takes real name
+locations from signatures with ASCII, accented, Japanese and non-BMP
+prefixes. It compares the start and end positions with all three units
+and checks rejection inside a UTF-8 sequence or between UTF-16
+surrogates. The model assumes that the correct decoded line and column
+unit were supplied. It does not decide which unit a diagnostic protocol
+uses or check that RBS selected the right source span.
