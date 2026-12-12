@@ -3,7 +3,7 @@ import Rbs.Tuple
 import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
-import Rbs.Arithmetic
+import Rbs.ArithmeticLocal
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -397,12 +397,23 @@ private partial def readArithmetic : Json → Except String Arithmetic.Expr
     return .add (← readArithmetic a) (← readArithmetic b)
   | _ => throw "unsupported integer expression"
 
+private partial def readOpenExpr : Json → Except String Arithmetic.OpenExpr
+  | .str "local" => return .read
+  | .arr xs => do
+    let [.str "+", a, b] := xs.toList | throw "expected a binary addition"
+    return .add (← readOpenExpr a) (← readOpenExpr b)
+  | other => do return .plain (← readArithmetic other)
+
 private def readComputation (req : Json) (key : String) : Except String Arithmetic.Method := do
   let obj ← req.getObjVal? key
-  if (← obj.getObj?).size != 2 then throw "expected default and body"
+  let fields ← obj.getObj?
+  if (fields.erase "let").size != 2 then throw "expected default, optional let and body"
   let d ← obj.getObjVal? "default"
   let fallback ← if d == .null then pure none else some <$> d.getInt?
-  return ⟨fallback, ← readArithmetic (← obj.getObjVal? "body")⟩
+  let body ← obj.getObjVal? "body"
+  match fields.get? "let" with
+  | none => return ⟨fallback, ← readArithmetic body⟩
+  | some init => return Arithmetic.inlineLocal ⟨fallback, ← readArithmetic init, ← readOpenExpr body⟩
 
 private def judgeArithmetic (id : String) (req : Json) : Except String Json := do
   if (← req.getObj?).size != 4 then throw "expected id, name, before and after"

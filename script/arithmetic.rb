@@ -22,16 +22,18 @@ module Arithmetic
     Reader.only(owner.body.body.select { _1.name.to_s == method_name }, "method #{method_name}")
   end
 
-  def expression(node, amount, keyword)
+  def expression(node, amount, keyword, local = nil)
     case node
     when Prism::IntegerNode
       node.value
     when Prism::LocalVariableReadNode
-      raise ArgumentError, "expected the positional argument" unless node.name == amount && node.depth.zero?
+      raise ArgumentError, "expected a direct read" unless node.depth.zero?
+      return "local" if node.name == local
+      raise ArgumentError, "expected the amount or saved integer" unless node.name == amount
       "amount"
     when Prism::ParenthesesNode
       raise ArgumentError, "expected parentheses around an expression" unless node.body.is_a?(Prism::StatementsNode)
-      expression(Reader.only(node.body.body, "expression"), amount, keyword)
+      expression(Reader.only(node.body.body, "expression"), amount, keyword, local)
     when Prism::OrNode
       unless node.left.is_a?(Prism::LocalVariableReadNode) && node.left.depth.zero? && node.left.name == keyword &&
              node.right.is_a?(Prism::IntegerNode) && node.operator == "||"
@@ -43,7 +45,7 @@ module Arithmetic
         raise ArgumentError, "expected infix integer addition"
       end
       rhs = Reader.only(node.arguments&.arguments, "right operand")
-      ["+", expression(node.receiver, amount, keyword), expression(rhs, amount, keyword)]
+      ["+", expression(node.receiver, amount, keyword, local), expression(rhs, amount, keyword, local)]
     else
       raise ArgumentError, "unsupported arithmetic expression"
     end
@@ -69,11 +71,24 @@ module Arithmetic
     unless default.is_a?(Prism::NilNode) || default.is_a?(Prism::IntegerNode)
       raise ArgumentError, "expected a literal nil or integer default"
     end
-    node = Reader.only(method.body.body, "expression")
-    body = expression(node, params.first.name, params.last.name)
+    nodes = method.body.body
+    computation = { default: default.is_a?(Prism::IntegerNode) ? default.value : nil }
+    local = nil
+    if nodes.size == 2
+      assignment = nodes.first
+      unless assignment.is_a?(Prism::LocalVariableWriteNode) && assignment.depth.zero? &&
+             params.none? { _1.name == assignment.name }
+        raise ArgumentError, "expected one fresh local"
+      end
+      # Resolve initializer reads without the new binding in scope.
+      computation[:let] = expression(assignment.value, params.first.name, params.last.name)
+      local = assignment.name
+    elsif nodes.size != 1
+      raise ArgumentError, "expected one result expression and at most one binding"
+    end
+    computation[:body] = expression(nodes.last, params.first.name, params.last.name, local)
     hash = { ruby: source, rbs: signature }.transform_values { Digest::SHA256.hexdigest(_1) }
-    { method: selector, sha256: hash, name: contract.fetch(:name),
-      computation: { default: default.is_a?(Prism::IntegerNode) ? default.value : nil, body: } }
+    { method: selector, sha256: hash, name: contract.fetch(:name), computation: }
   end
 
   def compare(before, after)

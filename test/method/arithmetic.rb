@@ -84,3 +84,25 @@ rescue ArgumentError
   nil
 end
 puts "Arithmetic: replayed five kinds of witnesses, 40 equivalence examples, rejected #{expressions.size + invalid.size + bad_types.size + 1} unsupported inputs."
+
+saved = source("fee = tax || 0\n    amount + fee", nil)
+compare(invoice, saved, nil)
+compare(saved, source("(tax || 0) + amount", nil), nil)
+twice = source("saved = amount + (tax || 4)\n    saved + saved", 1)
+expanded = source("(amount + (tax || 4)) + (amount + (tax || 4))", 1)
+compare(twice, expanded, nil)
+compare(saved, saved.sub("tax || 0", "tax || 1"), [0, {}])
+compare(saved, saved.sub("amount + fee", "amount + amount"), [1, { tax: 0 }])
+shape = Arithmetic.parse("Price#total", saved, CONTRACT)
+abort shape.inspect unless shape.fetch(:computation) == { default: nil, let: { or: 0 }, body: ["+", "amount", "local"] }
+
+bad_locals = [
+  "amount = tax || 0\n    amount + amount", "tax = 1\n    amount + (tax || 0)",
+  "fee = fee\n    amount + fee", "fee = tax\n    amount + fee",
+  "fee = compute()\n    amount + fee", "fee = 0\n    fee = 1\n    fee",
+  "fee = amount\n    amount = 2\n    fee", "fee = 1\n    amount + unknown",
+  "fee ||= 0\n    fee", "fee = (amount = 1)\n    fee", "fee = 1\n    fee += 1",
+  "fee = tax || 0\n    fee + (tax = 1)"
+]
+bad_locals.each { reject(source(_1, nil), CONTRACT) }
+puts "Arithmetic locals: checked 60 equal-result pairs, two counterexamples and #{bad_locals.size} unsupported bindings."

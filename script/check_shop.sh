@@ -19,3 +19,4 @@ BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/nested_edits
 BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/tuple/edit_replay.rb "$tydy"
 BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/binding_inline.rb "$tydy"
 BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/method/shape_shop.rb "$tydy"
+BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/arithmetic_edit.rb "$tydy"

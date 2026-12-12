@@ -2,18 +2,21 @@
 
 require_relative "../script/matrix"
 
-def evaluate(term, n, tax)
+def evaluate(term, n, tax, saved = nil)
   case term
   when Integer then term
   when "amount" then n
+  when "local" then saved || abort("unbound local")
   when Hash then tax || term.fetch(:or)
-  when Array then evaluate(term[1], n, tax) + evaluate(term[2], n, tax)
+  when Array then evaluate(term[1], n, tax, saved) + evaluate(term[2], n, tax, saved)
   else abort term.inspect
   end
 end
 
 def run(method, n, tax)
-  evaluate(method.fetch(:body), n, tax == :omitted ? method.fetch(:default) : tax)
+  value = tax == :omitted ? method.fetch(:default) : tax
+  saved = evaluate(method.fetch(:let), n, value) if method.key?(:let)
+  evaluate(method.fetch(:body), n, value, saved)
 end
 
 large = 10**45
@@ -22,6 +25,16 @@ terms += terms.first(4).product(terms.last(3)).map { |a, b| ["+", a, b] }
 terms += [["+", { or: 0 }, "amount"], ["+", "amount", ["+", "amount", 0]],
           ["+", ["+", -3, "amount"], ["+", { or: 5 }, 3]]]
 methods = terms.product([nil, 0, -3, large]).map { |body, fallback| { body:, default: fallback } }
+locals = [
+  [{ or: 0 }, ["+", "amount", "local"]],
+  [["+", "amount", { or: 9 }], "local"],
+  ["amount", ["+", "local", "local"]],
+  [-large, ["+", ["+", "amount", "local"], large]],
+  [{ or: -1 }, 0]
+]
+locals.product([nil, 0, -3, large]).each do |(init, body), fallback|
+  methods << { body:, default: fallback, let: init }
+end
 probes = [-large, -3, 0, 1, 7].product([:omitted, nil, -9, 0, 1, large])
 results = methods.to_h { |m| [m, probes.map { |n, t| run(m, n, t) }] }
 observations = {}
@@ -52,6 +65,14 @@ base = { id: "recover", name: "tax", before: methods.first, after: methods.first
 bad = [nil, true, "tax", 1.5, {}, { or: nil }, { or: 1, name: "x" }, ["+"], ["+", 0], ["+", 0, 1, 2], ["*", 0, 1]]
 invalid = bad.map { |term| { after: { default: nil, body: term } } }
 invalid += [{ name: "" }, { before: {} }, { before: { default: false, body: 0 } }, { other: 2 }]
+invalid += [
+  { before: { default: nil, body: "local" } },
+  { before: { default: nil, let: "local", body: "local" } },
+  { before: { default: nil, let: ["+", "amount", "local"], body: "local" } },
+  { before: { default: 1, let: 2, body: ["+", "local"] } },
+  { before: { default: 1, let: {}, body: "amount" } },
+  { before: { default: nil, let: "amount", body: "local", extra: 1 } }
+]
 payload = (invalid + [{}]).map { JSON.generate(base.merge(_1)) + "\n" }.join
 out, status = Open3.capture2(File.expand_path("../.lake/build/bin/rbs-check", __dir__), "--arithmetic", stdin_data: payload)
 answers = out.lines.map { JSON.parse(_1) }
