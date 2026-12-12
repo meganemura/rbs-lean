@@ -1193,3 +1193,23 @@ A separate refactoring probe found a deleted type in a method type
 parameter bound. The ordinary method-type traversal returned only
 `X?`. Check extraction coverage for these references next, separately
 from their effects on callers.
+
+## Fifty-seventh review • 2026-12-12
+
+[Type parameter references](TYPE_BOUNDS.md) remained in a declaration
+after class deletion even though a call returning nil still worked.
+For both relative and absolute names, ordinary method traversal yielded
+only `X?`. Visiting method and enclosing class parameters recovered
+upper bounds, lower bounds and class defaults. Both RBS versions rejected
+method defaults during parsing.
+
+In 24 signatures per version, validation missed the four deleted method
+bounds. Steep and Scarp on the 4.2.0 bundle also missed the class lower
+bound in both spellings. A deleted class default produced a signature
+diagnostic in both tools and a caller-body mismatch only in Scarp.
+
+Lean characterized when an inventory check on a scan suffices for all
+required keys. The probe checks direct class names and distinguishes
+path coverage from location coverage for edits. The refactoring
+experiment uses the same upper-bound case. Next, investigate a name
+nested inside a type parameter root.

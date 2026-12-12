@@ -1136,6 +1136,12 @@ reported a new error only for the change to `String?`. All 18 checks
 matched Lean, including a wider consumer and a control that rejects nil.
 With an unchanged `Integer?` type, CRuby returned either 7 or 11.
 
+[Type parameter references](TYPE_BOUNDS.md) can survive class deletion.
+For `[X < Lib::Gone] () -> X?`, ordinary traversal saw only `X?`.
+Validation and both checkers passed even with the missing bound and
+a call to the method. Lean characterizes which references a scan must
+include to establish existence for any declaration inventory.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

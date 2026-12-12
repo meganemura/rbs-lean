@@ -9,31 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** For a fixed nullable reader, prediction matched
-both checkers. A new refactoring case shows a reference that a method
-type traversal can skip. After deleting `Lib::Gone`, the type parameter
-in `[X < Lib::Gone] () -> X?` still names it while `each_type` yields
-only `X?`.
+**What changed.** Type parameter roots exposed five kinds of references
+that ordinary method traversal skipped. A separate parser probe showed
+that `upper_bound` can be nil on a union while `upper_bound_type` still
+contains the whole expression. A root can have nested references.
 
-**Next action.** Compare type parameter upper bounds, lower bounds and
-defaults in method and class declarations where the grammar permits
-them. Separate parser support from actual traversal. For the shared
-method example, compare absolute and relative paths before and after
-deletion.
+**Next action.** Check recursive coverage within compound parameter
+types. Compare the bound accessors, direct roots and descendants. Include
+the shared deletion case under a union, an optional and an array.
+Use actual bundled generic signatures as controls for type variables
+and literal defaults.
 
-**Claim and risk.** A check of surviving references depends on the
-completeness of its inventory. A signature may still reference a
-deleted declaration when type checking a body or call reports no error.
-An unsupported syntactic form cannot count as a clean check.
+**Claim and risk.** A complete list of roots does not ensure coverage
+of all named descendants. Counting only distinct paths also loses
+repeated locations. State which tree representation and source spans
+are trusted and which parts of the walk Lean can justify.
 
-**Exit test.** Compare parsed and resolved parameters, ordinary type
-traversals, validation and both checker diagnostics. Include a real
-call site and a direct missing-type control. State which observations
-are version-specific and which assumptions Lean needs for coverage.
+**Exit test.** Identify each expected occurrence independently of the
+candidate traversal. Detect a missed child and a repeated path with
+one missing occurrence. Confirm that type variables and literals alone
+do not require class declarations. Compare both pinned RBS versions.
 
-**Then decide.** Follow the first gap between the reference inventory
-and diagnostics. Share the minimized reproducer and extraction rules
-with the refactoring experiment.
+**Then decide.** Use the first unsupported shape or discrepant traversal
+to select a realistic edit and a concrete negative control.
 
 ## Parallel experiment on mutable tuples
 

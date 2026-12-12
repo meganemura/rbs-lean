@@ -29,7 +29,7 @@ module ValidateUse
       return :ok if status.success?
       if status.exitstatus == 1
         return :empty_wildcard if err.include?("/environment/use_map.rb:") && err.include?("(KeyError)")
-        return :missing if err.include?("RBS::NoTypeFoundError") && err.match?(/Could not find ::Lib::(Gone|Other)\b/)
+        return :missing if err.include?("RBS::NoTypeFoundError") && err.match?(/Could not find (?:::)?Lib::(Gone|Other)\b/)
       end
       raise "unexpected validator result #{status.inspect}\n#{out}\n#{err}"
     end
