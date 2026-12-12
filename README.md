@@ -1099,6 +1099,12 @@ The command exits with status 1 and gives a counterexample. Starting with `xs = 
 
 See the [array experiments](ARRAYS.md) for reads, appends, indexed writes and the limits of the length proof.
 
+## Preserve evaluation in indexed assignments and safe navigation
+
+For `receiver()[index()] ||= rhs()`, an expansion can cache the receiver and index to preserve their evaluation order and avoid calling them twice. The Lean model checks results and state, including modeled exceptions. The new locals must be fresh and unobservable to the operations being compared.
+
+Moving an argument outside `receiver&.method(argument())` can run it even when the receiver is nil. With receiver evaluation kept first, the model permits this move only when the skipped argument would return normally and leave observable state unchanged. The [array experiments](ARRAYS.md) describe the assumptions and replays on RBS and Steep source.
+
 ## License
 
 [MIT](LICENSE)
