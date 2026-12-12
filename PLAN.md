@@ -9,30 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** An RBS signature with an optional positional and an
-optional keyword argument accepted both outcomes of a real inline edit.
-The old tool moved the value to a different slot. The new one retained
-the keyword. A binding check on both calls distinguished them even when
-the defaults were chosen to hide the difference.
+**What changed.** We can compare all accepted calls and promised results
+for a signature with one positional argument and one keyword. Eight
+counterexamples replayed with RBS::Test, Steep and Scarp. In the shop,
+Invoice and Estimate shared the same payable signature. Both returned
+Integers for 200 with tax 20, one 220 and the other 200.
 
-**Next action.** Compare two versions of a method signature over every
-call in this positional and keyword fragment. Produce an old valid call
-rejected by the replacement, or a new result outside the old promise.
+**Next action.** Compare the computations in these two method bodies.
+Use an Integer argument, an optional nullable Integer keyword and a
+small expression language with integer literals, addition and literal
+fallbacks for the keyword. Check the real Ruby and RBS before translating.
 
-**Claim and risk.** Independent parameter inclusion is useful only if
-we preserve which values can be omitted, which labels callers use and
-which result is promised. A keyword rename can break a caller even if
-the value types match. A witness for one slot needs a valid choice for
-the other slot.
+**Claim and risk.** For each case of omission, explicit nil and an
+explicit Integer, the result is affine in the numeric inputs. A finite
+set of observations should determine agreement on all admitted inputs.
+Checking only zero tax can hide a difference. Ruby operator dispatch
+and defaults with side effects are outside this arithmetic model.
 
-**Exit test.** Distinguish making an optional argument required,
-renaming a keyword, narrowing a parameter and widening a result.
-Replay accepted and rejected argument lists against the two RBS
-declarations. Include a compatible change and explicit nil.
+**Exit test.** Prove the decision and a replayable counterexample
+without a bound on the integers. Compare both actual methods, replay a
+failure in CRuby and include equivalent expressions, different defaults
+and a negative input. Reject syntax outside the fragment.
 
-**Then decide.** Separate signature substitution from behavior of
-changes to literal defaults. Defer overload selection, splats and
-default expressions with effects for this fragment.
+**Then decide.** Consider other operations after measuring how much
+of the method body and its RBS assumptions the adapter establishes.
 
 ## Parallel experiment on mutable tuples
 

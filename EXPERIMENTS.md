@@ -609,3 +609,27 @@ blocked both edits. These runs check specific invocations only.
 Compare the full accepted call domains of two signatures next. A keyword
 rename and a change in optionality deserve separate witnesses even when
 the types of all supplied values remain equal.
+
+## Twenty-ninth review • 2026-12-12
+
+A contract with a positional and keyword parameter needs a label check
+even when that keyword is optional. Reusing the record inclusion proof
+also distinguishes omitted inputs from explicit nil. In Lean, checking
+all calls and permitted results reduces to checking the label, both
+parameters and the return. The concrete binding checker agrees with
+RBS call admission under the additional premise that all defaults fit
+their declared domains. A Lean example shows why the premise matters.
+
+The executable agreed with 22,500 generated comparisons. RBS::Test
+replayed eight witnesses. Steep and Scarp accepted all eight original
+calls and rejected each replacement at the expected location. The shop
+test reproduced a difference beyond this guarantee. Two compatible
+payable declarations admitted the same tax inputs, yet adding a tax
+of 20 to a price of 200 produced 220 in one method and 200 in the other.
+Requiring the keyword, rejecting nil and changing its label each gave
+a witness on the actual Invoice signature.
+
+Use this distinction to choose a small computation model next. The
+observations suggest an arithmetic fragment with an optional tax and
+literal defaults. The signature check alone cannot answer whether two
+implementations compute the same result.

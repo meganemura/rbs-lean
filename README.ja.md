@@ -790,6 +790,21 @@ bundle exec ruby script/binding_edit.rb "$dir/before.rb" "$dir/positional.rb" "$
 どちらも `nil` の場合も区別されます。
 実行した 2 件の呼び出しに対応する引数の束縛だけを検証し、構文の読み取り、メソッド本体や戻り値は証明の対象外です。
 
+## 位置引数とキーワード引数を受ける宣言を置き換えられるか
+
+```sh
+dir=test/method/binding
+bundle exec ruby script/call_shape.rb Ticket#show "$dir/required_name.rbs" "$dir/ticket.rbs"
+```
+
+新しい宣言を先に渡します。省略できた `name:` を必須にすると、以前は有効だった `show("s")` が反例になります。
+成功なら `substitutable` で終了コード 0、反例があれば `incompatible` で 1、対象外なら `unsupported` で 2 です。
+
+[Lean の証明](Rbs/CallShape.lean)は、位置引数 1 個、キーワード引数 1 個の宣言について、以前の全呼び出しが引き続き通り、戻り値型の保証も維持されるかを判定します。
+省略と `nil` は別々に扱います。
+[実験](BINDINGS.md#compare-all-admitted-calls-across-two-signatures)では、同じ型を持つ 2 メソッドに `payable(200, tax: 20)` を渡すと 220 と 200 が返りました。
+この比較は戻り値が型に入るかを扱い、計算結果の一致は保証しません。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

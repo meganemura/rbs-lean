@@ -29,14 +29,7 @@ module BindingEdit
   end
 
   def signature(klass, target)
-    mt = Reader.method_signature(klass, target.name.to_s)
-    f = mt.type
-    unless mt.type_params.empty? && !mt.block && f.is_a?(RBS::Types::Function) && !f.forwarding? &&
-           !f.rest_positionals && !f.rest_keywords && f.trailing_positionals.empty?
-      raise ArgumentError, "expected a non-generic signature without rest, forwarding or block"
-    end
-    pos = Reader.only(f.required_positionals + f.optional_positionals, "RBS positional")
-    key, kw = Reader.only(f.required_keywords.to_a + f.optional_keywords.to_a, "RBS keyword")
+    f, pos, key, kw = Reader.positional_and_keyword(klass, target.name.to_s)
     ps = target.parameters
     raise ArgumentError, "expected two Ruby parameters" unless ps && ps.compact_child_nodes.size == 2
     positional, named = ps.compact_child_nodes

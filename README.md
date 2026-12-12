@@ -922,6 +922,20 @@ supplied or defaulted, even for explicit nil. The proof concerns two
 concrete calls. Parsing, method bodies and return values remain outside
 the proof.
 
+## Can a replacement accept every previous positional and keyword call?
+
+```sh
+dir=test/method/binding
+bundle exec ruby script/call_shape.rb Ticket#show "$dir/required_name.rbs" "$dir/ticket.rbs"
+```
+
+Pass the new declaration first. Making `name:` required breaks
+`show("s")`. [Lean](Rbs/CallShape.lean) checks all admitted calls and
+the result guarantees for one positional and one keyword parameter.
+Omission and a supplied nil are distinct. The [experiment](BINDINGS.md#compare-all-admitted-calls-across-two-signatures)
+includes eight replayed witnesses and two methods that share a
+signature but return 220 and 200 for `payable(200, tax: 20)`.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

@@ -1,0 +1,4 @@
+class Ticket
+  def show: (?String, name: String) -> String
+  def run: () -> String
+end

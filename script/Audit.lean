@@ -51,6 +51,8 @@ run_cmd do
                  ``Rbs.Tuple.shared_iff, ``Rbs.Tuple.change_none_iff, ``Rbs.Tuple.change_valid,
                  ``Rbs.Origins.initial_at, ``Rbs.Origins.run_map, ``Rbs.Origins.execute_map,
                  ``Rbs.Origins.positions_iff, ``Rbs.Origins.unbound_iff,
+                 ``Rbs.CallShape.calls_iff, ``Rbs.CallShape.sample_valid, ``Rbs.CallShape.spec_iff,
+                 ``Rbs.CallShape.witness_none_iff, ``Rbs.CallShape.witness_valid, ``Rbs.CallShape.binding_iff,
                  ``Rbs.Binding.fill_iff, ``Rbs.Binding.bind_iff, ``Rbs.Binding.recover,
                  ``Rbs.Binding.preserved_iff, ``Rbs.Binding.changed_iff, ``Rbs.Binding.invalid_iff,
                  ``Rbs.Binding.same_arguments, ``Rbs.Binding.defaults_hide_iff,

@@ -38,5 +38,6 @@ ruby -S bundle exec ruby test/method/overlap.rb
 ruby -S bundle exec ruby test/method/nested.rb
 ruby -S bundle exec ruby test/method/origins.rb
 ruby -S bundle exec ruby test/method/binding.rb
+ruby -S bundle exec ruby test/method/call_shape.rb
 ruby -S bundle exec ruby script/compare_tuples.rb
 ruby -S bundle exec ruby test/tuple/store.rb

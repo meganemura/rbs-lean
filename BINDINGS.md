@@ -97,3 +97,68 @@ the older behavior, use a separate checkout at `c1ddd11` and append
 form. Both reported a checked write. The fixture freezes string literals.
 Without the directive both tested versions refused the edit because
 inlining a mutable string may create a new object.
+
+## Compare all admitted calls across two signatures
+
+```sh
+dir=test/method/binding
+bundle exec ruby script/call_shape.rb Ticket#show "$dir/required_name.rbs" "$dir/ticket.rbs"
+```
+
+The replacement comes first. Requiring `name:` breaks `show("s")`,
+an old valid call. Restoring optionality is compatible in the reverse
+direction. `substitutable` exits 0, `incompatible` exits 1 with a witness,
+and `unsupported` exits 2.
+
+The adapter reads a single ordinary RBS instance method with one
+positional and one keyword parameter. Both inputs and the result must
+be in the nullable scalar fragment. The same restrictions on method
+uniqueness, visibility, generic parameters, rest arguments and blocks
+as in the binding experiment apply. Only declarations are needed.
+
+For JSONL `--call-shape`, `source` is the replacement and `target`
+the required contract. Here the only change is keyword optionality.
+
+```json
+{"id":"show","source":{"positional":{"required":false,"nullable":false,"type":"String"},"name":"name","keyword":{"required":true,"nullable":false,"type":"String"},"result":{"required":true,"nullable":false,"type":"String"}},"target":{"positional":{"required":false,"nullable":false,"type":"String"},"name":"name","keyword":{"required":false,"nullable":false,"type":"String"},"result":{"required":true,"nullable":false,"type":"String"}}}
+```
+
+On failure the first reason and one counterexample are returned.
+An absent argument is omitted from the JSON object. A supplied nil
+is encoded as null. The keyword has both a `name` and a `value`.
+
+| Failure | What the witness demonstrates |
+| --- | --- |
+| `keyword_name` | The old label can be supplied, even if optional. |
+| `positional_required`, `keyword_required` | A previously optional argument can no longer be omitted. |
+| `positional_nil`, `keyword_nil` | A previously admitted nil is rejected. |
+| `positional_type`, `keyword_type` | A previously admitted scalar is rejected. |
+| `result` | Both signatures admit the call, but the replacement permits a result outside the old promise. |
+
+[CallShape.spec_iff](Rbs/CallShape.lean) proves that preserving all
+old calls and their result guarantees is equivalent to matching the
+label, widening or preserving both input domains and narrowing or
+preserving the result domain. Each slot has an admissible non-nil
+scalar, which supplies the other argument when constructing a
+counterexample. `witness_none_iff` and `witness_valid` cover the
+executable. `binding_iff` connects call admission to concrete argument
+binding when every literal default fits its domain. For example, an
+omitted optional String can bind to a Ruby default of nil. The RBS
+alone cannot establish that the default fits.
+
+[The comparison](test/method/call_shape.rb) replays eight witnesses with
+RBS::Test and passes the same argument lists to Steep and Scarp. The
+result counterexample requires the old String return type at the use
+site. The [shop test](test/method/shape_shop.rb) uses two actual methods
+from the trusted checkout.
+
+```sh
+bundle exec ruby test/method/shape_shop.rb ../tydy
+```
+
+Both `Invoice#payable` and `Estimate#payable` declare
+`(Integer, ?tax: Integer?) -> Integer`. Either signature substitutes
+for the other. For 200, omitting tax and passing nil gave 200 in both
+methods. Passing `tax: 20` gave 220 and 200 respectively. Every result
+satisfied the declared return type. Signature compatibility alone
+cannot establish equality of the computations.

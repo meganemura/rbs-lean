@@ -118,6 +118,18 @@ module Reader
     positional_function(method_signature(owner, name), name)
   end
 
+  def positional_and_keyword(klass, method)
+    mt = method_signature(klass, method)
+    f = mt.type
+    unless mt.type_params.empty? && !mt.block && f.is_a?(RBS::Types::Function) && !f.forwarding? &&
+           !f.rest_positionals && !f.rest_keywords && f.trailing_positionals.empty?
+      raise ArgumentError, "expected a non-generic signature without rest, forwarding or block"
+    end
+    pos = only(f.required_positionals + f.optional_positionals, "RBS positional")
+    key, kw = only(f.required_keywords.to_a + f.optional_keywords.to_a, "RBS keyword")
+    [f, pos, key, kw]
+  end
+
   def positional_function(mt, name)
     f = mt.type
     unless mt.type_params.empty? && !mt.block && f.is_a?(RBS::Types::Function) && !f.forwarding? &&
