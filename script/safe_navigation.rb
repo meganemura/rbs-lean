@@ -6,6 +6,13 @@ require_relative "indexed_assignment"
 module SafeNavigation
   module_function
 
+  TYPE_PARAM_SITE = {
+    gem: "rbs", path: "lib/rbs/cli/validate.rb",
+    class_name: "Validate", method: :validate_type_alias, receiver: "decl.decl.location",
+    call: :aref, argument: ":type_params", scope: "guarded_type_params_argument",
+    hoist: { index: 0, literal: ":type_params", type: :symbol_node, scope: "guarded_type_params_symbol" }
+  }.freeze
+
   SITES = {
     "31f529f6dbcd2f2ce5012858adc21c4870a46910247c8e3d4a75d8275e981c46" => {
       gem: "rbs", version: "4.2.0", path: "lib/rbs/definition_builder.rb",
@@ -18,12 +25,9 @@ module SafeNavigation
       class_name: "GroupHandler", method: :process_response, receiver: "completion_handler",
       call: :call, argument: "handlers.values", scope: "guarded_completion_argument"
     },
-    "9675a0e4bf501f616efd2cd61c718b257c6158898b7f57233449438a91c66750" => {
-      gem: "rbs", version: "4.2.0", path: "lib/rbs/cli/validate.rb",
-      class_name: "Validate", method: :validate_type_alias, receiver: "decl.decl.location",
-      call: :aref, argument: ":type_params", scope: "guarded_type_params_argument",
-      hoist: { index: 0, literal: ":type_params", type: :symbol_node, scope: "guarded_type_params_symbol" }
-    },
+    "9675a0e4bf501f616efd2cd61c718b257c6158898b7f57233449438a91c66750" => TYPE_PARAM_SITE.merge(version: "4.2.0"),
+    "ea8268cd340484c4807e19b662c357a6396af8212f5594da6b99ff5a867d781e" =>
+      TYPE_PARAM_SITE.merge(version: "4.3.0", snapshot_only: true),
     "de5759504f673d9c9f82c225691625a5d6525ef6f99265a716ef9e25cae99f6e" => {
       gem: "rbs", version: "4.2.0", path: "lib/rbs/collection/config/lockfile_generator.rb",
       class_name: "LockfileGenerator", method: :assign_gem, receiver: "entry",
@@ -70,6 +74,10 @@ module SafeNavigation
   def pinned_site(before)
     site = SITES[Digest::SHA256.hexdigest(before)]
     raise ArgumentError, "expected a pinned RBS or Steep source file" unless site
+    # The independent verifier uses RBS 4.2.0. For Tydy's 4.3.0 edit,
+    # the fixed source digest binds the snapshot without loading the gem.
+    return site if site[:snapshot_only]
+
     spec = Gem.loaded_specs.fetch(site.fetch(:gem))
     unless spec.version.to_s == site.fetch(:version) &&
            before.b == File.binread(File.join(spec.full_gem_path, site.fetch(:path)))

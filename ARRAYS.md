@@ -266,6 +266,12 @@ CRuby passes through the same location for a parsed type alias and
 passes nil when the source location is absent. The adapter rejects
 replacing the symbol with a string or a different symbol.
 
+The verifier also accepts the pinned RBS 4.3.0 validator snapshot used
+by tydy. In that case the source digest establishes the original bytes.
+It does not load RBS 4.3.0 into the verifier's RBS 4.2.0 bundle. A
+`tydy extract-local` edit at `validate.rb:299` was issued and rerun
+through the independent Lean verifier.
+
 The adapter verifies extracting the key from
 `entry&.fetch("source", nil)` in RBS's lockfile generator. It checks
 the pinned source, the unchanged `frozen_string_literal: true` pragma,
