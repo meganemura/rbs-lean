@@ -653,3 +653,25 @@ and 40 equal-result cases, including negative and large integers.
 It rejected 32 unsupported inputs. Parsing and the behavior of
 ordinary integer addition remain trusted. Extend the proof to a
 fresh pure local next and compare the actual editing output.
+
+## Thirty-first review • 2026-12-12
+
+[ArithmeticLocal](Rbs/ArithmeticLocal.lean) separates a saved value
+from the expression that computes it. Replacing reads by the initializer
+preserves the result for the restricted, pure arithmetic language.
+The checker now covers a single fresh binding. The independent
+comparison covered 11,664 pairs and 21 invalid requests. Twelve
+additional unsupported Ruby bodies were rejected.
+
+The pinned shop integration extracted the Invoice tax expression and
+inlined the resulting local. Both actual outputs passed the proof
+issuer and verifier. The extraction reproduced [Payable.lean](test/Payable.lean)
+byte for byte. Twelve CRuby inputs agreed across all three versions.
+Changing the initializer to use a fallback of 1 still passed Steep
+and Scarp. Lean identified payable(0) and CRuby returned 0 and 1.
+The old proof file failed verification against the changed source.
+
+This result depends on the restricted syntax and the interpretation of
+integer addition. An adjacent shop method returns nil on negative
+inputs. Check that conditional guarantee before trying to prove the
+safety of a caller that relies on a non-nil price.

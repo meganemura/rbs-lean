@@ -77,12 +77,52 @@ following example is self-contained and does not need the shop.
 sum. A different result reports `failed: ["result"]`. An omitted
 keyword is absent in the witness. A supplied nil has a null value.
 
+## A local extracted from Invoice
+
+The [integration test](test/method/arithmetic_edit.rb) asks the editing
+tool to extract `tax || 0` as `surcharge`, then inline it again.
+The extracted body in the actual output is
+
+```ruby
+surcharge = tax || 0
+yen + (surcharge)
+```
+
+The final expression after inlining is `yen + ((tax || 0))`.
+The two edits preserve the modeled integer result for every admitted
+call. [Payable.lean](test/Payable.lean) contains the proof for the
+extraction. See [how to recheck a proof file](PROOF_FILES.md) for
+the difference between checking the theorem and verifying it against
+the Ruby and RBS inputs.
+
+A computation may have a `let` initializer in addition to its default
+and body. Only the body can use `"local"`. For example, one line for
+`--arithmetic` comparing the original and extracted forms is
+
+```json
+{"id":"extract","name":"tax","before":{"default":null,"body":["+","amount",{"or":0}]},"after":{"default":null,"let":{"or":0},"body":["+","amount","local"]}}
+```
+
+[ArithmeticLocal](Rbs/ArithmeticLocal.lean) evaluates the initializer
+once and gives the saved integer to each local read. Structural
+induction proves that substituting the pure initializer at every read
+gives the same integer. This permits reuse of the five observations,
+including for a body with multiple reads. An initializer cannot read
+the new local, change a parameter or call an arbitrary method.
+
+The test verifies proof files in both directions against the actual
+output bytes. Twelve calls per version also agree in CRuby. Deliberately
+changing the initializer to `tax || 1` passes Steep and Scarp but breaks
+`payable(0)`. CRuby reproduces the predicted change from 0 to 1.
+Issuing a proof for this mutation fails and the original proof no
+longer matches the input.
+
 ## Assumptions
 
 The adapter requires the RBS fragment above with the same keyword name
 on both sides. It checks for a unique direct method in a flat class,
-a matching Ruby parameter list, literal default and a single supported
-expression. It does not resolve dynamic method definitions or verify
+a matching Ruby parameter list, a literal default and a supported
+result expression optionally preceded by one fresh local assignment. It does not resolve dynamic method definitions or verify
 that the class is used as written at runtime. The external RBS supplies
 the types. Translation through Prism and RBS is trusted.
 

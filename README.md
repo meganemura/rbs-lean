@@ -952,6 +952,12 @@ for every integer input in this fragment. It covers addition, integer
 literals, the amount and a literal keyword fallback. The proof assumes
 correct extraction and ordinary integer operations without effects.
 
+[Payable.lean](test/Payable.lean) is a proof file for the actual
+`extract-local` edit that saves `tax || 0` in `surcharge`.
+[Recheck it with Lean](PROOF_FILES.md) or verify it against the source
+and signature files. Changing the fallback to 1 passes Steep and Scarp
+but changes `payable(0)` from 0 to 1.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

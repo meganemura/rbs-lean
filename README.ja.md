@@ -820,6 +820,11 @@ bundle exec ruby script/arithmetic.rb Invoice#payable Estimate#payable "$shop/li
 [Lean](Rbs/Arithmetic.lean) で省略・明示的な nil・整数を区別した 5 入力での一致が、負の数を含む任意の整数での一致に必要十分だと証明しました。
 Ruby と RBS の読み取りと組み込みの整数加算を前提とし、演算子の再定義や副作用は扱いません。
 
+[Lean で再検証できる証明ファイル](test/Payable.lean)は、実際の `extract-local` によって
+`tax || 0` を `surcharge` に切り出す前後で、シグネチャが許す全入力の計算結果が一致することを示します。
+[入力ファイルとの照合手順](PROOF_FILES.md)も用意しています。
+一方、`tax || 1` に変えると Steep と Scarp は通りますが、`payable(0)` の結果は 0 から 1 に変わります。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

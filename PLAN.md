@@ -9,30 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** An affine calculation model distinguished two
-implementations with compatible signatures. The checker emitted
-payable(0, tax: 1) and the shop returned 1 and 0. Five observations
-suffice for all calls in the current arithmetic language. Each can
-be the unique distinguishing probe among those five.
+**What changed.** We proved substitution for one fresh local in a
+pure integer expression. The actual extraction and subsequent inline
+of the Invoice tax term both yielded proof files that could be checked
+against the inputs. Changing its fallback to 1 passed both static
+checks but produced a distinguishing call.
 
-**Next action.** Compare an actual extract-local and inline-local
-edit of the Invoice tax expression. Model a fresh local bound to a
-pure integer expression before the result. Justify replacing its
-reads by that expression in the arithmetic model.
+**Next action.** Check the shop's Discount#price method. It accepts one
+Integer and returns an optional Integer. Split the input by sign and
+track whether a branch yields nil or an affine integer expression.
 
-**Claim and risk.** A fresh binding can preserve the calculation
-for every admitted call when its value has no effects and its
-dependencies cannot change. A change to the captured expression
-can pass both static checks but alter the result. Rebinding and
-capture of a different local would invalidate simple substitution.
+**Claim and risk.** Checking a negative range, zero and a positive
+range independently should allow a finite complete test for this
+fragment. Treating zero as another positive input can hide a boundary
+change. An optional return type alone cannot establish when nil
+is impossible.
 
-**Exit test.** Check real output bytes from both editing commands.
-Replay a typed mutant with a distinguishing input. Reject shadowing,
-rewrites of a dependency, unsupported initializers and multiple
-assignments. Retain the direct-method controls.
+**Exit test.** Prove the equivalence decision and validate witnesses.
+Check the actual Ruby and RBS. Reproduce a change affecting only zero
+and one affecting a negative input. Test whether all nonnegative
+inputs produce a non-nil result and reject unsupported conditions.
 
-**Then decide.** Consider wider expression languages after verifying
-the local binding and its assumptions against emitted code.
+**Then decide.** Explore consumer-side guards after establishing
+exactly which inputs may produce nil.
 
 ## Parallel experiment on mutable tuples
 
