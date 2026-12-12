@@ -377,3 +377,89 @@ The source check uses Prism's byte offsets. A UTF-8 variant with a
 non-BMP character before the edit and in the frozen literal also
 replays. Removing that character from one argument is rejected before
 Lean runs.
+
+## Appending through the result of Array.try_convert
+
+[The forward bound](TYPE_BOUNDS.md#a-forward-reference-in-arraytry_convert)
+in the first overload controls readable elements. What happens if the
+caller writes to the returned array?
+
+```ruby
+xs = [1]
+ys = Array.try_convert(xs) # $ Array[Integer | String], Integer | String
+target = ys
+target << ""
+xs.fetch(-1).bit_length
+```
+
+CRuby returns the original object. Appending the empty string changes
+`xs` to `[1, ""]`. The last line raises `NoMethodError`. Using
+`target = ys.dup` leaves `xs` equal to `[1]` and returns 1.
+The empty string is the value produced by the existing Lean array
+checker for a write through the wider type.
+
+### Two ways the write can pass
+
+[The probe](script/array_alias.rb) keeps the same Ruby expressions and
+varies only the explicit type application comment. The table shows
+the receiver type and whether the checker reports the string append.
+It includes a Steep worker that applies the complete list of supplied
+arguments to the first bound before comparing it.
+
+| Type arguments | Installed Steep receiver | Installed Steep and Scarp append diagnostic | Experimental Steep receiver | Experimental append diagnostic |
+| --- | --- | --- | --- | --- |
+| Inferred | Array[Integer] | yes | Array[Integer] | yes |
+| Array[Integer], Integer | untyped | no | Array[Integer] | yes |
+| Array[Integer \| String], Integer \| String | untyped | no | Array[Integer \| String] | no |
+
+For both explicit lists the installed CLIs issued a type argument hint
+at the conversion. The experimental worker retained the wider concrete
+element type in the final row. The empty string then satisfied the
+declared write contract. RBS::Test accepted the result as
+`Array[Integer | String]` and rejected it as `Array[Integer]`.
+
+[The test](test/method/array_alias.rb) checks 12 combinations of
+three annotation choices, two alias arrangements and two values.
+All 12 conversions returned their input object. Each of the three
+shared string writes broke the original type and the subsequent read.
+All six copies preserved the original, including cases where the
+string violated the copy's own narrow type. The integer control
+appended 2 and the subsequent read succeeded in every case.
+The checker still inferred Integer for the final expression in all
+12 cases, including those where the expression raised.
+
+### When every permitted append is safe
+
+Let A be the source element domain, B the result element domain and U
+the later bound parameter. The modeled source starts with a finite
+array of A. The target starts with the same elements and is either the
+same array or a fresh copy. It appends one value admitted by B.
+
+* [preserves_iff](Rbs/ArrayAlias.lean) proves that every permitted
+  append preserves the original element type exactly when sharing
+  implies that every B fits A. A fresh copy preserves the original
+  for every appended value.
+* `check_iff` combines that obligation with the forward bound on
+  Array[B] and the requirement that every source array can be read
+  as Array[B]. With sharing, the two element domains must accept
+  exactly the same values.
+* `shared_witness` proves that the violating value returned by
+  `Tuple.miss` breaks every initially valid source array when shared.
+  This justifies replaying the witness found on an empty array on
+  the nonempty input `[1]`.
+
+Lean takes the alias relation as input. CRuby measures it with
+`equal?`. The generated checks replay both post-write arrays and
+the 24 RBS::Test conformance decisions, including the writes
+outside the declared target domain. The universal theorem quantifies
+over writes permitted by the target. This model covers a single append
+to an ordinary mutable array with stable element meanings.
+
+```sh
+lake build
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/array_alias.rb
+bundle exec ruby test/method/array_alias.rb
+```
+
+Use `--lean` on the report command to inspect the kernel replay.

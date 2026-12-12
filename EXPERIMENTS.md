@@ -1349,3 +1349,23 @@ and provides a counterexample construction for arbitrary reader domains.
 A successful array bound permits reads. The observed object identity
 also permits writes to affect the original array. Next check whether
 recovery or a wider explicit type can hide an unsafe append.
+
+## Sixty-fifth review • 2026-12-12
+
+[Writing through a shared result](ARRAYS.md#appending-through-the-result-of-arraytry_convert)
+combined the forward bound with read and append obligations. Supplying
+the later argument in the Steep worker restored diagnostics on the
+two narrow explicit string appends. It still allowed the wider write.
+RBS::Test accepted the changed array at the wider type and rejected it
+at its original type.
+
+The existing array checker supplied an empty string as the witness.
+Lean proved the same value breaks every valid original array under
+sharing and checked both arrays after each of 12 concrete appends.
+CRuby confirmed every conversion returned the original object, while
+each explicit copy left the original array intact.
+
+A separate observation from tydy concerns parentheses at the root of
+the first explicit type argument. Next test this on the unbounded
+Hash.try_convert overload so forward references cannot mask lost
+arguments.

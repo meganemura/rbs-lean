@@ -17,6 +17,7 @@ import Rbs.BoundStages
 import Rbs.BoundRecovery
 import Rbs.BoundClient
 import Rbs.ArrayConvert
+import Rbs.ArrayAlias
 import Rbs.SourcePosition
 
 open Lean
@@ -113,6 +114,8 @@ run_cmd do
                  ``Rbs.BoundClient.same_result, ``Rbs.BoundClient.relocate_iff, ``Rbs.BoundClient.valid_ok,
                  ``Rbs.ArrayConvert.witness_some, ``Rbs.ArrayConvert.witness_none_iff,
                  ``Rbs.ArrayConvert.forward_iff, ``Rbs.ArrayConvert.unresolved_iff,
+                 ``Rbs.ArrayAlias.original_iff, ``Rbs.ArrayAlias.conforms_iff, ``Rbs.ArrayAlias.preserves_iff,
+                 ``Rbs.ArrayAlias.check_iff, ``Rbs.ArrayAlias.shared_witness,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

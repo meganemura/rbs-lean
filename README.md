@@ -1189,6 +1189,12 @@ worker applying the full list recovered four concrete array results.
 Lean checks the first bound for arbitrary finite arrays and constructs
 a witness for failure.
 
+[An append through the returned array](ARRAYS.md#appending-through-the-result-of-arraytry_convert)
+can break the original element contract. In the Steep worker a wider
+concrete result type allowed an empty string to enter an integer array.
+A copy protected the original. Lean proves the exact condition for all
+permitted appends and checks both arrays in 12 executions.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

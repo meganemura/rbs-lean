@@ -9,34 +9,35 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** A real forward reference in Array.try_convert
-required the later argument U. Explicit type arguments left the
-result untyped in Steep. Using the whole list recovered four concrete
-array results. CRuby returned the original object for array inputs.
+**What changed.** Applying all type arguments restored append
+diagnostics for an explicit narrow array. A wider concrete type still
+permitted a write that broke the original array. Lean combined the
+forward bound with an obligation conditional on sharing.
 
-**Shared with tydy.** Check references to later binders as well as
-earlier ones. For edits moving type application comments, compare
-which overload was used and the resulting local type. Identical
-method names can conceal changes in the operations allowed on the
-result. Preserve delivery and failure-site observations for moved calls.
+**Shared with tydy.** Compare both the selected type and the write
+access it permits. The tydy probe also found that grouping the first
+type argument in parentheses can cause a later argument to disappear
+in Steep. Preserve the intended argument count and slot correspondence
+as evidence before interpreting a type application.
 
-**Next action.** Follow a write through the result of Array.try_convert
-and read the affected element through the original variable. Compare
-ordinary calls, explicit matching array types and explicit wider types.
-Connect the forward-bound result to the existing array append proof.
+**Next action.** Use the real first overload of Hash.try_convert,
+which has two unbounded type parameters. Compare ordinary calls,
+explicit applications, parentheses around the first or last type,
+and parentheses nested inside a type constructor.
 
-**Claim and risk.** A valid read bound can coexist with a write that
-breaks the original element contract. A recovered untyped result can
-also obscure the violation. Distinguish a missing type check from a
-concrete write permitted by a wider element type.
+**Claim and risk.** If the parser reports only the inner type's span,
+a separator search starting at that end position can stop at a closing
+parenthesis. Arity recovery can erase the type of a later value and
+hide a downstream call error even with no upper bound.
 
-**Exit test.** Keep safe append and separate-array controls. Inspect
-the two installed CLIs, Steep's selected types and the actual aliases
-in CRuby. Prove when allowed appends through the returned array
-preserve the source contract, assuming the observed alias relation.
+**Exit test.** Compare the intended list with the RBS spans, the
+arguments Steep reads, the selected method and result type, the two
+CLI diagnostic thresholds and the downstream call in CRuby. Verify
+a condition for retaining all arguments under the supplied span and
+separator observations.
 
-**Then decide.** Use the failing alias or conversion path to choose
-a concrete editing example or investigate conversion callbacks.
+**Then decide.** Use the first loss of coverage to choose a narrow
+repair experiment or inspect how edits change the source spans.
 
 ## Parallel experiment on mutable tuples
 

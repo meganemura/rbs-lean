@@ -730,3 +730,7 @@ bundle exec ruby test/method/array_convert.rb
 ```
 
 Pass `--lean` to the report command to print the kernel replay.
+
+[Writing through this result](ARRAYS.md#appending-through-the-result-of-arraytry_convert)
+exposes a separate risk. Even a valid concrete result type can allow
+an append that changes the element type seen by the original caller.
