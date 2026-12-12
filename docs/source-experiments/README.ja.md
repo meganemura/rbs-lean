@@ -306,3 +306,7 @@ Lean は対応が変わった呼び出しを示し、同じ識別子が重複し
 [型アサーションを含む抽出](../../TYPE_BOUNDS.md#the-value-type-after-extracting-an-asserted-argument)では、
 Tydyの二つの実出力から、利用側の呼び出しと配列を生成する式の型を別々に比較しました。
 利用側の型が同じでも、生成式の型の差は後から文字列を追加すると両検査器の診断に現れました。
+
+[ローカル変数への抽出と期待型](../../TYPE_BOUNDS.md#expected-types-and-empty-arrays-in-extract-local)では、
+空配列の要素型が呼び出しの文脈から得られる場合と、得られない場合を比較しました。
+空の実行結果だけでは、それぞれの要素型の違いを判別できません。

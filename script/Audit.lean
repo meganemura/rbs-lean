@@ -19,6 +19,7 @@ import Rbs.BoundClient
 import Rbs.ArrayConvert
 import Rbs.ArrayAlias
 import Rbs.AssertionWrite
+import Rbs.EmptyContext
 import Rbs.TypeArguments
 import Rbs.TypeArgumentSpan
 import Rbs.TypeArgumentOwner
@@ -129,6 +130,7 @@ run_cmd do
                  ``Rbs.ArrayAlias.original_iff, ``Rbs.ArrayAlias.conforms_iff, ``Rbs.ArrayAlias.preserves_iff,
                  ``Rbs.ArrayAlias.check_iff, ``Rbs.ArrayAlias.shared_witness,
                  ``Rbs.AssertionWrite.accepts_append_with_assertion, ``Rbs.AssertionWrite.rejects_append_without_assertion,
+                 ``Rbs.EmptyContext.empty_fits, ``Rbs.EmptyContext.distinct_write_domains,
                  ``Rbs.TypeArguments.all_iff, ``Rbs.TypeArguments.read_prefix, ``Rbs.TypeArguments.arity_iff,
                  ``Rbs.TypeArgumentSpan.project_bounds, ``Rbs.TypeArgumentSpan.project_eq,
                  ``Rbs.TypeArgumentOwner.owns_iff, ``Rbs.TypeArgumentOwner.descendant_hidden,

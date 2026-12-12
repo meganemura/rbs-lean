@@ -1538,3 +1538,13 @@ the consumer's local read hid the producer's narrower array type.
 The later append exposed that change in both checkers. Moving
 the assertion with the extracted producer preserved its element
 domain, and Lean replayed the shared write distinction.
+
+## Expected types in Tydy local extraction
+
+[The contextual extraction replay](TYPE_BOUNDS.md#expected-types-and-empty-arrays-in-extract-local)
+observed a direct empty array lose its contextual String type
+when removed from its consumer. The checker also observed an
+untyped element on both sides of the nested generic control.
+The Lean replay uses the observed producer types and verifies
+that the empty runtime array alone cannot distinguish the
+projected element domains.

@@ -9,37 +9,37 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Replaying two actual Tydy extract-local versions
-separated the array producer from the local read at the consumer.
-Moving the assertion to the read narrowed the stored array to
-`Array[Integer]`. Keeping it on the producer maintained
-`Array[String | Integer]`. The original consumer signature,
-diagnostics and runtime result agreed. A subsequent string append
-was rejected by both checkers only with the narrowed local.
+**What changed.** An empty literal in a String-array consumer
+has a known element type until Tydy extracts it into a local.
+Both checkers diagnose the proposed edit, and Tydy rolls it
+back. A generic call around the empty array already leaves
+its element untyped before the extraction. The nonempty String
+control preserves the producer type. Each comparison keeps
+the consumer method type and Ruby result.
 
-**Shared with tydy.** A call comparison tracks the consumer's
-contract. A value assertion can also determine the producer
-and local's types. Follow the assertion and observe the type
-at each selected value expression before and after extraction.
+**Shared with tydy.** Keep a stable consumer contract separate
+from the inferred producer type. A matching untyped result is
+evidence about what the checker observed. When the type
+projection carries an unknown element, preserve that status
+in addition to reporting unchanged diagnostics.
 
-**Next action.** Compare extraction where a call's expected type
-supplies a context for an unannotated literal. Include a direct
-empty array and an empty array passed through a generic method.
-Measure the types at the original value, the extracted value and
-the local read, and record whether diagnostics or overload
-selection distinguish the edit.
+**Next action.** Compare contextual inference at one nested
+argument boundary where an explicit application can provide
+the missing element type. Trace the expected type, the generic
+method's resolved argument and the first value expression with
+a concrete domain.
 
-**Claim and risk.** The append proof uses the observed scalar
-element domains and a shared array update. The Ruby checks
-compare the two captured Tydy outputs and one independent
-later-use control. The proof depends on the observed producer
-type and roles in the source fixture.
+**Claim and risk.** These are the checker outcomes of three
+captured extraction candidates. Lean proves that empty array
+observations conform to every projected element domain. The
+comparison uses the actual producer type rather than inferring
+an element domain from an empty runtime result.
 
-**Exit test.** Capture an actual extraction whose consumer
-contract is unchanged, compare the nested value types and
-show an independently checkable downstream distinction. Retain
-a preserving control and reject one replay that substitutes
-the consumer type for the producer type.
+**Exit test.** Reproduce nested and direct collection values,
+including an explicit argument that resolves a previously
+unknown domain. Retain a concrete nonempty control and reject
+a replay that fills a gap in observed checker knowledge from
+an empty array sample.
 
 ## Parallel experiment on mutable tuples
 

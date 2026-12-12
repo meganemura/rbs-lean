@@ -99,3 +99,4 @@ ruby -S bundle exec ruby test/method/type_argument_line_endings.rb
 ruby -S bundle exec ruby test/method/type_argument_line_check.rb
 ruby -S bundle exec ruby test/method/type_argument_line_inventory.rb
 ruby -S bundle exec ruby test/method/extract_assertion.rb
+ruby -S bundle exec ruby test/method/extract_context.rb

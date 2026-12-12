@@ -339,6 +339,11 @@ compares two Tydy outputs with identical consumers. A later
 append distinguishes their local types even though Ruby
 produces the same array.
 
+[Expected types in extract-local](../../TYPE_BOUNDS.md#expected-types-and-empty-arrays-in-extract-local)
+tracks a contextual element type through an edit. The same
+consumer can coexist with an untyped producer, and the empty
+runtime array conforms to both tested domains.
+
 ---
 
 [Japanese](README.ja.md)

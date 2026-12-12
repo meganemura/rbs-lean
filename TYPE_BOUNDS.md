@@ -1492,3 +1492,35 @@ and one inserted LF. The first preserves the line while changing
 the byte offset. The second preserves the selector bytes while
 changing the line. A refactoring client still needs independent
 evidence that the positions identify the same Ruby operation.
+
+### Expected types and empty arrays in extract-local
+
+[The contextual extraction probe](script/extract_context.rb)
+replays three candidates emitted by Tydy `91682e1`. At the
+original site, the String-array consumer gives a direct
+`[]` the element type String. In the proposed local assignment,
+the same literal has an untyped element. Both checkers report
+`Ruby::UnannotatedEmptyCollection` and Tydy restores the
+original file.
+
+Putting the array inside `id([])` leaves the element untyped
+in both versions. With a nonempty String literal array, both
+versions retain the concrete element type. The consumer
+signature and Ruby result agree across each pair of source
+versions.
+
+[EmptyContext](Rbs/EmptyContext.lean) proves that the empty
+array fits every projected element domain. The observed empty
+array passes RBS::Test for String and Integer. The nonempty
+String control distinguishes them. The Lean replay represents
+the unknown element separately and rejects a fabricated
+retained context for the direct empty array.
+
+```sh
+lake build Rbs.EmptyContext
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/extract_context.rb
+bundle exec ruby test/method/extract_context.rb
+```
+
+Use `--lean` on the probe to print the replay.
