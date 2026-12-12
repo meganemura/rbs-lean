@@ -32,4 +32,13 @@ def falseReceiver : Send Nat String Bool Unit Bool :=
 example : guarded falseReceiver 0 = (.ok (some false), 1) := rfl
 example : eager falseReceiver 0 = (.ok (some false), 1) := rfl
 
+example : ¬ (∀ s, eager changesState s = guarded changesState s) := by
+  have increases : ∀ (before : Nat) (value : Unit) after,
+      changesState.argument before = (.ok value, after) → before < after := by
+    intro before value after h
+    cases h
+    exact Nat.lt_succ_self _
+  intro same
+  exact (allocation_eager_iff changesState id increases).mp same 0 1 rfl
+
 end SafeNavigationExample

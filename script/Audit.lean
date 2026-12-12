@@ -51,6 +51,7 @@ run_cmd do
                  ``Rbs.SafeNavigation.eager_iff,
                  ``Rbs.SafeNavigation.binding_inside_preserves,
                  ``Rbs.SafeNavigation.literal_default_preserves,
+                 ``Rbs.SafeNavigation.allocation_eager_iff,
                  ``Rbs.GenericArray.witness_none_iff, ``Rbs.GenericArray.witness_valid,
                  ``Rbs.GenericArray.guardedStore_iff, ``Rbs.GenericArray.guardedStoreSafe_iff,
                  ``Rbs.Tuple.same_cleanup, ``Rbs.Tuple.frozen_exit,

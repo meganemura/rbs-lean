@@ -87,4 +87,19 @@ theorem eager_iff (op : Send σ ε ρ α β) :
           obtain ⟨arg, step⟩ := quiet initial afterReceiver recv
           simp [eager, guarded, followedBy, pureValue, recv, step]
 
+/-- If evaluating a fresh value increases an observable counter,
+    eager evaluation is permitted exactly when nil is unreachable. -/
+theorem allocation_eager_iff (op : Send σ ε ρ α β) (allocated : σ → Nat)
+    (increases : ∀ before value after, op.argument before = (.ok value, after) →
+      allocated before < allocated after) :
+    (∀ s, eager op s = guarded op s) ↔
+      ∀ initial afterReceiver, op.receiver initial ≠ (.ok none, afterReceiver) := by
+  rw [eager_iff]
+  constructor
+  · intro quiet initial afterReceiver nilReceiver
+    obtain ⟨arg, unchanged⟩ := quiet initial afterReceiver nilReceiver
+    exact (Nat.lt_irrefl _) (increases _ arg _ unchanged)
+  · intro live initial afterReceiver nilReceiver
+    exact False.elim (live initial afterReceiver nilReceiver)
+
 end Rbs.SafeNavigation

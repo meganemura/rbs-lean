@@ -275,6 +275,17 @@ edited methods. Disabling the pragma gives distinct mutable objects
 and is rejected by the verifier. The result reports CRuby's
 frozen-literal identity as a runtime premise.
 
-Next look for cases where the original input does allocate a new
-string. Check its observable identity across multiple reads before
-trying to apply a fixed-value proof.
+With a mutable copy, `entry&.fetch(+"source", nil)` allocates only
+when the receiver is present. CRuby's trace saw one additional
+copy after the expression was moved early, while both return values
+were unchanged. `SafeNavigation.allocation_eager_iff` proves the
+corresponding condition when allocation is part of the state being
+compared. For an operation whose successful evaluation increases
+an allocation counter, moving it before the nil check preserves
+result and state exactly if the receiver cannot be nil.
+
+A scan of the pinned safe-navigation sites found only frozen string
+literal arguments. The mutable copy is a replay control, so the
+adapter still only accepts the pinned frozen source. Next distinguish
+allocation count from observable identity when a transformation
+turns repeated allocation into reuse of one object.

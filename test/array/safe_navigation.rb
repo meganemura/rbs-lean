@@ -250,3 +250,22 @@ abort observed_keys.inspect unless original_keys == edited_keys && edited_keys =
                                    original_keys.zip(edited_keys).all? { |a, b| a.frozen? && a.equal?(b) } &&
                                    thawed_keys.none?(&:frozen?) && thawed_keys.map(&:object_id).uniq.size == 4
 puts "Verified the RBS lockfile's frozen key, including identity across calls and a mutable-string control."
+
+def observe_mutable_key(body)
+  allocated = []
+  observer = TracePoint.new(:c_return) do |event|
+    if event.method_id == :+@ && event.self.is_a?(String) && event.self == "source"
+      allocated << event.return_value
+    end
+  end
+  program = eval("# frozen_string_literal: true\n->(entry) { #{body} }", TOPLEVEL_BINDING, __FILE__, __LINE__)
+  results = observer.enable { [program.call(nil), program.call({ "source" => :present })] }
+  [results, allocated]
+end
+
+guarded_results, guarded_keys = observe_mutable_key('entry&.fetch(+"source", nil)')
+eager_results, eager_keys = observe_mutable_key('key = +"source"; entry&.fetch(key, nil)')
+abort unless guarded_results == [nil, :present] && eager_results == guarded_results &&
+             guarded_keys.size == 1 && eager_keys.size == 2 &&
+             (guarded_keys + eager_keys).none?(&:frozen?)
+puts "A mutable string hoisted over the nil guard allocated an extra object without changing the return values."
