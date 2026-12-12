@@ -10,6 +10,7 @@ structure Field where
   key : String
   source : Record
   target : Record
+  deriving DecidableEq
 
 /-- Each key names a single pair of field types. -/
 def WellFormed (fields : List Field) : Prop :=
@@ -87,5 +88,36 @@ theorem checkSpec_complete {fields : List Field} (wf : WellFormed fields) (h : S
 theorem checkSpec_iff {fields : List Field} (wf : WellFormed fields) :
     checkSpec fields = true ↔ Spec fields :=
   ⟨checkSpec_sound, checkSpec_complete wf⟩
+
+instance (fields : List Field) : Decidable (WellFormed fields) := by
+  unfold WellFormed
+  infer_instance
+
+def validate (fields : List Field) : Bool :=
+  decide (WellFormed fields)
+
+theorem validate_iff (fields : List Field) :
+    validate fields = true ↔ WellFormed fields := by
+  simp [validate]
+
+/-- A conflicting declaration is an input error, distinct from a rejected substitution. -/
+def verdict (fields : List Field) : Option (List Failure) :=
+  if validate fields then some (failures fields) else none
+
+theorem verdict_spec (fields : List Field) :
+    match verdict fields with
+    | none => ¬ WellFormed fields
+    | some [] => WellFormed fields ∧ Spec fields
+    | some (first :: rest) => WellFormed fields ∧ ∀ d ∈ first :: rest,
+        Accepts Field.source fields d.witness ∧ ¬ Accepts Field.target fields d.witness := by
+  unfold verdict
+  by_cases valid : validate fields = true
+  · rw [if_pos valid]
+    have wf := (validate_iff fields).mp valid
+    cases eq : failures fields with
+    | nil => exact ⟨wf, checkSpec_sound (by simp [checkSpec, eq])⟩
+    | cons d ds => exact ⟨wf, fun _ mem => failure_witness wf (eq.symm ▸ mem)⟩
+  · rw [if_neg valid]
+    exact fun wf => valid ((validate_iff fields).mpr wf)
 
 end Rbs.Multi

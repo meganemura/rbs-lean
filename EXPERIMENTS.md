@@ -56,3 +56,15 @@ Filling other keys with zero is sound because every field in this model
 admits zero. Before adding strings, replace zero with a value admitted by
 the source field and prove that the construction works. An empty type would
 need a separate argument. Keep exhaustive tests for this finite fragment.
+
+## Third review • 2026-12-12
+
+The executable verdict now checks consistency on aligned fields. The
+conflicting-field example in `test/Validation.lean` shows why a witness
+for one entry alone can be invalid for the entire source.
+
+At the wire boundary, send two source declarations of x, optional then
+required, to a required target. Keep the value type Integer throughout.
+The original reader returned true. Reversing the source entries produced
+a missing-key witness. Both requests should fail as ambiguous input.
+This moved duplicate detection ahead of extending the value types.

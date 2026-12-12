@@ -41,11 +41,12 @@ private def judgeMulti (id : String) (source target : Json) : Except String Json
   let fields ← keys.mapM fun key => do
     if key.isEmpty then throw "expected a nonempty key"
     return Multi.Field.mk key (← readRecord s key) (← readRecord t key)
-  let failed := Multi.failures fields
+  let some failed := Multi.verdict fields
+    | throw "conflicting field types for the same key"
   let labels := failed.map fun d => d.field.key ++ ":" ++ reasonName d.reason
   let witness := failed.head?.map fun d =>
     Json.mkObj (keys.filterMap fun key => entry key (d.witness key))
-  return result id (Multi.checkSpec fields) labels witness
+  return result id failed.isEmpty labels witness
 
 private def judge (req : Json) (id : String) : Except String Json := do
   if (← req.getObj?).size != 3 then throw "expected id, source and target"

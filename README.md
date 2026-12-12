@@ -66,15 +66,26 @@ In [Rbs/Multi.lean](Rbs/Multi.lean), a row assigns an observation to every key.
 `Multi.Spec` quantifies over whole rows. `Multi.spec_perm` proves the order of the aligned fields is irrelevant.
 `Multi.checkSpec_iff` shows that checking each key independently decides this whole-row contract.
 `Multi.failure_witness` proves that every reported field failure extends to a whole-row counterexample.
-These last two results assume `Multi.WellFormed`, meaning each key determines a unique pair of field types.
-The adapter aligns keys using JSON maps. This adapter, the Ruby scripts and Steep itself are outside the proofs.
+These two results require `Multi.WellFormed`, meaning each key determines a unique pair of field types.
+
+The CLI uses `Multi.verdict` on the aligned fields. It checks this premise with `Multi.validate`,
+which `Multi.validate_iff` proves equivalent to `WellFormed`.
+`Multi.verdict_spec` covers every input list without a uniqueness assumption.
+Conflicting entries produce an input error, an empty list of failures proves inclusion,
+and each reported failure yields a row the source accepts and the target rejects.
+Repeating an identical pair is consistent.
+The validation applies after JSON parsing, so it cannot detect an entry the parser already discarded.
+The JSON adapter, Ruby scripts and Steep itself are outside the proofs.
 
 ```sh
-printf 'import Rbs.Multi\n#print axioms Rbs.checkSpec_iff\n#print axioms Rbs.failure_iff\n#print axioms Rbs.Multi.checkSpec_iff\n#print axioms Rbs.Multi.failure_witness\n' | lake env lean --stdin
+printf 'import Rbs.Multi\n#print axioms Rbs.checkSpec_iff\n#print axioms Rbs.failure_iff\n#print axioms Rbs.Multi.checkSpec_iff\n#print axioms Rbs.Multi.failure_witness\n#print axioms Rbs.Multi.validate_iff\n#print axioms Rbs.Multi.verdict_spec\n' | lake env lean --stdin
+lake env lean test/Validation.lean
 ruby test/cli.rb
 ```
 
 The listed proofs depend only on Lean's standard `propext` and `Quot.sound` axioms.
+[The validation test](test/Validation.lean) constructs conflicting entries that would otherwise
+report a missing-key witness even though every source row has that key.
 The CLI test uses Ruby's standard library to exercise 16 single-key substitutions, 256 two-key substitutions,
 one five-key example and 13 invalid inputs.
 
@@ -91,7 +102,7 @@ For a single key Steep accepts three substitutions that fail here.
 All three pass an optional key to a required key and have the witness `{}`.
 For a required `Integer`, reading the absent key yields `nil`, which can break arithmetic.
 For a required `Integer?`, a plain `[]` read hides the difference, while `key?` reveals it.
-For two keys Steep accepts 63 of the 256 substitutions that the model rejects.
+Among 256 two-key substitutions, Steep accepts 63 that the model rejects.
 For example, `{ id: Integer, ?age: Integer }` admits `{id: 0}`, which lacks
 the required `:age` in `{ id: Integer, age: Integer }`.
 The comparison measures agreement with this presence-sensitive interpretation.

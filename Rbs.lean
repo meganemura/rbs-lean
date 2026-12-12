@@ -7,6 +7,7 @@ namespace Rbs
 structure Record where
   required : Bool
   nullable : Bool
+  deriving DecidableEq
 
 inductive Row where
   | missing

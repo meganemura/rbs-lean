@@ -9,21 +9,19 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**Do first.** Move the well-formedness assumption on aligned fields into
-the executable check. The current proof needs one type pair per key, yet
-the input adapter supplies the list. Adding more types now would spread
-that assumption. Keep the JSON format stable.
+**What changed.** The verdict now rejects contradictory aligned entries.
+The JSON reader, however, discards earlier entries with the same key.
+Swapping two declarations of x changed acceptance to rejection. The theorem
+cannot recover evidence already lost by parsing. See the [input experiment](EXPERIMENTS.md).
 
-**Exit test.** Prove a successful validation supplies the exact premise for
-the multi-key theorem. Prove that the guarded verdict implies inclusion or
-a genuine counterexample without asking callers for a uniqueness proof.
-Run the original corpus, and challenge the boundary with contradictory
-entries for a single key at the Lean level.
+**Do next.** Move duplicate detection ahead of normalization, including
+escape-equivalent names. Return an input error for either order.
+Defer String and nested records until this boundary is tested.
 
-**Decision after the test.** If normalization can discard a conflict before
-Lean sees it, prioritize the input boundary over adding scalar types.
-Otherwise replace the zero filler by a source inhabitant and try String.
-Record the observation and update this section before starting either.
+**Exit test.** Replay both orderings, an escaped key, a nested duplicate
+and a valid request in the same stream. Keep all existing valid cases.
+If this passes, prioritize a proof that the two input maps align by name.
+If not, reconsider the wire representation before extending the type model.
 
 ## Route to a usable checker
 
