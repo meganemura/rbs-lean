@@ -137,6 +137,23 @@ zero, with and without an exception at each evaluation step. It records
 the result or exception, array contents and evaluation order. The proof
 assumes the new locals do not affect the operations or introduce an
 observable change to scope. It models a single evaluated index and
-does not certify the Ruby source transformation. The next experiment
-is to recognize this exact edit in before and after Ruby and to reject
-local-name collisions or reuse of an address expression.
+does not observe reflection over the method's locals.
+
+The Ruby adapter recognizes a method whose entire body is an indexed
+`||=` with three explicit, zero-argument `.call` operands on locals.
+Each operand must appear at the corresponding evaluation point in the
+new body. The two temporary names must be distinct and absent in the
+original, and the surrounding file must be byte-identical. The
+verification command regenerates the proof from both snapshots and
+checks it with Lean. Neither snapshot is executed by the adapter.
+
+```sh
+bundle exec ruby script/indexed_assignment.rb issue 'Slot#update' before.rb after.rb > IndexedProof.lean
+bundle exec ruby script/indexed_assignment.rb verify 'Slot#update' before.rb after.rb IndexedProof.lean
+```
+
+The observation gate checks both commands, rejects a repeated index
+evaluation and verifies that changing either a snapshot or the supplied
+proof invalidates a previously issued proof. Next look for real call
+sites that justify widening the operand grammar. Track any observation
+of the extra locals separately from evaluation of the original operands.

@@ -59,4 +59,5 @@ puts hook ? "RBS::Test detected the mutated argument with NoMethodError as cause
 unless hook
   require_relative "comment_block"
   require_relative "steep_send"
+  require_relative "indexed_assignment"
 end
