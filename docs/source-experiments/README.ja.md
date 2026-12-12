@@ -295,3 +295,6 @@ Lean は対応が変わった呼び出しを示し、同じ識別子が重複し
 [CRLFと型引数コメントの位置](../../TYPE_BOUNDS.md#lifting-type-argument-comment-positions-across-crlf)では、
 パーサーの正規化後の文字位置と、原文の文字位置・バイト位置を比較しました。
 原文の範囲に変換すると型引数コメントを復元でき、Lean は変換を省いた位置を拒否します。
+
+[CRLF の型検査の再生](../../TYPE_BOUNDS.md#lifting-a-crlf-annotation-through-method-checking)では、
+補正した位置情報を Steep に渡し、LF版と同じ呼び出しへの付与・型引数・診断位置になることを確認しました。

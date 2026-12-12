@@ -1511,3 +1511,12 @@ UTF-8 byte offsets. Steep lost the annotation in the three CRLF
 forms, despite matching diagnostics and Ruby results. Lifting the
 range recovered the original comment in the isolated AST.
 Lean rejected the stale normalized coordinates.
+
+## Recovered CRLF annotations in the checker
+
+[The checker replay](TYPE_BOUNDS.md#lifting-a-crlf-annotation-through-method-checking)
+supplies the lifted metadata to Steep while retaining each
+original CRLF buffer. Across four Buffer variants, the attached
+calls, applied arguments and diagnostic locations match stock LF.
+The replay distinguishes an attached call, a detached comment
+and an annotation moved to an outer call.

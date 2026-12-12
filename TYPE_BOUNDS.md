@@ -1374,3 +1374,36 @@ bundle exec ruby test/method/type_argument_line_endings.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Lifting a CRLF annotation through method checking
+
+[The checker replay](script/type_argument_line_check.rb) runs
+stock LF, stock CRLF and a lifted CRLF view of four variants of
+the installed `RBS::Buffer#lines`. The lifted view supplies the
+corrected source metadata to Steep's existing type checking
+service and retains the original buffer and Ruby bytes. Each
+fixture has one type comment and no other source mappings.
+
+The opening-line comment on map is read in LF and in the
+lifted CRLF view. On the narrower block with a fallback Integer,
+both views report `Ruby::BlockBodyTypeMismatch` at the block.
+Stock CRLF instead reports `Ruby::MethodBodyTypeMismatch` at
+the enclosing body. A closing-line comment stays detached
+under all three views. When the line arrangement gives the
+comment to the outer keep call, the lifted view restores
+that argument and the two original diagnostic locations.
+CRuby keeps its result for each pair of line endings.
+
+The Lean replay compares the attached calls, keyed argument
+reads and diagnostic locations and codes. It matches the lifted
+view to LF, and rejects using the stock CRLF evidence in place
+of the lifted view on the narrower block.
+
+```sh
+lake build Rbs.LineEndings Rbs.TypeArgumentPairs
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_line_check.rb
+bundle exec ruby test/method/type_argument_line_check.rb
+```
+
+Use `--lean` on the probe to print the replay.

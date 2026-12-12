@@ -328,3 +328,7 @@ observed original buffers.
 shows when an unchanged type argument disappears after newline
 normalization. The replay checks the raw and normalized ranges
 and recovers the attachment from the lifted comment.
+
+[CRLF checker replay](../../TYPE_BOUNDS.md#lifting-a-crlf-annotation-through-method-checking)
+matches LF attachment, explicit arguments and diagnostic
+locations with a lifted CRLF source view.

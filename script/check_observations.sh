@@ -96,3 +96,4 @@ ruby -S bundle exec ruby test/method/type_argument_edit.rb
 ruby -S bundle exec ruby test/method/type_argument_precedence.rb
 ruby -S bundle exec ruby test/method/map_specialization.rb
 ruby -S bundle exec ruby test/method/type_argument_line_endings.rb
+ruby -S bundle exec ruby test/method/type_argument_line_check.rb

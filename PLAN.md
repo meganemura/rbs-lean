@@ -9,39 +9,37 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The pinned parser collapses CRLF pairs before
-reporting comment positions. In the observed `RBS::Buffer#lines`
-variants, Steep used those positions in the original buffer and
-lost the explicit String. Projecting the parser span back into
-the original source restored the payload and the attachment in
-an isolated AST replay. The three CRLF variants and their LF
-controls returned the same CRuby result and passed default
-diagnostics.
+**What changed.** The source projection now reaches the real
+Steep method checker in four LF/CRLF comparisons. The original
+CRLF reads dropped the explicit String. The lifted view matched
+LF attachment, argument reads and diagnostic locations. A
+closing-line comment remained detached and a transferred comment
+was read by the enclosing call. CRuby returned the same result
+under the two line endings.
 
-**Shared with tydy.** Keep the original source bytes distinct
-from the parser's normalized character coordinates. UTF-8 can
-move a byte offset independently of the CRLF offset. Before
-trusting the old/new argument pairs, check the text actually
-read at each coordinate.
+**Shared with tydy.** Normalize the checker's view with an
+explicit coordinate projection and keep original bytes for edits.
+Compare the method reads and diagnostics under the same view.
+A recovered annotation can still be detached or move to another
+call, depending on its Ruby placement.
 
-**Next action.** Replay the lifted annotations through the
-checker and compare the observed type applications. Use the
-original line breaks for byte anchors and the explicit
-normalization projection for parser offsets. Keep reports on
-the stock checker separate from those from the adapted view.
+**Next action.** Extend the isolated checker replay to a stable
+set of source anchors with more than one explicit type argument
+comment. Include a shared comment and annotations outside the
+rewritten call. Record which spans were lifted and preserve the
+other mappings when rebuilding the AST.
 
-**Claim and risk.** The normalization theorem covers CRLF pairs
-and preserves lone carriage returns. It lifts finite character
-spans and relates the resulting raw character and UTF-8
-byte positions. The probe uses the parser's recorded offsets
-and confirms its normalized source. The AST replay isolates
-the one selected annotation.
+**Claim and risk.** The replay rebuilds the selected type
+application for a fixture with one comment and no other
+annotation mappings. It verifies the observed checker facts
+for that view against stock LF. It depends on the trusted parser
+view and source projection already checked for the comment.
 
-**Exit test.** Reproduce a changed argument read or diagnostic
-when the lifted annotation reaches method checking. Retain
-ordinary LF, CRLF, Unicode and lone CR controls. Include an
-argument span after an earlier edit and reject a mixed-coordinate
-or stale-source projection.
+**Exit test.** Retain LF and unmodified CRLF controls. Require
+a two-comment replay to preserve distinct owners and type vectors,
+including the order of arguments at each site. Reject a stale
+or incomplete projection and a replay that drops a neighboring
+annotation.
 
 ## Parallel experiment on mutable tuples
 

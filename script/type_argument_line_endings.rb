@@ -28,7 +28,7 @@ module TypeArgumentLineEndings
     positions
   end
 
-  def observe_source(text, factory)
+  def projection(text)
     parser_buffer = Parser::Source::Buffer.new("probe.rb", 1, source: text)
     ast, comments = Steep::Source.new_parser.parse_with_comments(parser_buffer)
     type_comment = comments.find { _1.inline? && _1.text.match?(/\A#\s*\$/) } or raise "missing comment"
@@ -50,10 +50,16 @@ module TypeArgumentLineEndings
     raw_comment = raw_positions.fetch(position.begin_pos)
     byte = prism.location.start_offset
     raise "different raw comment offset" unless text[0...raw_comment].bytesize == byte
-    { raw: text, normalized: parser_buffer.source, comment: position.begin_pos,
+    data = { raw: text, normalized: parser_buffer.source, comment: position.begin_pos,
       byte:, scalar: raw_comment, parser_range: [first, last - first], raw_range: [raw_first, raw_last - raw_first],
-      stale: stale.source, lifted: lifted.source, attached: TypeArgumentOwner.attached(text, "probe.rb", factory),
-      restored: TypeArgumentOwner.attached_nodes(restored) }
+      stale: stale.source, lifted: lifted.source }
+    [data, restored]
+  end
+
+  def observe_source(text, factory)
+    data, restored = projection(text)
+    data.merge(attached: TypeArgumentOwner.attached(text, "probe.rb", factory),
+               restored: TypeArgumentOwner.attached_nodes(restored))
   end
 
   def observe(text, signature, factory)
