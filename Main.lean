@@ -1,5 +1,6 @@
 import Rbs.Multi
 import Lean.Data.Json
+import Std.Data.TreeSet.Basic
 
 open Lean Rbs
 
@@ -63,13 +64,38 @@ private def judge (req : Json) (id : String) : Except String Json := do
 private def errorJson (id : Json) (message : String) : Json :=
   Json.mkObj [("id", id), ("error", toJson message)]
 
+-- Json.parse keeps only the last occurrence of a key. Scan the raw line with
+-- Lean's string decoder before building maps. The normal parser still checks
+-- the JSON grammar. This input check lies outside the substitution proof.
+open Std.Internal.Parsec Std.Internal.Parsec.String in
+private def duplicateKeys : Parser Bool := do
+  let mut stack : List (Std.TreeSet String) := []
+  let mut duplicate := false
+  while !(← isEof) do
+    match ← any with
+    | '{' => stack := ∅ :: stack
+    | '}' => stack := stack.tail
+    | '"' =>
+      let key ← Json.Parser.str
+      ws
+      if (← peek?) == some ':' then
+        if let seen :: outer := stack then
+          if seen.contains key then
+            if outer.isEmpty && key == "id" then fail "duplicate request id"
+            duplicate := true
+          stack := seen.insert key :: outer
+    | _ => pure ()
+  return duplicate
+
 private def runLine (line : String) : Json :=
-  match Json.parse line with
-  | .error e => errorJson .null e
-  | .ok req =>
+  let duplicate := duplicateKeys.run line
+  match duplicate, Json.parse line with
+  | .error e, _ | _, .error e => errorJson .null e
+  | .ok repeated, .ok req =>
     match req.getObjValAs? String "id" with
     | .error e => errorJson .null e
     | .ok id =>
+      if repeated then errorJson (.str id) "duplicate JSON key" else
       match judge req id with
       | .error e => errorJson (.str id) e
       | .ok result => result

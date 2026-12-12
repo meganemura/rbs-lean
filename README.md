@@ -53,7 +53,9 @@ Each diagnostic starts with the key and a colon. Keys are sorted lexicographical
 For the first failing key, the witness omits that key or sets it to `null`, filling every other key with zero.
 In this example, Ruby `{id: 0}` fits the source and lacks the required `:age` at the target.
 A different set of keys, an empty map, an empty key name or mixed request formats give an input error.
-Use unique JSON property names. Lean's JSON parser retains the last value of a repeated name.
+Each JSON object must have unique property names, including in nested fields.
+For example, `"x"` and `"\u0078"` name the same key. Repeated names produce an input error
+even if their values are identical. A repeated top-level `id` gives `id: null` in the error response.
 
 ## What Lean checks
 
@@ -73,9 +75,12 @@ which `Multi.validate_iff` proves equivalent to `WellFormed`.
 `Multi.verdict_spec` covers every input list without a uniqueness assumption.
 Conflicting entries produce an input error, an empty list of failures proves inclusion,
 and each reported failure yields a row the source accepts and the target rejects.
-Repeating an identical pair is consistent.
-The validation applies after JSON parsing, so it cannot detect an entry the parser already discarded.
-The JSON adapter, Ruby scripts and Steep itself are outside the proofs.
+An identical pair appearing twice is consistent at the level of this theorem.
+
+The CLI enforces the stricter wire rule before judging the parsed maps.
+It scans the original line with Lean's JSON string decoder and tracks keys separately inside each object.
+The standard parser checks JSON syntax. The duplicate scan, parsing, alignment of keys and rendering of
+witnesses are tested separately and remain outside the proofs, as do the Ruby scripts and Steep itself.
 
 ```sh
 printf 'import Rbs.Multi\n#print axioms Rbs.checkSpec_iff\n#print axioms Rbs.failure_iff\n#print axioms Rbs.Multi.checkSpec_iff\n#print axioms Rbs.Multi.failure_witness\n#print axioms Rbs.Multi.validate_iff\n#print axioms Rbs.Multi.verdict_spec\n' | lake env lean --stdin
@@ -87,7 +92,7 @@ The listed proofs depend only on Lean's standard `propext` and `Quot.sound` axio
 [The validation test](test/Validation.lean) constructs conflicting entries that would otherwise
 report a missing-key witness even though every source row has that key.
 The CLI test uses Ruby's standard library to exercise 16 single-key substitutions, 256 two-key substitutions,
-one five-key example and 13 invalid inputs.
+one five-key example, a quoted-key example and 20 invalid inputs.
 
 ## Compare with Steep
 

@@ -9,19 +9,27 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The verdict now rejects contradictory aligned entries.
-The JSON reader, however, discards earlier entries with the same key.
-Swapping two declarations of x changed acceptance to rejection. The theorem
-cannot recover evidence already lost by parsing. See the [input experiment](EXPERIMENTS.md).
+**Why the order changed.** Adding String was the next type-system goal.
+Checking aligned entries exposed a lost-input problem first. Reversing
+contradictory JSON fields reversed the verdict. Both orders now give input
+errors, including escaped duplicates. The scanner is tested, but it is
+outside the proof. The [experiment log](EXPERIMENTS.md) records both steps.
 
-**Do next.** Move duplicate detection ahead of normalization, including
-escape-equivalent names. Return an input error for either order.
-Defer String and nested records until this boundary is tested.
+**Next action.** Prove the alignment step. Start with two separately
+decoded key-to-type maps. Define their meanings independently. Construct
+the aligned field list in Lean and prove that the list covers each key
+exactly once with the correct source and target types. Route the checker
+through that function. Leave raw JSON decoding outside the claim.
 
-**Exit test.** Replay both orderings, an escaped key, a nested duplicate
-and a valid request in the same stream. Keep all existing valid cases.
-If this passes, prioritize a proof that the two input maps align by name.
-If not, reconsider the wire representation before extending the type model.
+**Exit test.** Show that substitution on the original maps is equivalent to
+the aligned decision for equal domains. A reversed order must give the same
+answer. Removing a key or changing one side's spelling must give an input
+error. Replay the current 274 valid and 20 invalid requests.
+
+**Then decide.** If the proof and replay agree, add String with a typed
+witness constructor. If a map drops evidence, reduce the failure to a
+two-key example and change the adapter first. Avoid a second independent
+parser unless a test shows the existing boundary cannot be enforced.
 
 ## Route to a usable checker
 

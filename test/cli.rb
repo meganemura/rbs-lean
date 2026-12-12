@@ -72,6 +72,29 @@ bad = [
   [JSON.generate(multi.merge(target: { fields: wide.merge(id: {}) })), "wide"],
   [JSON.generate(multi.merge(target: { fields: wide, ignored: true })), "wide"]
 ]
+# Construct these as raw JSON. A Ruby Hash would lose the first occurrence.
+req = JSON.generate(types[0].first)
+opt = JSON.generate(types[2].first)
+duplicate_fields = [
+  %Q("x":#{req},"x":#{opt}),
+  %Q("x":#{opt},"x":#{req}),
+  %Q("x":#{req},"\\u0078" :#{opt}),
+  %Q("x":#{req},"x":#{req})
+]
+duplicate_fields.each do |members|
+  line = %Q({"source":{"fields":{#{members}}},"target":{"fields":{"x":#{req}}},"id":"dup"})
+  bad << [line, "dup"]
+end
+bad << [%Q({"id":"a","\\u0069d":"b","source":#{req},"target":#{req}}), nil]
+bad << [%Q({"id":"nested","source":#{req},"target":{"required":true,"nullable":false,"nullable":true}}), "nested"]
+bad << [%Q({"id":"root","source":#{req},"target":#{req},"source":#{opt}}), "root"]
+
+# Braces and key-like text within strings must leave object boundaries intact.
+special = '}"id": { "id":'
+requests << JSON.generate(id: special, source: { fields: { special => types.first.first } },
+                          target: { fields: { special => types.first.first } })
+expected << { id: special, ok: true, failed: [] }
+
 input = (bad.map(&:first) + requests).join("\n")
 bin = File.expand_path("../.lake/build/bin/rbs-check", __dir__)
 out, err, status = Open3.capture3(bin, stdin_data: input)

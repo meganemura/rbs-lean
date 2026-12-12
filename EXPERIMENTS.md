@@ -68,3 +68,12 @@ required, to a required target. Keep the value type Integer throughout.
 The original reader returned true. Reversing the source entries produced
 a missing-key witness. Both requests should fail as ambiguous input.
 This moved duplicate detection ahead of extending the value types.
+
+## Fourth review • 2026-12-12
+
+Checking the raw request for duplicate object names fixed both orderings,
+including escape-equivalent names. The stream continued with a valid case.
+The CLI passed 274 valid inputs and 20 malformed inputs. Steep disagreements
+stayed at 3 of 16 and 63 of 256. This is a tested adapter safeguard.
+The next gap is the link between two input maps and the list that Lean
+validates. Prove that link before adding more field types.
