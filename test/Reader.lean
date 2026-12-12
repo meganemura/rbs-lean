@@ -1,4 +1,4 @@
-import Rbs.ReaderEvidence
+import Rbs.ReaderGuard
 
 open Rbs.Reader
 
@@ -60,3 +60,31 @@ example (candidate : Return → Prop) (coversNil : candidate .nilValue) :
 example : ¬ ∃ candidate, Covers status observed candidate ∧ Fits candidate text := by
   rw [← possible_iff status generated]
   decide
+
+-- A skipped call supplies no argument, including when nil is admissible.
+example : guardedPossible status generated text observed = true := by rfl
+example : guardedPossible nullable nullable text [.nilValue] = true := by rfl
+example : guardedPossible status generated text [.scalar (.integer 0)] = false := by rfl
+example : truthy (.scalar (.integer 0)) = true := by rfl
+example : truthy (.scalar (.string "")) = true := by rfl
+
+private def changing (n : Nat) : Return × Nat :=
+  (if n = 0 then .scalar (.string "live") else .nilValue, n + 1)
+
+example : captured changing 0 = (some (.scalar (.string "live")), 1) := by rfl
+example : captured changing 1 = (none, 2) := by rfl
+example : repeated changing 0 = (some .nilValue, 2) := by rfl
+example : ¬ Accepts text (changing 1).1 := by intro h; contradiction
+example : Accepts (lowerBound status observed) (changing 0).1 := by
+  rw [lowerBound_iff]
+  exact .inl (.inr rfl)
+example : Accepts (lowerBound status observed) (changing 1).1 := by rfl
+
+-- Even when both return values coincide, the state can expose a second read.
+private def counting (n : Nat) : Return × Nat := (.scalar (.string "live"), n + 1)
+example : (repeated counting 0).1 = (captured counting 0).1 := by rfl
+example : repeated counting 0 ≠ captured counting 0 := by
+  rw [ne_eq, repeated_iff]
+  intro stable
+  have state : (2 : Nat) = 1 := congrArg Prod.snd (stable rfl)
+  contradiction

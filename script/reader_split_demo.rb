@@ -90,12 +90,21 @@ Dir.mktmpdir("reader-split") do |dir|
       abort "expected nil to block any contract covering these observations"
     end
 
+    guarded = { "possible" => true, "facts_to_parameter" => { "included" => true },
+                "rejected_observation_ids" => [], "skipped_observation_ids" => expected_blockers }
+    abort "unexpected captured guard verdict" unless evidence.fetch("if_captured_truthy") == guarded
+
     # Execute only the trusted shop method, in separate processes for the
     # two versions. Recording the exception matters as much as the value.
     probe = <<~'CODE'
       require "json"
       require ARGV.fetch(0)
       inputs = JSON.parse(File.read(ARGV.fetch(1))).fetch("observations")
+      guarded = inputs.map do |row|
+        value = row.fetch("value")
+        value ? ProductCode.new.describe(value) : :skipped
+      end
+      abort "unexpected conditional calls" unless guarded == ["paid", :skipped, :skipped, :skipped]
       puts JSON.generate(inputs.map do |row|
         ProductCode.new.describe(row.fetch("value"))
       rescue NoMethodError => e
@@ -108,7 +117,7 @@ Dir.mktmpdir("reader-split") do |dir|
     end
     expected = ["paid"] + [{ "error" => "NoMethodError", "method" => "split" }] * 3
     abort "unexpected observed behavior" unless outputs == [expected, expected]
-    result[:live] = evidence.except("static", "evidence").merge("before" => outputs.first, "after" => outputs.last)
+    result[:live] = evidence.except("static", "evidence", "if_captured_truthy").merge("before" => outputs.first, "after" => outputs.last)
   end
   puts JSON.pretty_generate(result)
 end

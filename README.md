@@ -513,6 +513,38 @@ or the consumer could handle it explicitly. The [live example](READER_DEMO.md)
 also shows how a string-keyed update can introduce an unmapped enum
 value through a generated overload.
 
+## Check a conditional call on one captured value
+
+The observation report also evaluates this specific scenario.
+
+```ruby
+value = order.status
+consumer.describe(value) if value
+```
+
+In `if_captured_truthy`, the inclusion check uses the truthy part of
+the saved domain. `skipped_observation_ids` names the samples that
+skip the call. `rejected_observation_ids` names forwarded samples
+that fail the parameter. The status example yields `possible: true`
+and skips all three nil samples. Zero and the empty string both pass
+the guard in Ruby. An integer still fails a String parameter.
+
+[Reader.guardedPossible_iff](Rbs/ReaderGuard.lean) proves the decision
+for every value in the lower bound. `Reader.captured_safe` requires
+that the successful read returns a value in this bound.
+The condition and call must use that same value. No general Ruby
+source analysis, reachability check or behavior preservation follows.
+The guard can skip calls that would otherwise have effects or raise.
+
+Writing `consumer.describe(order.status) if order.status` reads twice
+on the truthy path. A first read of `"paid"` can be followed by nil.
+`Reader.repeated_iff` proves exactly when both forms select the same
+argument and leave the same state in the model. After a truthy first
+read, reading again must produce the same value and leave state unchanged.
+The model compares scalar contents. Distinct mutable Ruby strings can
+have equal contents. Run `ruby test/reader/guard.rb` to exercise the
+difference, including changed values, read counts and object identity.
+
 ---
 
 [Japanese](README.ja.md)

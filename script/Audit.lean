@@ -26,7 +26,9 @@ run_cmd do
                  ``Rbs.Reader.rejection_iff, ``Rbs.Reader.rejections_empty_iff,
                  ``Rbs.Reader.compatible_observation_iff, ``Rbs.Reader.lowerBound_iff,
                  ``Rbs.Reader.least_iff, ``Rbs.Reader.possible_iff, ``Rbs.Reader.observation_blocks,
-                 ``Rbs.Reader.saved_blocks] do
+                 ``Rbs.Reader.saved_blocks, ``Rbs.Reader.nonNil_iff, ``Rbs.Reader.guarded_values_iff,
+                 ``Rbs.Reader.guardedPossible_iff, ``Rbs.Reader.captured_safe,
+                 ``Rbs.Reader.repeated_iff] do
     let some (.thmInfo _) := env.find? claim | throwError "Missing theorem {claim}"
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless mod == `Main || (`Rbs).isPrefixOf mod do continue

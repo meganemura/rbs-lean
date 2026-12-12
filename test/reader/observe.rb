@@ -38,6 +38,12 @@ def evidence(row, possible, saved, ids)
   abort row.inspect unless row.fetch("evidence") == expected
 end
 
+def guarded(row, saved, rejected, skipped)
+  expected = { "possible" => saved.fetch("included") && rejected.empty?, "facts_to_parameter" => saved,
+               "rejected_observation_ids" => rejected, "skipped_observation_ids" => skipped }
+  abort row.inspect unless row.fetch("if_captured_truthy") == expected
+end
+
 fits = { "included" => true }
 rejects_nil = { "included" => false, "counterexample" => nil }
 status = "Order#status"
@@ -50,6 +56,7 @@ expected = JSON.parse(fixture).fetch("observations").map do |row|
 end
 abort observed.inspect unless observed.fetch("observations") == expected
 evidence(observed, false, fits, %w[new_nil changed persisted_outside_enum])
+guarded(observed, fits, [], %w[new_nil changed persisted_outside_enum])
 
 def batch(reader, *values)
   JSON.generate(reader:, observations: values.map.with_index { |value, i| { id: "v-#{i}", value: } })
@@ -84,6 +91,14 @@ broad = run(status, batch(status, "paid"), 0, 1 => ['"shipped")', '"shipped")?']
 evidence(narrow, false, rejects_nil, [])
 evidence(broad, true, fits, [])
 
+# nil is skipped. Both zero and an empty string are passed through.
+guarded(run(note, batch(note, nil, "", 0), 1), fits, ["v-2"], ["v-0"])
+guarded(run(note, batch(note, nil), 1), fits, [], ["v-0"])
+guarded(run("Order#coupon_id", batch("Order#coupon_id", nil), 1),
+        { "included" => false, "counterexample" => 0 }, [], ["v-0"])
+guarded(run("Order#coupon_id", batch("Order#coupon_id", "", 0), 1, 2 => ["(String)", "(Integer)"]),
+        fits, ["v-0"], [])
+
 bad = [
   "null", batch(note, "wrong reader"), batch(status), fixture.sub("new_nil", "changed"),
   fixture.sub("new_nil", ""), fixture.sub('"value": null', '"other": null'),
@@ -92,4 +107,4 @@ bad = [
   *[true, false, 3.5, {}, []].map { batch(status, "paid", _1) }
 ]
 bad.each { run(status, _1, 2) }
-puts "Reader observations: 10 batches, #{bad.size} unsupported inputs."
+puts "Reader observations: 14 batches, #{bad.size} unsupported inputs."

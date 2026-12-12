@@ -467,3 +467,29 @@ bundle exec ruby script/observe_reader.rb Order#status ProductCode#describe \
 `possible` が真でも、将来ほかの値が返る可能性は残ります。
 偽のとき、実際にその値が呼び出し箇所に届くなら、呼び出し前の条件分岐や呼び出し先での対応が必要です。
 [実行例](READER_DEMO.md)では、文字列キーでの更新を通じて列挙外の値が保存される過程も確認できます。
+
+## 一度だけ読み、条件付きで渡す場合
+
+同じコマンドの `if_captured_truthy` は、次の条件で引数に渡せるかを調べます。
+
+```ruby
+value = order.status
+consumer.describe(value) if value
+```
+
+この欄では、保存された値域のうち条件を通る部分だけを引数型と比較します。
+`skipped_observation_ids` は呼び出しを省く観測、`rejected_observation_ids` は渡した場合に引数型に収まらない観測です。
+注文の例では 3 件の `nil` がすべて除かれ、`possible` は真になります。
+Ruby では `0` も空文字列も条件を通るため、整数を `String` に渡す問題は残ります。
+
+[Reader.guardedPossible_iff](Rbs/ReaderGuard.lean) は、保存された値域と観測値から作る最小の候補について、条件付き判定の必要十分性を証明します。
+`Reader.captured_safe` の前提は、読み取りに成功し、その値がこの候補に含まれることです。
+条件判定と呼び出しには同じ値を使います。実際の Ruby コードがこの形かどうかは検査しません。
+呼び出しを省くと副作用や例外も変わり得るので、この変更が振る舞いを保存する保証もありません。
+
+`consumer.describe(order.status) if order.status` と書くと、最初の値が真なら二度読みます。
+最初が `"paid"` でも次が `nil` なら、引数に `nil` が渡ります。
+`Reader.repeated_iff` は、モデル上で引数と読み取り後の状態が一致するための必要十分条件を示します。
+最初の値が真の場合、二度目の読み取りで同じ値が返り、状態が変わらないことが必要です。
+モデル上の文字列の等しさは内容で判定します。Ruby では同じ内容の文字列が別のオブジェクトの場合があります。
+`ruby test/reader/guard.rb` で値、読み取り回数、オブジェクトの同一性の違いを確認できます。

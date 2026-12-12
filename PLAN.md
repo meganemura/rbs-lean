@@ -9,31 +9,32 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The saved enum fits String, while a single observed
-nil rules out any contract covering that return and fitting String.
-The live example reaches nil through a string-keyed update accepted
-by both static checkers. Reader annotations alone cannot fix this call.
+**What changed.** A conditional call on a single captured status
+value excludes all three observed nil arguments. It changes behavior
+and requires the same value to be used twice. Re-reading a stateful
+reader can supply nil or change state. The next question concerns
+the origin of the unexpected return.
 
-**Next action.** Compare an unguarded call with a conditional call on
-one captured return. Check the parameter only when the captured value
-is truthy. Treat skipping the call as a separate outcome. Preserve all
-original reports and avoid changing application code.
+**Next action.** Model one successful write of a string to a string
+enum followed by decoding. Compare the generated string-keyed overload
+and its keyword control on the string fragment. Keep model assumptions
+about persistence and enum decoding explicit.
 
-**Claim and risk.** In the modeled fragment only nil is falsey. Prove
-when a truthiness guard permits every admitted argument to fit the
-parameter. A second read can change the value. Skipping a call can
-change observable behavior. A check of arguments cannot by itself
-justify introducing the guard as a refactoring.
+**Claim and risk.** Under a decoder mapping known labels to themselves
+and unknown labels to nil, check whether every admitted string results
+in a value accepted by the reader. A wide writer and a non-nullable
+reader may admit a concrete counterexample. A database constraint,
+custom serializer or integer-backed enum may invalidate the assumed
+transition. Do not infer actual storage behavior from RBS alone.
 
-**Exit test.** Show the guard removes the nil blocker for the status
-and note domains. Retain an incompatible integer and test 0 and the
-empty string against CRuby. Give a counterexample to reading twice.
-Recheck the previous gates and live demo.
+**Exit test.** Replay a failing string-keyed write and a valid control.
+Handle an unknown label under a nullable reader, a missing known label
+in the reader and a rejected keyword control. Check the supplied
+writer signatures independently. Preserve the earlier reader checks.
 
-**Then decide.** Revisit the string-keyed writer overload and the
-link between writer inputs and reader outputs. Keep reachability,
-deserialization and full Ruby execution outside the proof until their
-assumptions can be stated independently.
+**Then decide.** Use the observed discrepancies to choose whether to
+test a tighter writer contract, additional persistence preconditions or
+a broader enum model before adding more scalar constructors.
 
 ## Route to a usable checker
 

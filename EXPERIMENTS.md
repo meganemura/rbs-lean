@@ -288,3 +288,27 @@ exceptions before and after the split. A string-keyed update can reach
 the unmapped enum state via an untyped overload in the generated writer.
 A type-only fix to the reader cannot justify passing nil to String.
 The remaining question is which values actually reach the consumer.
+
+## Sixteenth review • 2026-12-12
+
+A conditional call on one captured value avoids forwarding nil in this
+fragment. Lean checks all forwarded values in the lower bound. The proof
+requires a successful read within that bound. For a stateful reader,
+repeating the read after a truthy result selects the same argument and
+leaves the same state exactly when that second read returns the same
+value without changing the state.
+
+Fourteen CLI batches retained the original results and checked the
+conditional scenario. In the live demo both method versions received
+"paid" and skipped three nil calls under the guard. The original calls
+still raised three exceptions. The guard changes observable behavior.
+
+The CRuby controls cover 25 pairs. Zero and the empty string are truthy.
+After "paid", a second read may yield nil. Even two equal results can
+differ in read counts or object identity. The scalar proof abstracts
+identity away. Duplicating a mutable literal during local inlining is a
+related example where that distinction matters.
+
+The next question is how the reader can produce nil after a write.
+The string-keyed overload and the narrow keyword control supply a pair
+of concrete contracts for studying this source of failures.

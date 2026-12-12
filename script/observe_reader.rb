@@ -31,8 +31,7 @@ module ObservedReader
 
   # Reader.possible_iff looks directly at the saved domain and observed
   # values. Generated RBS can differ from both and is reported separately.
-  def evidence(domains, observations)
-    saved = Reader.inclusions(facts_to_parameter: domains.values_at(:facts, :parameter)).fetch(:facts_to_parameter)
+  def evidence(saved, observations)
     rejected = observations.filter_map { |row| row[:id] if row[:failed].include?("parameter") }
     { possible: saved.fetch(:included) && rejected.empty?, facts_to_parameter: saved,
       rejected_observation_ids: rejected }
@@ -45,9 +44,19 @@ module ObservedReader
     observations = entries.zip(rows).map do |entry, row|
       entry.merge(ok: row.fetch("ok"), failed: row.fetch("failed"))
     end
+    # In this fragment nil alone is falsey. This scenario uses the
+    # same captured value for the condition and the call argument.
+    forwarded, skipped = observations.partition { _1.fetch(:value) }
+    saved = Reader.inclusions(
+      unguarded: domains.values_at(:facts, :parameter),
+      guarded: [domains.fetch(:facts).merge(nullable: false), domains.fetch(:parameter)]
+    )
+    guarded = evidence(saved.fetch(:guarded), forwarded)
+    guarded[:skipped_observation_ids] = skipped.map { _1.fetch(:id) }
     status = observations.all? { _1[:ok] } ? "observed_acceptance" : "observed_rejection"
     { status:, scope: "provided_observations_only", static:, observations_sha256: Digest::SHA256.hexdigest(bytes),
-      observations:, evidence: evidence(domains, observations) }
+      observations:, evidence: evidence(saved.fetch(:unguarded), observations),
+      if_captured_truthy: guarded }
   end
 end
 
