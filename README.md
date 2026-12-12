@@ -1085,6 +1085,8 @@ The default threshold hides it. Passing the same hash directly as a
 method argument produces an error at the default threshold. The
 comparison checks the exact diagnostic spans for both tools.
 
+A separate [Steep 2.1.0 language server replay](GENERIC_READERS.md) uses an emoji before the diagnostic span. The server sends Unicode scalar columns even though the LSP default is UTF-16 in this session. Interpreting the columns as UTF-16 moves both ends of the highlight one position to the left. An ASCII control agrees in both units.
+
 [Alias routing](SORTER_BUCKETS.md#which-alias-reaches-which-branch)
 connects the class patterns in Ruby with the RBS class hierarchy.
 Class and module aliases reach the missing array. Method aliases take
