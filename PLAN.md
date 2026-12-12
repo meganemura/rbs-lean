@@ -9,29 +9,26 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The source check for reordering inherited reader
-types now covers all unchanged text under the supplied segmentation.
-The type proofs still assume correctly constructed objects. In RBS
-4.2.0 the implementation of SingleEntry assigns three required keyword
-values to instance variables that three readers expose.
+**What changed.** The SingleEntry constructor routes all three inputs
+correctly. The proof of result conformance still assumes that the input
+predicate for each keyword implies the corresponding result predicate.
+The previous substitution proof can supply part of this premise.
 
-**Next action.** Check the mapping from constructor keyword through
-instance variable to reader in the real SingleEntry source. Keep this
-construction claim separate from generic type substitution.
+**Next action.** Combine the generic reader substitution with constructor
+routing for name and decl. Determine when selecting the same type
+argument suffices to establish compatible input and result predicates.
 
-**Claim and risk.** Each reader should return the object supplied for
-its keyword regardless of keyword order. A changed assignment can
-preserve the declared owner and every type expression while routing
-the wrong object to a reader. Equal concrete arguments can hide it.
+**Claim and risk.** A correct assignment cannot justify a changed reader
+type. Matching types alone cannot show that a reader returns the right
+object. A concrete pair of equal arguments can hide a slot mismatch.
 
-**Exit test.** Compare the original constructor with a mutation assigning
-decl to the name field. Exercise reordered keywords, distinct values
-and an equal-value control in CRuby. Verify which required keywords
-occur in the signatures and reject unsupported construction paths.
-State what is assumed about input types and post-construction writes.
+**Exit test.** Check all six direct subclasses. Compare a type-only
+mutation with the existing assignment-only mutation and an equal-type
+control. State how input conformance is supplied. Keep the fixed context
+alias separate from the two generic parameters.
 
-**Then decide.** Evaluate how to combine the construction result with
-the reader type proof without assuming unchecked input conformance.
+**Then decide.** Review whether the remaining assumptions justify a
+larger formalization or another concrete use of the construction claim.
 
 ## Parallel experiment on mutable tuples
 

@@ -93,6 +93,10 @@ ways a correct substitution can be applied to the wrong inputs.
 * Constructing a GlobalEntry with a string as its name succeeds in CRuby.
   Its reader returns that string, and the value fails the Symbol check.
 
+The [construction check](ENTRY_CONSTRUCTION.md) follows the actual
+initializer assignments and separately checks input types, object
+identity and result types.
+
 ## Reordering the two type parameters
 
 Change `SingleEntry[N, D]` to `SingleEntry[D, N]`. Keep each reader's

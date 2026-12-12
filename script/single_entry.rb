@@ -31,7 +31,7 @@ module SingleEntry
     end
   end
 
-  def ruby_family(text)
+  def parsed_family(text)
     parsed = Prism.parse(text)
     raise ArgumentError, "invalid environment.rb" unless parsed.success?
     mod = Reader.only(parsed.value.statements.body, "module")
@@ -59,12 +59,17 @@ module SingleEntry
     unless members.sort == %i[context decl name]
       raise ArgumentError, "expected exactly the three SingleEntry readers"
     end
-    (classes - [base]).map do |node|
+    receivers = (classes - [base]).map do |node|
       unless node.constant_path.is_a?(Prism::ConstantReadNode) && node.superclass&.slice == "SingleEntry" && !node.body
         raise ArgumentError, "expected a direct empty subclass"
       end
       "#{PREFIX}#{node.constant_path.slice}"
     end.sort
+    [base, members, receivers]
+  end
+
+  def ruby_family(text)
+    parsed_family(text).last
   end
 
   def requests(env, ruby: SOURCE.read, signature: SIGNATURE)

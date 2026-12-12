@@ -8,6 +8,7 @@ import Rbs.GuardedReceiver
 import Rbs.PriceLookup
 import Rbs.ReaderSwap
 import Rbs.SwapSites
+import Rbs.KeywordReaders
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -648,7 +649,29 @@ private def judgeSwapSites (id : String) (req : Json) : Except String Json := do
   | some plans => return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]),
       ("choices", toJson plans)]
 
+private def judgeKeywordReaders (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 5 then throw "expected id, parameters, keywords, writes and readers"
+  let ps ← req.getObjValAs? (List String) "parameters"
+  let keys ← req.getObjValAs? (List String) "keywords"
+  let rs ← req.getObjValAs? (List String) "readers"
+  if rs.isEmpty || (ps ++ keys ++ rs).any (fun n => n.isEmpty || n.startsWith "@") then
+    throw "expected readers and nonempty keyword names"
+  unless ps.Nodup ∧ keys.Nodup ∧ rs.Nodup do throw "duplicate parameter, supplied keyword or reader"
+  unless rs.all ps.contains do throw "expected a parameter per reader"
+  let writes ← (← req.getObjValAs? (List (List String)) "writes").mapM fun pair => do
+    let [dst, src] := pair | throw "expected a field and a keyword"
+    unless (rs.map KeywordReaders.field).contains dst && ps.contains src do
+      throw "expected a known field and parameter"
+    pure (dst, src)
+  let c : KeywordReaders.Constructor := ⟨ps, writes, rs⟩
+  let some sources := KeywordReaders.sources c | throw "uninitialized reader"
+  unless ps.Perm keys do return result id false ["keywords"] none
+  let ok := decide (sources = rs)
+  return Json.mkObj [("id", toJson id), ("ok", toJson ok), ("sources", toJson sources),
+    ("failed", toJson (if ok then [] else ["routing"]))]
+
 private inductive Mode where
+  | keywordReaders
   | swapSites
   | readerSwap
   | genericReader
@@ -671,6 +694,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .keywordReaders := mode then return ← judgeKeywordReaders id req
   if let .swapSites := mode then return ← judgeSwapSites id req
   if let .readerSwap := mode then return ← judgeReaderSwap id req
   if let .genericReader := mode then return ← judgeGenericReader id req
@@ -743,6 +767,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--keyword-readers"] => some Mode.keywordReaders
     | ["--swap-sites"] => some Mode.swapSites
     | ["--reader-swap"] => some Mode.readerSwap
     | ["--generic-reader"] => some Mode.genericReader
@@ -764,7 +789,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--keyword-readers | --swap-sites | --reader-swap | --generic-reader | --guarded-price | --piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

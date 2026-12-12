@@ -865,3 +865,25 @@ There is also a behavioral assumption separate from type substitution.
 A declaration for an inherited reader does not establish which value
 the constructor stored. Check that link in the actual SingleEntry
 implementation next.
+
+## Forty-first review • 2026-12-12
+
+[KeywordReaders](ENTRY_CONSTRUCTION.md) traces required keyword values
+through a constructor's direct field assignments. Returning each
+keyword's own value for every input and keyword order is equivalent to
+matching the reader names against the computed source names. The CLI
+checked 972 routes, three invalid calls and eleven malformed layouts.
+
+RBS 4.2.0's SingleEntry family yielded 2,871 checked keyword values.
+Reconstructing each object in all six keyword orders made 5,742 calls.
+All 17,226 returned values preserved identity and passed the instantiated
+result type check. One additional module alias supplied the otherwise
+missing sixth subclass.
+
+In the isolated mutation, writing decl into the name field failed on a
+valid GlobalEntry input. Giving both keywords the same object hid the
+difference. An invalid string passed through the original constructor
+unchanged and failed the Symbol check. Input conformance, value routing
+and return type compatibility are separate obligations. The reader
+theorem still assumes that the input type implies the result type.
+Check that premise using instantiated type arguments next.

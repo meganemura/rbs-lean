@@ -1032,6 +1032,14 @@ compares each edited pair and all surrounding text. Lean proves that
 the reported options give exactly the same histories as enumerating
 the permitted files. The verifier no longer needs to build each one.
 
+## Which object reaches each reader?
+
+[The SingleEntry constructor](ENTRY_CONSTRUCTION.md) accepts three
+required keywords. Lean traces each value through its field assignments.
+Changing only `@name = name` to `@name = decl` breaks the name reader
+even on valid inputs. The replay checks input types, object identity
+and result types separately for all six keyword orders.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before
