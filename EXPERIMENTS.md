@@ -675,3 +675,24 @@ This result depends on the restricted syntax and the interpretation of
 integer addition. An adjacent shop method returns nil on negative
 inputs. Check that conditional guarantee before trying to prove the
 safety of a caller that relies on a non-nil price.
+
+## Thirty-second review • 2026-12-12
+
+[Piecewise integer returns](PIECEWISE.md) cover the shop's Discount
+method. Comparisons with zero select one branch per input sign.
+Two probes on each half-line and zero suffice for all integer inputs.
+A separate theorem determines the nil-producing signs exactly.
+The independent evaluator checked 9,025 comparisons and 11 invalid
+requests. The adapter rejected 22 unsupported inputs and replayed
+21 CRuby pairs including inputs far beyond the five probes.
+
+The actual method produces nil only on negative inputs. The shop replay
+confirmed a changed result at zero and a separate change at −1. A
+client returning early on negative inputs then calling bit_length
+succeeded at zero with the original body and failed with the first
+mutation. Steep and Scarp flagged the same use site for both and for
+a third implementation that never returns nil.
+
+The caller condition was supplied by the fixture, and the proof
+assumes the selected implementation runs. Extract the guard and
+test how an override affects that assumption next.

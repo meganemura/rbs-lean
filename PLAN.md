@@ -9,29 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** We proved substitution for one fresh local in a
-pure integer expression. The actual extraction and subsequent inline
-of the Invoice tax term both yielded proof files that could be checked
-against the inputs. Changing its fallback to 1 passed both static
-checks but produced a distinguishing call.
+**What changed.** The shop's price method returns nil exactly on
+negative inputs. Changing one comparison to include zero broke a
+caller that returned early on negative amounts. Both static checkers
+reported a possible missing method in that caller with either body.
+The implementation-specific result assumes the chosen method runs.
 
-**Next action.** Check the shop's Discount#price method. It accepts one
-Integer and returns an optional Integer. Split the input by sign and
-track whether a branch yields nil or an affine integer expression.
+**Next action.** Identify the guard, passed amount and receiver in
+a restricted Ruby caller. Check the safety of its Integer use for
+each possible implementation supplied for that receiver.
 
-**Claim and risk.** Checking a negative range, zero and a positive
-range independently should allow a finite complete test for this
-fragment. Treating zero as another positive input can hide a boundary
-change. An optional return type alone cannot establish when nil
-is impossible.
+**Claim and risk.** A caller can safely use every price result if the
+input signs reaching the call avoid the nil cases of every candidate.
+An override can retain the same RBS type yet invalidate the guarantee.
+The list of runtime implementations must be explicit and its coverage
+cannot be inferred from the method's return type.
 
-**Exit test.** Prove the equivalence decision and validate witnesses.
-Check the actual Ruby and RBS. Reproduce a change affecting only zero
-and one affecting a negative input. Test whether all nonnegative
-inputs produce a non-nil result and reject unsupported conditions.
+**Exit test.** Compare the original nonnegative guard with a stricter
+positive guard. Include an override that fails only at zero and replay
+the failing call in CRuby. Reject a guard on an unrelated expression
+and unresolved receiver types. State the dispatch assumption.
 
-**Then decide.** Explore consumer-side guards after establishing
-exactly which inputs may produce nil.
+**Then decide.** Consider how to establish coverage of implementations
+after testing guard extraction and individual receiver cases.
 
 ## Parallel experiment on mutable tuples
 

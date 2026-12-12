@@ -825,6 +825,21 @@ Ruby と RBS の読み取りと組み込みの整数加算を前提とし、演�
 [入力ファイルとの照合手順](PROOF_FILES.md)も用意しています。
 一方、`tax || 1` に変えると Steep と Scarp は通りますが、`payable(0)` の結果は 0 から 1 に変わります。
 
+## 非負の入力に nil が返るか
+
+`Discount#price` のシグネチャは `(Integer) -> Integer?` です。
+[実装を検査する](PIECEWISE.md)と、元のメソッドは負の入力でのみ nil を返します。
+最初の条件を `amount < 0` から `amount <= 0` に変えると、入力 0 が反例となり、戻り値が 0 から nil に変わります。
+
+```sh
+shop=../tydy/test/fixtures/shop
+bundle exec ruby script/piecewise.rb Discount#price "$shop/lib/pricing.rb" "$shop/sig/pricing.rbs"
+```
+
+[Lean の証明](Rbs/Piecewise.lean)はゼロとの比較で分岐し、nil または整数の一次式を返すメソッドを対象にします。
+`nil_signs` は nil を返す符号の集合、`nonnegative_safe` はすべての非負入力で整数を返すかを示します。
+対象の実装が実際に呼び出され、整数演算が通常どおり動くことが前提です。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

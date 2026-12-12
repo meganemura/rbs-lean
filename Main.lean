@@ -4,6 +4,7 @@ import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
 import Rbs.ArithmeticLocal
+import Rbs.Piecewise
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -407,17 +408,20 @@ private def judgeCallShape (id : String) (req : Json) : Except String Json := do
   | none => return result id true [] none
   | some w => return result id false [callIssue w.issue] (some (encodeCall w))
 
-private partial def readArithmetic : Json → Except String Arithmetic.Expr
+private partial def readArithmeticTerm (allowKeyword : Bool) : Json → Except String Arithmetic.Expr
   | .str "amount" => return .amount
   | j@(.num _) => do return .literal (← j.getInt?)
   | .obj fields => do
+    unless allowKeyword do throw "no keyword in this method"
     let some x := fields.get? "or" | throw "expected a keyword fallback"
     if fields.size != 1 then throw "unexpected keyword fallback fields"
     return .keywordOr (← x.getInt?)
   | .arr xs => do
     let [.str "+", a, b] := xs.toList | throw "expected a binary addition"
-    return .add (← readArithmetic a) (← readArithmetic b)
+    return .add (← readArithmeticTerm allowKeyword a) (← readArithmeticTerm allowKeyword b)
   | _ => throw "unsupported integer expression"
+
+private def readArithmetic := readArithmeticTerm true
 
 private partial def readOpenExpr : Json → Except String Arithmetic.OpenExpr
   | .str "local" => return .read
@@ -449,7 +453,49 @@ private def judgeArithmetic (id : String) (req : Json) : Except String Json := d
     let witness := encodeArguments (Arithmetic.call name i) output
     return result id false ["result"] (some witness)
 
+private def readBranch (j : Json) : Except String Piecewise.Branch := do
+  if j == .null then return none
+  return some (← readArithmeticTerm false j)
+
+private def readPrice (req : Json) (key : String) : Except String Piecewise.Method := do
+  let obj ← req.getObjVal? key
+  if (← obj.getObj?).size != 2 then throw "expected guards and last"
+  let guards ← (← (← obj.getObjVal? "guards").getArr?).toList.mapM fun g => do
+    if (← g.getObj?).size != 2 then throw "expected test and result"
+    let test : Piecewise.Test ← match ← g.getObjValAs? String "test" with
+      | "<" => pure .lt
+      | "<=" => pure .le
+      | "==" => pure .eq
+      | "!=" => pure .ne
+      | ">=" => pure .ge
+      | ">" => pure .gt
+      | _ => throw "expected a comparison with zero"
+    return (test, ← readBranch (← g.getObjVal? "result"))
+  return ⟨guards, ← readBranch (← obj.getObjVal? "last")⟩
+
+private def signName : Piecewise.Sign → String
+  | .negative => "negative"
+  | .zero => "zero"
+  | .positive => "positive"
+
+private def priceReport (m : Piecewise.Method) : Json :=
+  Json.mkObj [("nil_signs", toJson ((Piecewise.nilSigns m).map signName)),
+    ("nonnegative_safe", toJson (Piecewise.nonnegativeSafe m))]
+
+private def judgePiecewise (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 3 then throw "expected id, before and after"
+  let a ← readPrice req "before"
+  let b ← readPrice req "after"
+  let common := [("id", toJson id), ("before", priceReport a), ("after", priceReport b)]
+  match Piecewise.witness a b with
+  | none => return Json.mkObj (common ++ [("ok", .bool true), ("failed", .arr #[])])
+  | some n =>
+    let witness := Json.mkObj [("amount", toJson n), ("before", toJson (Piecewise.run a n)),
+      ("after", toJson (Piecewise.run b n))]
+    return Json.mkObj (common ++ [("ok", .bool false), ("failed", toJson ["result"]), ("witness", witness)])
+
 private inductive Mode where
+  | piecewise
   | arithmetic
   | callShape
   | bindingEdit
@@ -467,6 +513,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .piecewise := mode then return ← judgePiecewise id req
   if let .arithmetic := mode then return ← judgeArithmetic id req
   if let .callShape := mode then return ← judgeCallShape id req
   if let .bindingEdit := mode then return ← judgeBinding id req
@@ -534,6 +581,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--piecewise"] => some Mode.piecewise
     | ["--arithmetic"] => some Mode.arithmetic
     | ["--call-shape"] => some Mode.callShape
     | ["--binding-edit"] => some Mode.bindingEdit
@@ -550,7 +598,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--piecewise | --arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

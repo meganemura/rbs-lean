@@ -958,6 +958,21 @@ correct extraction and ordinary integer operations without effects.
 and signature files. Changing the fallback to 1 passes Steep and Scarp
 but changes `payable(0)` from 0 to 1.
 
+## Can a nonnegative input return nil?
+
+The signature of `Discount#price` permits nil. The [body analysis](PIECEWISE.md)
+finds that exactly the negative inputs produce nil. Replacing `amount < 0`
+with `amount <= 0` changes the result at zero from 0 to nil.
+
+```sh
+shop=../tydy/test/fixtures/shop
+bundle exec ruby script/piecewise.rb Discount#price "$shop/lib/pricing.rb" "$shop/sig/pricing.rbs"
+```
+
+[Lean](Rbs/Piecewise.lean) proves which input signs produce nil and
+whether a nonnegative input always gives an Integer. This assumes the
+analyzed implementation is called and integer operators behave normally.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

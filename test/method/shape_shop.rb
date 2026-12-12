@@ -58,3 +58,27 @@ abort report.inspect unless report.fetch(:status) == "different" && witness == e
                                ShapeReplay.runtime.value(actual, fn.return_type)
 end
 puts "Arithmetic: Lean distinguished the two checked implementations at payable(0, tax: 1), CRuby returned 1 and 0."
+
+require_relative "../../script/piecewise"
+
+selector = "Discount#price"
+original = Piecewise.check(selector, source, signature)
+abort original.inspect unless original.fetch(:nil_signs) == ["negative"] && original.fetch(:nonnegative_safe)
+abort original.inspect unless original.dig(:sha256, :ruby) == Digest::SHA256.file(File.join(root, "lib/pricing.rb")).hexdigest
+client = Discount.new
+target = "return nil if amount < 0"
+abort "expected a unique negative check" unless source.scan(target).size == 1
+[
+  ["return nil if amount <= 0", 0, 0, nil],
+  ["return 0 if amount < 0", -1, nil, 0]
+].each do |replacement, n, old, updated|
+  changed = source.sub(target, replacement)
+  report = Piecewise.check(selector, source, signature, changed, signature)
+  w = report.dig(:check, "witness")
+  abort report.inspect unless w == { "amount" => n, "before" => old, "after" => updated }
+  env = Module.new
+  env.module_eval(changed)
+  actual = [client, env::Discount.new].map { _1.price(w.fetch("amount")) }
+  abort actual.inspect unless actual == w.values_at("before", "after")
+end
+puts "Discount: exactly the negative inputs return nil. Replayed changes at 0 and -1 on the shop method."
