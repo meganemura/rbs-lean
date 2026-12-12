@@ -342,6 +342,18 @@ The reflection control uses an Array subclass whose `map` reads the
 block's binding. It returns `[true]` when the block can see the original
 `key` local and `[false]` after inlining. An `Array` signature by
 itself does not establish the proof's premise about how `map` uses
-the block. Next look for call-site evidence that excludes closure
-inspection without requiring an assumption about every array in
-the process.
+the block.
+
+For a direct helper in the same class, the adapter can now check that
+its entire body consists of `yield` calls on required positional
+parameters. It refuses a helper that takes a block parameter, calls
+another method, or evaluates an expression as a yield argument.
+`SafeNavigation.literal_yields_preserve` verifies the resulting
+callback sequence, including its final return or exception.
+
+An actual tidy inline was verified with a helper that yields two
+parameters. The report names the remaining dispatch premise. At
+runtime the call must select the checked helper. A subclass override
+that inspects the block's binding distinguishes the same two snapshots.
+Next check calls to a helper on an object whose creation and lookup can
+also be established from the source.

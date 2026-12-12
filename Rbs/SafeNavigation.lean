@@ -158,4 +158,25 @@ theorem literal_block_preserves (literal : Run σ ε α) (invoke : ρ → (α ×
     simp [allocatePair, followedBy, stable]
   simp [followedBy, stable, repeatedLiteral, pair]
 
+def yieldSequence (callback : Option ρ → Run σ ε (Option β)) :
+    List (Option ρ) → Run σ ε (Option β)
+  | [] => pureValue none
+  | [last] => callback last
+  | first :: second :: rest => followedBy (callback first) fun _ =>
+    yieldSequence callback (second :: rest)
+
+/-- A helper consisting only of yields reads the callback through
+    its transitions. The last yield supplies its return value. -/
+theorem literal_yields_preserve (targets : List (Option ρ)) (literal : Run σ ε α)
+    (invoke : ρ → (α × α) → Run σ ε β) (value : α)
+    (stable : ∀ s, literal s = (.ok value, s)) (s : σ) :
+    followedBy literal (fun shared =>
+      yieldSequence
+        (fun receiver =>
+          guarded { receiver := pureValue receiver, argument := pureValue (shared, shared), call := invoke })
+        targets)
+      s =
+    yieldSequence (fun receiver => repeatedLiteral (pureValue receiver) literal invoke) targets s :=
+  literal_block_preserves literal invoke (fun callback => yieldSequence callback targets) value stable s
+
 end Rbs.SafeNavigation

@@ -367,3 +367,44 @@ reflected = [block_original, block_inlined].map do |source|
 end
 abort reflected.inspect unless reflected == [[true], [false]]
 puts "A map implementation inspecting the block binding can observe removal of the captured local."
+
+yield_original = block_original.sub("def compare_all(receivers)", "def compare_all(first, second)")
+                               .sub("receivers.map {", "visit(first, second) {")
+                               .sub("  def same_key", "  def visit(first, second)\n    yield first\n    yield second\n  end\n  def same_key")
+yield_inlined = yield_original.sub("    key = \"source\"\n", "")
+                              .sub("same_key(key, key)", 'same_key("source", "source")')
+yield_plan = SafeNavigation.classify_sharing(yield_original, yield_inlined, block_selector)
+abort yield_plan.inspect unless yield_plan.first == :yield_sharing
+ArithmeticCertificate.replay(SafeNavigation.render(yield_original, yield_inlined, yield_plan))
+
+[
+  ["def visit(first, second)", "def visit(first, second, &block)"],
+  ["yield first", "record(first)\n    yield first"],
+  ["yield second", "yield first.to_s"]
+].each do |from, to|
+  SafeNavigation.classify_sharing(yield_original.sub(from, to), yield_inlined.sub(from, to), block_selector)
+  abort "accepted a helper outside the direct-yield fragment"
+rescue ArgumentError
+  next
+end
+
+observations = [yield_original, yield_inlined].map do |source|
+  sample = Module.new.module_eval(source + "\nSample", __FILE__)
+  values = []
+  target = Object.new
+  target.define_singleton_method(:same_key) do |first, second|
+    values << [first, second]
+    first.equal?(second)
+  end
+  a = sample.new.compare_all(nil, target)
+  b = sample.new.compare_all(target, nil)
+  reflected = Class.new(sample) do
+    def visit(_, _, &callback)
+      callback.binding.local_variable_defined?(:key)
+    end
+  end.new.compare_all(nil, target)
+  [a, b, values.map { |first, second| first.equal?(second) }, reflected]
+end
+abort observations.inspect unless observations == [[true, nil, [true, true], true],
+                                                  [true, nil, [true, true], false]]
+puts "Verified the direct-yield helper and reproduced a closure observation under changed runtime dispatch."

@@ -167,10 +167,8 @@ module SafeNavigation
   end
 
   def block_call(node)
-    unless node.is_a?(Prism::CallNode) && node.name == :map && node.call_operator == "." &&
-           node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.depth.zero? &&
-           !node.arguments && node.block.is_a?(Prism::BlockNode)
-      raise ArgumentError, "expected a map call on a local with one block"
+    unless node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode) && !node.safe_navigation?
+      raise ArgumentError, "expected an ordinary call with one block"
     end
     params = node.block.parameters
     unless params.is_a?(Prism::BlockParametersNode) && params.locals.empty? &&
@@ -184,6 +182,34 @@ module SafeNavigation
       raise ArgumentError, "expected the block parameter as the guarded receiver"
     end
     call
+  end
+
+  def block_driver(source, selector, call)
+    if call.name == :map && call.call_operator == "." && !call.arguments &&
+       call.receiver.is_a?(Prism::LocalVariableReadNode) && call.receiver.depth.zero?
+      return :block_sharing
+    end
+    unless !call.receiver && !call.call_operator && call.arguments &&
+           call.arguments.arguments.all? { _1.is_a?(Prism::LocalVariableReadNode) && _1.depth.zero? }
+      raise ArgumentError, "expected map or a direct yield helper called with locals"
+    end
+    owner, caller = Reader.selector(selector)
+    raise ArgumentError, "expected a separate yield helper" if call.name.to_s == caller
+    helper = Arithmetic.definition(source, owner, call.name.to_s)
+    params = helper.parameters&.compact_child_nodes || []
+    unless params.size == call.arguments.arguments.size &&
+           params.all? { _1.is_a?(Prism::RequiredParameterNode) } &&
+           helper.body.is_a?(Prism::StatementsNode) && helper.body.body.any?
+      raise ArgumentError, "expected only required positional parameters and a yield body"
+    end
+    params = params.map(&:name)
+    unless helper.body.body.all? { |node|
+      node.is_a?(Prism::YieldNode) && node.arguments&.arguments&.one? &&
+        params.any? { IndexedAssignment.local?(node.arguments.arguments.first, _1) }
+    }
+      raise ArgumentError, "helper may only yield one of its parameters at each step"
+    end
+    :yield_sharing
   end
 
   def enclosing_call(node, inner)
@@ -218,9 +244,10 @@ module SafeNavigation
       [:sharing, "guarded_frozen_string_sharing"]
     else
       unless enclosing_call(old_call, call) == enclosing_call(new_call, inlined)
-        raise ArgumentError, "expected an unchanged map receiver and block parameter list"
+        raise ArgumentError, "expected an unchanged block invocation and parameter list"
       end
-      [:block_sharing, "guarded_frozen_string_block"]
+      kind = block_driver(before, selector, old_call)
+      [kind, kind == :yield_sharing ? "guarded_frozen_string_yields" : "guarded_frozen_string_block"]
     end
   end
 
@@ -271,6 +298,20 @@ module SafeNavigation
             driver (fun receiver => repeatedLiteral (pureValue receiver) (pureValue value) invoke) state :=
           literal_block_preserves (pureValue value) invoke driver value (fun _ => rfl) state
       LEAN
+    when :yield_sharing
+      <<~LEAN
+        open Rbs.IndexedOrAssign
+
+        theorem preserves (value : α) (invoke : ρ → (α × α) → Run σ ε β)
+            (targets : List (Option ρ)) (state : σ) :
+            followedBy (pureValue value) (fun shared =>
+              yieldSequence (fun receiver =>
+                guarded { receiver := pureValue receiver, argument := pureValue (shared, shared), call := invoke })
+                targets)
+              state =
+            yieldSequence (fun receiver => repeatedLiteral (pureValue receiver) (pureValue value) invoke) targets state :=
+          literal_yields_preserve targets (pureValue value) invoke value (fun _ => rfl) state
+      LEAN
     else
       <<~LEAN
         theorem preserves (op : Send σ ε ρ α β) (state : σ) :
@@ -317,11 +358,14 @@ module SafeNavigation
         if kind == :block_sharing
           report.fetch(:checks) << "unchanged_map_and_verified_original_capture"
           report.fetch(:assumptions) << "The caller of the block observes its state transition without introspecting its closure."
+        elsif kind == :yield_sharing
+          report.fetch(:checks) << "helper_only_yields_unmodified_positional_parameters"
+          report.fetch(:assumptions) << "The helper call dispatches to the checked implementation at runtime."
         end
       else
         report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
       end
-      if %i[string_node sharing block_sharing].include?(kind)
+      if %i[string_node sharing block_sharing yield_sharing].include?(kind)
         report.fetch(:assumptions) << "CRuby preserves the identity of this plain frozen string literal."
       end
       puts JSON.generate(report)
