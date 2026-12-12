@@ -1107,3 +1107,23 @@ from the two unchanged files that hit the class alias failure. The raw
 output comparison exposed missing use directives in three signatures.
 Type resolution was compared with those imports restored. Investigate
 their omission independently next.
+
+## Fifty-third review • 2026-12-12
+
+[Sorter#run](SORTER_USES.md) dropped three explicit imports in the
+bundled RBS 4.2.0 signatures. DefinitionBuilder failed to find two
+names. The third, `Comment` in `CommentBlock#initialize`, resolved to
+`::RBS::AST::Comment` instead of `::Prism::Comment`. This silent change
+survives a check that only asks whether a definition can be built.
+
+The isolated forwarding edit passed all five small controls and restored
+the three selected method types in raw sorted output. TracePoint observed
+the parser's directive objects entering the writer. Of 92 files, 87 gave
+identical output and the two unrelated class alias failures persisted.
+
+Lean showed exactly when a dropped import changes a reference under a
+fixed fallback. That assumption needs review for declaration edits.
+With a sibling declaration still in scope, deleting `Lib::Gone` left
+`use Lib::*` unchanged but switched the result of `Kept#value` from
+`::Lib::Gone?` to `::Gone?` in a separate probe. Test the effective
+binding and target existence in both environments next.

@@ -1111,6 +1111,12 @@ The proof checks when omission preserves access at a given output
 position. The corpus comparison separately records missing imports
 and the difference between declared and runtime access.
 
+[Sorting signatures with `use`](SORTER_USES.md) changed the resolved
+`Comment` type from `::Prism::Comment` to `::RBS::AST::Comment` and left
+two names unresolved in RBS 4.2.0. Forwarding the directives preserved
+all three method types. Lean characterizes when dropping an explicit
+binding preserves a reference under fixed fallback lookup.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

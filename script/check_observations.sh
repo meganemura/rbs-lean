@@ -60,6 +60,7 @@ ruby -S bundle exec ruby test/method/sorter_aliases.rb
 ruby -S bundle exec ruby test/method/sorter_visibility.rb
 ruby -S bundle exec ruby test/method/visibility_edit.rb
 ruby -S bundle exec ruby test/method/minimal_visibility.rb
+ruby -S bundle exec ruby test/method/sorter_uses.rb
 ruby -S bundle exec ruby test/method/arithmetic_certificate.rb
 ruby -S bundle exec ruby script/compare_tuples.rb
 ruby -S bundle exec ruby test/tuple/store.rb

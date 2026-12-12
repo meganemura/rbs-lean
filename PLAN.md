@@ -9,28 +9,28 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Omitting redundant visibility modifiers kept all
-80 fixture decisions and reduced changed output files from 67 to one.
-Three bundled signatures lost their use directives in the original
-sorter. Type comparisons had to restore imports to build definitions.
+**What changed.** Forwarding explicit imports in Sorter#run recovered
+three bundled method types. A separate class deletion experiment found
+that the same wildcard directive can acquire a different binding when
+the set of declarations changes.
 
-**Next action.** Isolate the missing directives in the unmodified
-Sorter#run. Trace parser output into the writer, then compare a local
-edit that carries directives alongside the sorted declarations. Keep
-this comparison separate from visibility and alias bucket repairs.
+**Next action.** Compare effective bindings before and after deleting a
+class from a wildcard namespace. Include a competing top-level type and
+overlapping renamed imports in both orders. Reuse the lookup result
+in a regression case shared with the refactoring experiment.
 
-**Claim and risk.** Reparsed files can be syntactically valid while an
-unqualified type fails to resolve or silently resolves to another type.
-Preserving directive objects is only sufficient under explicit assumptions
-on name lookup, declaration contents and the writer.
+**Claim and risk.** For a fixed suffix, preserving a reference depends
+on the selected head after expanding imports in order and applying
+fallback. A matching path may still denote a missing declaration. An
+empty namespace can also fail while building the import map.
 
-**Exit test.** Exercise a missing name and a competing definition.
-Compare resolved names before and after running the sorter on temporary
-files. Check the three bundled use cases without restoring imports by
-hand. Reproduce any remaining unrelated failures separately.
+**Exit test.** Check the effective imports, resolved method types and
+existence of their targets separately. Exercise RBS 4.2.0 and 4.3.0
+with a sibling class present and after the last child disappears.
+Record which checks run in the pinned bundle.
 
-**Then decide.** Use the observed name lookup difference to choose
-between a wider directive model and a more focused resolution check.
+**Then decide.** Prioritize a reusable edit precondition based on the
+observed failure modes and the evidence the refactoring tool can supply.
 
 ## Parallel experiment on mutable tuples
 
