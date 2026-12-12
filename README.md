@@ -811,6 +811,35 @@ the match. This does not guarantee preservation of the selected result.
 The isolated environment, source extraction and Ruby type inference
 remain outside the Lean proof.
 
+## Where does a nested call send its result?
+
+```sh
+bundle exec ruby script/nested_call.rb test/method/nested/client.rb test/method/nested/client.rbs
+```
+
+In `sink.accept(choice.pick(1))`, the Ruby receiver `sink` is the second
+parameter of `Client#consume`. Its RBS type is `::Sink`. The adapter takes
+the required type from the sole parameter of `Sink#accept`. It locates
+`Choice#pick` by the same positional rule. Reports include the selectors,
+zero-based positions, half-open character spans and SHA-256 digests of
+the Ruby source (`source_sha256`) and signature (`sha256`).
+
+The fixture fits String. Introducing `key = 1` and passing `key` changes
+the selected result to Integer, with 0 as a witness. A sink admitting
+both types accepts either form. The [edit test](READER_DEMO.md#an-explicit-sink)
+checks both directions.
+
+This command uses the same Lean decision and exit codes as `static_call.rb`.
+It reads one unannotated class with a single void instance method, two
+required parameters of absolute top-level class types and a final pair
+of direct unary calls on distinct parameters. The inner argument is a
+nonnegative decimal integer or a fresh local assigned that integer just
+before the call. A separate Steep project checks only the normalized
+assignment followed by `nil`. Unknown receivers, aliases, overloaded
+sinks and untyped parameters are unsupported. Parsing, position mapping,
+isolated typing and correspondence of the declarations to runtime methods
+remain assumptions. The adapter never runs the supplied Ruby.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

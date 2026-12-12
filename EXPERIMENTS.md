@@ -520,3 +520,25 @@ argument when reporting the error. Writes to nonzero indices also broke
 the original return contracts of fresh gcdlcm and partition results.
 This is an aliasing risk under a mutable interpretation. Investigate actual
 method effects before rejecting specific calls to read-only consumers.
+
+## Twenty-fifth review • 2026-12-12
+
+A nested call provides a declared consumer. The adapter retrieves both
+receiver types by parameter position and records the corresponding
+Ruby and RBS spans. A literal comes from Prism. For a fresh local,
+a separate Steep project sees only a decimal assignment and a nil
+expression. The producer declarations, enclosing client and downstream
+method are absent from this typing query.
+
+The existing static call proof sufficed for the extracted domains.
+Six predictions matched the diagnostics of both Steep and Scarp.
+Only the four valid initial clients entered the edit test. A String
+sink rejected extraction and an Integer sink rejected inlining. Both
+edits were written for the union. A control changed both parameter
+positions, variable names and method selectors. All 28 malformed or
+unsupported examples were rejected.
+
+The Ruby extraction and the isolated typing query remain trusted.
+A direct receiver is easy to identify. Once it has been copied,
+reassigning the source variable can separate the two references.
+Track the value at copy time before extending receiver lookup.

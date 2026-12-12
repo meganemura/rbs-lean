@@ -221,3 +221,26 @@ This universal check fails in both directions, including the two
 cases where the actual client accepts the union and the edit is written.
 The distinction is deliberate. A possible client can break even when
 this particular client stays within its declared result type.
+
+### An explicit sink
+
+The [nested edit test](test/method/nested_edits.rb) checks
+`sink.accept(choice.pick(1))` and the variant using `key = 1`.
+For each proposed edit it invokes the adapter on the original and
+proposed files before running the editing command. It verifies both
+source digests and the unchanged RBS digest. Each prediction takes
+its receiver types from the parameter positions in `Client#consume`.
+The selected overload and downstream diagnostic are never inputs.
+
+| Parameter of Sink#accept | Extract 1 into key | Inline key as 1 |
+| --- | --- | --- |
+| String | Rolled back | Original fails |
+| Integer | Original fails | Rolled back |
+| String or Integer | Written | Written |
+
+The observation suite checks all six starting calls with Steep and
+Scarp. Only the four accepted starting calls enter the edit test.
+Each rollback records one new argument mismatch and one new error
+call. The test verifies the final bytes against the expected version.
+These predictions cover the static argument check in this fixture.
+They do not establish that arbitrary edits preserve runtime effects.

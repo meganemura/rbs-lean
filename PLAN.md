@@ -9,30 +9,31 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Static edits can be checked against all previous
-consumer types. In both directions the Choice edit loses a possible
-consumer. A client declared to return the union still accepts each
-edit. Specific requirements for these clients are supplied by hand.
+**What changed.** In a nested call we can now recover both inputs
+independently. Receiver positions locate the producer and sink in RBS.
+Six predictions matched Steep and Scarp. The four actual local edits
+matched the predicted writes and rollbacks. Reordering the parameters
+and renaming the receivers preserved the prediction. A receiver copied
+to a local is currently rejected.
 
-**Next action.** Identify an explicit downstream method parameter
-from RBS for a small nested call. Keep this separate from the universal
-edit check. Obtain the inner argument independently of overload selection
-as in the isolated expression experiment.
+**Next action.** Track the origin of a receiver through a straight-line
+sequence of local copies. Prove that looking up its original parameter
+recovers the same value as executing those assignments for any initial
+arguments. Try the same representation for arguments to a tuple writer.
 
-**Claim and risk.** A resolved downstream parameter can distinguish
-a particular client that remains compatible from one that breaks.
-Inferring a receiver or a parameter by consulting the resulting
-diagnostic would make the prediction circular. Require an unambiguous
-declared receiver and a unique ordinary parameter in the fixture.
+**Claim and risk.** A copied reference keeps its old value when the
+source variable is rebound. Following the last assignment to each name
+can choose the wrong consumer. Equal parameter types can hide this error.
+Treat unknown expressions and unresolved reads as unsupported.
 
-**Exit test.** Compare a String parameter, an Integer parameter and a
-union parameter across the two edit directions. Reject unresolved,
-overloaded or untyped consumers. Verify the actual predictions against
-independent typed calls. Preserve the earlier overload-order controls.
+**Exit test.** Distinguish copying before and after rebinding with two
+possible sink parameters. Check origins against CRuby object identity
+even when types coincide. In the distinct-type cases check downstream
+requirements and diagnostics separately. Keep all direct-call controls.
 
-**Then decide.** Consider more expression forms only when the origin
-of the supplied argument and consumer types can be recorded separately.
-Keep runtime effects and mutable objects outside this static claim.
+**Then decide.** Use the origin only for values that reach the call.
+Mutation of the object and effects of intervening calls need their own
+model before generalizing beyond local copies.
 
 ## Parallel experiment on mutable tuples
 

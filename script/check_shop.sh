@@ -15,3 +15,4 @@ BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/r
 ruby script/reader_split_demo.rb "$railscan" "$tydy"
 ruby script/reader_split_demo.rb --live "$railscan" "$tydy"
 BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/local_edits.rb "$tydy"
+BUNDLE_GEMFILE="$tydy/Gemfile" ruby -S bundle exec ruby test/method/nested_edits.rb "$tydy"

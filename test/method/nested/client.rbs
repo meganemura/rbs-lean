@@ -1,0 +1,9 @@
+class Choice
+  def pick: (1) -> String | (Integer) -> Integer
+end
+class Sink
+  def accept: (String) -> void
+end
+class Client
+  def consume: (::Choice, ::Sink) -> void
+end
