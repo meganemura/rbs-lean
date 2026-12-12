@@ -355,3 +355,15 @@ and checks rejection inside a UTF-8 sequence or between UTF-16
 surrogates. The model assumes that the correct decoded line and column
 unit were supplied. It does not decide which unit a diagnostic protocol
 uses or check that RBS selected the right source span.
+
+The [language server observation](test/method/steep_source_position.rb)
+starts Steep 2.1.0 over standard input and output. For
+`%a{🍀} type emoji = Missing`, Steep publishes columns 19 to 26.
+Both endpoints are Unicode scalar counts. The UTF-16 columns for
+`Missing` are 20 to 27. The initialization response omits
+`positionEncoding` with either UTF-16 alone or UTF-8 and UTF-16
+offered. LSP uses UTF-16 by default in this case. Interpreting the
+published columns in that unit shifts both endpoints by one scalar.
+An ASCII control agrees in both units. Lean checks the interpretation
+of all observed endpoints. The adapter still relies on the encoding
+that each checker and interface actually use.

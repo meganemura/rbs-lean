@@ -47,6 +47,7 @@ ruby -S bundle exec ruby test/method/single_entry.rb
 ruby -S bundle exec ruby test/method/reader_swap.rb
 ruby -S bundle exec ruby test/method/swap_sites.rb
 ruby -S bundle exec ruby test/method/source_position.rb
+ruby -S bundle exec ruby test/method/steep_source_position.rb
 ruby -S bundle exec ruby test/method/entry_construction.rb
 ruby -S bundle exec ruby test/method/constructed_reader.rb
 ruby -S bundle exec ruby test/method/keyword_update.rb
