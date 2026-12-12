@@ -9,36 +9,42 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Enclosing expression ranges accounted for the
-detached type argument comments inside the observed interpolated
-heredocs. Rewriting the installed RBS banner as a quoted string
-made Steep attach the unchanged comment to join. The CLIs reported
-an unexpected argument at hint level and CRuby kept the same bytes.
+**What changed.** The replay now compares each observed call with
+its ordered type arguments after alias expansion. Swapping the
+arguments of two calls preserved the call list and the multiset
+of argument vectors. Reversing the calls while keeping those
+vectors in source order preserved the call set and the ordered
+vector list. The replay identified the changed pair in both
+cases. Steep and Scarp reported no default diagnostics in
+either comparison, and CRuby returned the same result.
 
-**Shared with tydy.** Preserve the ownership and the read argument
-list together. Even an unchanged payload and unchanged runtime
-text can become a type argument on a different source form.
+**Shared with tydy.** Establish call correspondence independently
+of method spelling, source order and annotation content. Identify
+the active call when a comment is shared by sibling calls. A type
+alias can resolve to the same qualified name while its expansion
+changes in the signature environment.
 
-**Next action.** Compose the independent attachment and typed
-argument observations into one check for a source edit. Pair
-each affected call with its old and new selector identity and
-ordered resolved arguments. Reuse the ownership, span and argument
-list probes rather than adding another disjoint check.
+**Next action.** Select a real source edit with explicit type
+arguments. Derive the call correspondence from the edit and
+inventory call sites that are ambiguous or lack a trace. Use
+the original required argument and selector checks for affected
+calls. Require independent evidence for every edit site claimed
+by the replay.
 
-**Claim and risk.** Equal lists of type arguments do not prove
-they were attached to corresponding calls. Equal owner lists do
-not prove the type arguments kept their lexical meaning. Matching
-by method spelling alone can accidentally pair different calls.
+**Claim and risk.** The current Lean theorem covers equality of
+the lookup for unique observed keys. The fixture uses distinct
+symbol arguments to identify all calls. A real edit can remove,
+duplicate or split a call. Strings naming expanded types record
+what the checker returned in this experiment.
 
-**Exit test.** Include a preserving reformat, a detached comment,
-an annotation that moves to an enclosing call and a comment with
-the same text and owner whose resolved type changes. Require a
-separate check that the compared call identities are unique, then
-reject a mismatched pair with a minimal witness. Retain the
-standalone replay controls for headers, factories and heredocs.
-
-**Then decide.** Apply the combined check to a real refactoring
-and measure which attachments the extractor cannot classify.
+**Exit test.** Reproduce at least one unchanged pairing and one
+changed pairing on real source, with separate checks on comment
+recognition, attachment, use and alias expansion. Give each
+changed pair or unsupported correspondence its own location.
+Keep headers, factories and heredocs as replay controls. Check
+factory argument masking when the enclosing call itself accepts
+an explicit type application or a trailing type assertion,
+where Steep can retain an otherwise suppressed interior comment.
 
 ## Parallel experiment on mutable tuples
 

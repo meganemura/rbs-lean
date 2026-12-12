@@ -1139,3 +1139,63 @@ bundle exec ruby test/method/type_argument_heredoc.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Comparing calls with their resolved type arguments
+
+[The paired probe](script/type_argument_pairs.rb) assigns a literal
+symbol to each fixture call, independently of its selector spelling,
+position and annotation. Prism supplies the label and selector
+coordinate. Steep's parsed `:tapp` nodes and calls to
+`try_method_type` establish which sites actually read type arguments.
+The observed type element spans must match the independently parsed
+argument spans. Steep reports qualified names and expands aliases
+using the environment of the active call.
+
+Two sibling sends can use the same comment. In
+`pick(:left); pick(:right) # $ String, Integer`, both sends read the
+argument vector. The shared `TypeApplication#node` points to
+the right send during both reads. The probe reads the receiving
+selector from the active call frame and confirms both attachments
+against Steep's parsed nodes.
+
+The baseline call list stays the same when the two argument vectors
+are swapped. The multiset of argument vectors also stays the same.
+Another edit reverses the calls and retains the argument vectors in
+source order. The call set and the ordered list of vectors still
+match, while both associations change. Reordering the calls with
+their original comments preserves both associations. A line break with the
+comment on the opening call line preserves the association. A
+comment on the closing line detaches it, and combining nested
+calls on one line can transfer it to the outer call.
+
+The same `# $ choice, Symbol` comment on the same labelled call
+resolves differently when moved from Left to Right. Changing
+the alias definition in Left also changes the expanded type
+while retaining the same qualified alias name. In all fourteen
+fixtures, both checkers emitted no default diagnostics and CRuby
+returned the expected result. Runtime results stayed the same
+across the compared edits.
+
+[TypeArgumentPairs](Rbs/TypeArgumentPairs.lean) proves that the
+comparator reports preservation exactly when the observed keys are
+unique and every key looks up the same ordered vector. A reported
+difference gives a call key and its respective old and new vectors,
+with absence represented explicitly. Separate projections can
+reconstruct a pairing when they share a validated order. The replay
+rejects a deliberately incorrect join and reports ambiguity for two
+observations with the same label.
+
+The result depends on correspondence between versions and on complete
+observations for the calls in scope. The fixture checks uniqueness
+of the literal labels, with one duplicate as an ambiguity control.
+The observed type text represents checker output and its alias
+expansions. The Lean comparator treats its input vectors as data.
+
+```sh
+lake build Rbs.TypeArgumentPairs
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_pairs.rb
+bundle exec ruby test/method/type_argument_pairs.rb
+```
+
+Use `--lean` on the probe to print the replay.

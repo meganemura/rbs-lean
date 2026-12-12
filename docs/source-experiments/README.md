@@ -300,3 +300,10 @@ both checkers emitted a hint only in the quoted variant.
 ---
 
 [Japanese](README.ja.md)
+
+[Calls paired with their type arguments](../../TYPE_BOUNDS.md#comparing-calls-with-their-resolved-type-arguments)
+compares the ordered, alias-expanded arguments of each identified
+call. Comparing call IDs and argument vectors separately missed
+a swap. Identical qualified alias names could expand to different
+types. Lean replayed the pairs and reported a changed call or an
+ambiguous ID.

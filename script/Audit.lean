@@ -24,6 +24,7 @@ import Rbs.TypeArgumentOwner
 import Rbs.TypeArgumentGuard
 import Rbs.TypeArgumentHeader
 import Rbs.TypeArgumentRange
+import Rbs.TypeArgumentPairs
 import Rbs.SourcePosition
 
 open Lean
@@ -132,6 +133,8 @@ run_cmd do
                  ``Rbs.TypeArgumentHeader.other_line, ``Rbs.TypeArgumentHeader.commute,
                  ``Rbs.TypeArgumentRange.eligible_iff, ``Rbs.TypeArgumentRange.past_end,
                  ``Rbs.TypeArgumentRange.header_commute, ``Rbs.TypeArgumentRange.factory_commute,
+                 ``Rbs.TypeArgumentPairs.no_difference_iff, ``Rbs.TypeArgumentPairs.preserved_iff,
+                 ``Rbs.TypeArgumentPairs.difference_sound, ``Rbs.TypeArgumentPairs.common_order,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
                  ``Rbs.SorterVisibility.minimal_iff, ``Rbs.SorterVisibility.minimal_preserves,
                  ``Rbs.SorterVisibility.minimal_aliases,

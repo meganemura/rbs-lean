@@ -1458,3 +1458,15 @@ argument hint while CRuby's banner bytes and default diagnostics
 were unchanged. The Lean replay rejects extended projected ranges
 that incorrectly allow the heredoc comment to attach. The next
 experiment combines the observed owner and ordered arguments.
+
+## Call identity paired with resolved type arguments
+
+[The paired replay](TYPE_BOUNDS.md#comparing-calls-with-their-resolved-type-arguments)
+identified changed associations even when comparison of the call set
+and the type argument list separately passed. It also detected a
+changed alias expansion with the same qualified alias name, label and
+comment text. A shared comment was applied to two sibling calls, so
+the probe identified the active call from the checker frame.
+Both checkers kept default diagnostics unchanged and Ruby results
+agreed across the edits. The next experiment needs a correspondence
+derived from a real source edit.
