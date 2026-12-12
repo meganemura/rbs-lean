@@ -2,6 +2,7 @@ import Lean.Util.CollectAxioms
 import Lean.Elab.Command
 import Main
 import Rbs.IndexedOrAssign
+import Rbs.SafeNavigation
 
 open Lean
 
@@ -47,6 +48,7 @@ run_cmd do
                  ``Rbs.GenericArray.store_selector,
                  ``Rbs.IndexedOrAssign.cached_preserves,
                  ``Rbs.IndexedOrAssign.continued_preserves,
+                 ``Rbs.SafeNavigation.eager_iff,
                  ``Rbs.GenericArray.witness_none_iff, ``Rbs.GenericArray.witness_valid,
                  ``Rbs.GenericArray.guardedStore_iff, ``Rbs.GenericArray.guardedStoreSafe_iff,
                  ``Rbs.Tuple.same_cleanup, ``Rbs.Tuple.frozen_exit,

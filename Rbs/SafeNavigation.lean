@@ -1,0 +1,59 @@
+import Rbs.IndexedOrAssign
+
+/-! Observations of an argument that runs across a nil guard. -/
+namespace Rbs.SafeNavigation
+open IndexedOrAssign (Run followedBy pureValue)
+
+structure Send (σ ε ρ α β : Type) where
+  receiver : Run σ ε (Option ρ)
+  argument : Run σ ε α
+  call : ρ → α → Run σ ε β
+
+def guarded (op : Send σ ε ρ α β) : Run σ ε (Option β) :=
+  followedBy op.receiver fun receiver =>
+    match receiver with
+    | none => pureValue none
+    | some value => followedBy op.argument fun arg =>
+      followedBy (op.call value arg) fun result => pureValue (some result)
+
+/-- This rewrite saves the receiver first but still evaluates the
+    argument before it checks for nil. -/
+def eager (op : Send σ ε ρ α β) : Run σ ε (Option β) :=
+  followedBy op.receiver fun receiver =>
+    followedBy op.argument fun arg =>
+      match receiver with
+      | none => pureValue none
+      | some value => followedBy (op.call value arg) fun result => pureValue (some result)
+
+def QuietOnNil (op : Send σ ε ρ α β) : Prop :=
+  ∀ initial afterReceiver, op.receiver initial = (.ok none, afterReceiver) →
+    ∃ arg, op.argument afterReceiver = (.ok arg, afterReceiver)
+
+/-- Hoisting the argument over the guard is safe precisely when its
+    extra execution can neither raise nor change observable state. -/
+theorem eager_iff (op : Send σ ε ρ α β) :
+    (∀ s, eager op s = guarded op s) ↔ QuietOnNil op := by
+  constructor
+  · intro preserves initial afterReceiver nilReceiver
+    have same := preserves initial
+    cases arg : op.argument afterReceiver with
+    | mk result afterArg =>
+      cases result with
+      | error err => simp [eager, guarded, followedBy, pureValue, nilReceiver, arg] at same
+      | ok value =>
+        have stateEq : afterArg = afterReceiver := by
+          simpa [eager, guarded, followedBy, pureValue, nilReceiver, arg] using same
+        exact ⟨value, by rw [stateEq]⟩
+  · intro quiet initial
+    cases recv : op.receiver initial with
+    | mk result afterReceiver =>
+      cases result with
+      | error err => simp [eager, guarded, followedBy, recv]
+      | ok found =>
+        cases found with
+        | some value => simp [eager, guarded, followedBy, recv]
+        | none =>
+          obtain ⟨arg, step⟩ := quiet initial afterReceiver recv
+          simp [eager, guarded, followedBy, pureValue, recv, step]
+
+end Rbs.SafeNavigation

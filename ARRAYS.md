@@ -209,3 +209,19 @@ type name. The adapter verifies an expansion inside the assignment to
 The CRuby replay checks two contexts and a cached nil result.
 Duplicating the inner Hash, changing the fetch key or changing the
 context used to select the Hash is rejected.
+
+## An argument across a nil guard
+
+The [safe-navigation model](Rbs/SafeNavigation.lean) uses the same
+result-and-state semantics as indexed assignment. If a rewrite keeps
+receiver evaluation first but moves argument evaluation across the
+nil guard, `SafeNavigation.eager_iff` gives the exact condition for
+preservation in this model. Whenever the receiver returns nil, the
+argument must return normally with no change in observable state.
+
+For `receiver&.include?(probe())`, a raising `probe` is skipped on nil.
+Moving it before the guard changes a nil result into an exception.
+Even an argument that returns normally can change the trace. A false
+receiver still runs the argument, which is why the model distinguishes
+false from nil. A rewrite that also moves the argument before receiver
+evaluation needs a separate ordering check.
