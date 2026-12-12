@@ -1651,3 +1651,40 @@ bundle exec ruby test/method/index_overload.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### String indexing overloads across a real extraction
+
+[The extraction replay](script/index_extraction.rb) uses the
+file written by Tydy `e6d4bb2` when it extracts the range
+argument in `"tea"[0...2]` into a local. The original and
+extracted calls choose the same range declaration, have type
+`String?`, and return `"te"` in CRuby.
+
+Prism reports the full bracketed expression as the selector
+location. The argument replacement crosses that interval.
+The opening and closing bracket tokens each survive. The
+replay transports both through the argument replacement and
+assignment insertion, checking that the first edit's output
+is the second edit's input.
+
+A contrasting source changes only the assignment from
+`0...2` to `0`. The bracket tokens still identify the
+same call, both checkers give no default diagnostics, and
+the expression still has type `String?`. Steep instead
+selects the index declaration and CRuby returns `"t"`.
+
+[IndexExtraction](Rbs/IndexExtraction.lean) projects the
+observed bounded indexing and slicing on an ASCII string.
+The replay compares the actual declarations and argument
+values, applies the byte transport, and rejects a stale
+bracket position or reused range selection after the
+argument changes.
+
+```sh
+lake build Rbs.IndexExtraction Rbs.IndexOverload Rbs.EditTransport
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/index_extraction.rb
+bundle exec ruby test/method/index_extraction.rb
+```
+
+Use `--lean` on the probe to print the replay.

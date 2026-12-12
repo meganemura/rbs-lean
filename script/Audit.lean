@@ -23,6 +23,7 @@ import Rbs.EmptyContext
 import Rbs.IdContext
 import Rbs.NestedContext
 import Rbs.IndexOverload
+import Rbs.IndexExtraction
 import Rbs.TypeArguments
 import Rbs.TypeArgumentSpan
 import Rbs.TypeArgumentOwner
@@ -139,6 +140,7 @@ run_cmd do
                  ``Rbs.NestedContext.conflict_iff, ``Rbs.NestedContext.same_inner,
                  ``Rbs.IndexOverload.selected_argument, ``Rbs.IndexOverload.mixed_rejected,
                  ``Rbs.IndexOverload.same_declared_result,
+                 ``Rbs.IndexExtraction.same_argument, ``Rbs.IndexExtraction.index_prefix,
                  ``Rbs.TypeArguments.all_iff, ``Rbs.TypeArguments.read_prefix, ``Rbs.TypeArguments.arity_iff,
                  ``Rbs.TypeArgumentSpan.project_bounds, ``Rbs.TypeArgumentSpan.project_eq,
                  ``Rbs.TypeArgumentOwner.owns_iff, ``Rbs.TypeArgumentOwner.descendant_hidden,

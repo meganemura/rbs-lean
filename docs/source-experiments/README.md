@@ -357,6 +357,10 @@ compares selected declarations with the same result type.
 A mixed argument can lose the nested selection while keeping
 the enclosing map's explicit argument and result.
 
+[Bracket identity through extraction](../../TYPE_BOUNDS.md#string-indexing-overloads-across-a-real-extraction)
+transports the two bracket tokens through a real Tydy edit
+and checks the chosen declaration and observed String value.
+
 ---
 
 [Japanese](README.ja.md)

@@ -1572,3 +1572,12 @@ identified two distinct String#[] clauses inside the installed
 Buffer implementation. The indexing result and enclosing map
 result agreed. A mixed argument retained the map result while
 Steep failed to select any indexing overload.
+
+## Bracket identity through Tydy extraction
+
+[The extraction replay](TYPE_BOUNDS.md#string-indexing-overloads-across-a-real-extraction)
+preserved both bracket tokens and the selected range overload
+when Tydy extracted a literal index expression. Changing the
+assignment to an Integer preserved the result type and
+diagnostics while changing the selected declaration and CRuby
+value.

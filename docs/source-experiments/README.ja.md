@@ -319,3 +319,7 @@ Tydyの二つの実出力から、利用側の呼び出しと配列を生成す�
 
 [String の添字アクセスとオーバーロード](../../TYPE_BOUNDS.md#equal-result-types-can-hide-different-string-indexing-overloads)では、
 同じ戻り型を持つ別の宣言を比較しました。混合した引数型では添字アクセスの選択だけが失敗し、外側の map の明示型引数と戻り型は保たれました。
+
+[添字アクセスの引数の抽出](../../TYPE_BOUNDS.md#string-indexing-overloads-across-a-real-extraction)では、
+実際の Tydy の編集を再生し、未変更の角括弧を通じて同じ呼び出しを対応付けました。
+抽出後の引数を変えると、戻り型が同じまま選ばれる宣言と実行値が変わりました。

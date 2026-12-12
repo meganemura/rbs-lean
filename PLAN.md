@@ -9,40 +9,38 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** In the installed `RBS::Buffer#lines`, the
-same source and explicit map argument can select different
-`String#[]` overloads. The String indexing expression returns
-String or nil in both successful cases, and the map result is
-`Array[String]`. A mixed Integer-or-Range argument fits the
-observed runtime dependency values and still has no selected
-Steep overload. The checker reports the mismatch even while
-the outer map keeps its result type.
+**What changed.** A real Tydy extraction moved the range
+literal in `"tea"[0...2]` to a local and kept the range
+overload, `String?` result type and observed value. The
+indexing expression's bracket tokens survived both edits
+although its full selector range crossed the replacement.
+A control changes the local to Integer. It keeps the call
+position, diagnostics and result type while selecting a
+different declaration and returning different text.
 
-**Shared with tydy.** Record the selected declaration at each
-affected call in addition to the explicit argument and result
-type. The same result does not establish the same selection.
-A checked mixed argument can keep the enclosing expression's
-type while the nested call loses its selection.
+**Shared with tydy.** Pair index calls using the unchanged
+bracket tokens and independent syntax and operand evidence.
+Compare the chosen overload and the observed argument.
+A stable receiver, selector and result type leave room
+for a changed argument and observable result.
 
-**Next action.** Replay overload identities through an actual
-local extraction. Keep one control that preserves declaration
-selection and one whose contextual argument type changes.
-Observe the original and extracted argument expressions as
-well as the consumer's selected declaration.
+**Next action.** Test extraction of a call used as an index
+when the receiver evaluation can also have an effect.
+Record whether the receiver and argument are evaluated in
+the same order. Include a pure receiver control and a
+receiver whose state is read by the index producer.
 
-**Claim and risk.** The indexing model treats the one-argument
-cases of four core String overloads. The checked receiver
-element domain is limited to Integer and Range[Integer]. The
-chosen declaration comes from the real core signature. An
-observed output type or sampled value is one part of that
-evidence.
+**Claim and risk.** The current value replay projects
+the observed ASCII string and bounded Integer and half-open
+Range arguments. The byte proof transports each bracket
+through the actual edits. The meaning of arbitrary Ruby
+arguments and receivers stays a separate observation.
 
-**Exit test.** Retain real source, run both checker views,
-record the selected declaration before and after each edit,
-and pair the same call through the edit. Include a comparison
-where two selected declarations have the same result type.
-Reject a replay that substitutes a different declaration
-with that shared result.
+**Exit test.** Capture Tydy's actual outcome for an effectful
+index and for a preserving control. Compare the ordered
+receiver and argument observations and outputs in CRuby.
+Reject a replay that pairs bracket tokens while inventing
+the old evaluation order.
 
 ## Parallel experiment on mutable tuples
 
