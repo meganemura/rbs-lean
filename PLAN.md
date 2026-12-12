@@ -9,26 +9,22 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Integer and String records have proved substitution
-and typed witnesses. A direct comparison found eight differences between
-Lean and RBS::Test across 32 values. Six concern present optional fields.
-The one-key Steep differences all concern missing fields. Keep the two
-questions separate. See the [experiment log](EXPERIMENTS.md).
+**What changed.** All 63 two-key Steep disagreements reduce to six
+one-key programs. CRuby distinguishes two arithmetic failures from
+four observations of key presence. The [experiment log](EXPERIMENTS.md)
+and [stand-alone example](test/steep) keep the results reproducible.
 
-**Next action.** Reduce Steep disagreements to reproducible programs.
-Delete matching fields on both sides, retaining a candidate only when
-the checker pair still disagrees in the same direction. Replay the
-result with real Ruby and RBS files. Preserve cases where a read fails
-and distinguish them from cases where only presence is observable.
+**Next action.** Protect the full path from Lean to Ruby. Automate
+the proof audit, example checks and CLI corpus. Keep pinned external
+observations identifiable separately from failures of the formal model.
 
-**Exit test.** Each of the 63 two-key differences should reduce to a
-one-key pair that still disagrees. Require a real Steep run and an
-independent Ruby observation for the reduced programs. Do not count
-a parser error or an unchecked file as a successful reduction.
+**Exit test.** A changed diagnostic or a missing negative control must
+fail the relevant check with a useful explanation. A proof hole must
+fail the audit. Test the checks locally before running them in CI.
 
-**Then decide.** If any pair is irreducible, investigate key interaction
-first. Otherwise protect the reduced corpus and decide how to extend
-membership beyond two scalar types.
+**Then decide.** With this baseline, use the same scalar observations
+to compare union and literal types. Prioritize a failing real RBS example
+if evidence points to a larger gap in the current fragment.
 
 ## Route to a usable checker
 

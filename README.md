@@ -181,3 +181,30 @@ with `[]`. The parser stores optional keys in `optional_fields`, which that
 loop skips. A missing required key reads as nil on an ordinary empty Hash.
 The first two differences point to unchecked optional values. The third
 also depends on whether a required key promises presence or only a read result.
+
+## Reduce a static disagreement
+
+```sh
+ruby script/compare_steep.rb --reduce
+```
+
+For each two-key Integer pair that Steep accepts and Lean rejects,
+try both single-key projections, keeping the original key names.
+Run both checkers again on those candidates. Then run Steep on the
+reduced programs with real method bodies and execute that same Ruby
+with the Lean witness and a valid control. Each Steep run includes
+a call that must produce an argument type mismatch.
+
+All 63 disagreements reduce to six cases, three for each key spelling.
+Two raise `NoMethodError` at `nil + 1`. The other four demonstrate
+absent required keys through `key?`. This is minimal by number of keys
+in the current nonempty fragment.
+
+[The standalone arithmetic example](test/steep) has no Lean dependency.
+With the pinned gems, run these commands from `test/steep`.
+Steep reports no type error. The final command intentionally raises.
+
+```sh
+steep check -j1
+ruby lib/example.rb
+```

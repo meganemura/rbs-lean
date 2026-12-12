@@ -109,3 +109,18 @@ two involve missing required nullable keys. Argument hooks independently
 confirmed all three patterns. Keep these as observations under pinned
 versions. Next reduce the 63 two-key Steep differences automatically
 and rerun the reduced programs before extending the type language.
+
+## Seventh review • 2026-12-12
+
+Deleting one key on both sides and rechecking each candidate reduced all
+63 two-key Steep differences to one-key cases. The six distinct results
+are three type pairs times two key spellings. Rerunning Steep with real
+method bodies still accepted them. CRuby raised on nil arithmetic in two
+cases and observed missing keys in four. The stand-alone example also
+passed Steep and failed when run with the empty hash. No evidence of a
+two-key interaction appeared. These counts describe this finite matrix.
+
+A stable reduced corpus now makes it possible to check the whole path
+on every change. Prioritize reproducible checks over more constructors
+until changes to the proof boundary and the observed differences can be
+detected automatically.

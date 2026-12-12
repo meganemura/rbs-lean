@@ -30,7 +30,7 @@ def oracle(cases)
   rows
 end
 
-def steep(cases)
+def steep(cases, probes: {})
   Dir.mktmpdir do |dir|
     File.write("#{dir}/Steepfile", "target :app do\n  signature 'matrix.rbs'\n  check 'matrix.rb'\nend\n")
     rb = ["class MatrixTest"]
@@ -40,7 +40,7 @@ def steep(cases)
       name = c.fetch(:id)
       sig << "  def take_#{name}: (#{record(c[:target])}) -> void"
       sig << "  def pass_#{name}: (#{record(c[:source])}) -> void"
-      rb << "  def take_#{name}(h); end"
+      rb << "  def take_#{name}(h); #{probes.fetch(name, '')} end"
       rb << "  def pass_#{name}(h); take_#{name}(h); end"
       lines[rb.size] = name
     end
@@ -67,6 +67,12 @@ def steep(cases)
     end
     # A known negative control prevents a skipped file from looking all green.
     abort "Missing nullable-to-Integer control diagnostic" unless rejected.include?("1to0")
+    if block_given?
+      # Execute the very same generated file that Steep just checked.
+      shop = Module.new
+      shop.module_eval(File.read("#{dir}/matrix.rb"))
+      yield shop::MatrixTest.new, rejected
+    end
     rejected
   end
 end
@@ -98,4 +104,67 @@ groups.each do |label, group|
     true
   end
   puts "#{label}: #{differences} differences in #{group.size} cases."
+end
+
+# For two fields, trying both deletions exhausts the smaller nonempty
+# domains. Retain the original key spelling and deduplicate across cases.
+def projections(pair)
+  pair[:source].fetch(:fields).keys.map do |key|
+    pair.slice(:source, :target).transform_values { |t| { fields: t[:fields].slice(key) } }
+  end
+end
+
+def replay(candidates, outcomes)
+  # The negative control is in the same file as the probes.
+  control = { id: "1to0", source: TYPES[1], target: TYPES[0] }
+  probes = candidates.to_h do |c|
+    key, type = c[:target][:fields].first
+    [c[:id], type[:nullable] ? "h.key?(#{key.inspect})" : "h[#{key.inspect}] + 1"]
+  end
+  steep([control, *candidates], probes:) do |receiver, rejected|
+    candidates.each do |c|
+      id = c.fetch(:id)
+      abort "replay rejected #{id}" if rejected.include?(id)
+      row = outcomes.fetch(id).fetch("witness").transform_keys(&:to_sym)
+      key, type = c[:target][:fields].first
+      method = "pass_#{id}"
+      valid = receiver.public_send(method, { key => 0 })
+      if type[:nullable]
+        abort "presence probe failed" unless valid == true && receiver.public_send(method, row) == false
+        observation = "key? returned false"
+      else
+        abort "arithmetic control failed" unless valid == 1
+        begin
+          receiver.public_send(method, row)
+          abort "expected arithmetic on a missing key to fail"
+        rescue NoMethodError => error
+          raise unless error.name == :+ && error.receiver.nil?
+          observation = "NoMethodError on nil + 1"
+        end
+      end
+      puts "#{record(c[:source])} -> #{record(c[:target])} with #{row.inspect}: #{observation}"
+    end
+  end
+end
+
+if ARGV == ["--reduce"]
+  pairs = groups.fetch("two keys").select do |c|
+    !rejected.include?(c[:id]) && results.fetch(c[:id]).fetch("ok") == false
+  end
+  abort "no accepted counterexamples to reduce" if pairs.empty?
+  candidates = pairs.flat_map { |c| projections(c) }.uniq.each_with_index.to_h do |types, i|
+    [types, types.merge(id: "reduced#{i}")]
+  end
+  control = groups.fetch("one key").find { _1[:id] == "1to0" }
+  refusals = steep([control, *candidates.values])
+  answers = oracle(candidates.values).to_h { |r| [r.fetch("id"), r] }
+  minimized = pairs.flat_map do |pair|
+    matches = projections(pair).map { |types| candidates.fetch(types) }.select do |c|
+      !refusals.include?(c[:id]) && answers.fetch(c[:id]).fetch("ok") == false
+    end
+    abort "irreducible #{pair.inspect}" if matches.empty?
+    matches
+  end.uniq
+  replay(minimized, answers)
+  puts "Reduced #{pairs.size} pairs to #{minimized.size} distinct one-key cases."
 end

@@ -1,0 +1,4 @@
+class Example
+  def read: ({ id: Integer }) -> Integer
+  def pass: ({ ?id: Integer }) -> Integer
+end
