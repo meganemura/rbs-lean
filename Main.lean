@@ -1,5 +1,6 @@
 import Rbs.Alignment
 import Rbs.ReaderGuard
+import Rbs.EnumWrite
 import Rbs.Intersection
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
@@ -131,12 +132,33 @@ private def judgeObservation (req : Json) (id : String) : Except String Json := 
     | .parameter => "parameter"
   return result id rejected.isEmpty labels none
 
+private def stringSet (j : Json) : Except String (List String) := do
+  let values ← (← j.getArr?).toList.mapM Json.getStr?
+  if values.isEmpty || !(values.Nodup) then throw "expected nonempty array of unique strings"
+  return values
+
+private def judgeEnum (req : Json) (id : String) : Except String Json := do
+  if (← req.getObj?).size != 4 then throw "expected id, labels, writer and reader"
+  let labels ← stringSet (← req.getObjVal? "labels")
+  let writer : EnumWrite.Writer ← match ← req.getObjVal? "writer" with
+    | .str "String" => pure .anyString
+    | arr => pure (.literals (← stringSet arr))
+  let reader ← readDomain req "reader"
+  match EnumWrite.witness labels writer reader with
+  | none => return result id true [] none
+  | some s =>
+    let read := (EnumWrite.decode labels s).row
+    let pair := Json.mkObj (("written", toJson s) :: (entry "read" read).toList)
+    return result id false ["decoded_value"] (some pair)
+
 private inductive Mode where
   | record
   | scalar
   | observe
+  | enumWrite
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .enumWrite := mode then return ← judgeEnum req id
   if let .observe := mode then return ← judgeObservation req id
   if (← req.getObj?).size != 3 then throw "expected id, source and target"
   let s ← req.getObjVal? "source"
@@ -194,9 +216,10 @@ def main (args : List String) : IO UInt32 := do
     | [] => some Mode.record
     | ["--scalar"] => some Mode.scalar
     | ["--observe"] => some Mode.observe
+    | ["--enum"] => some Mode.enumWrite
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--scalar | --observe]"
+    IO.eprintln "Usage: rbs-check [--scalar | --observe | --enum]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

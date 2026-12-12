@@ -16,6 +16,9 @@ request = File.join(out, "request.json")
 File.write(request, JSON.generate(answers: {}, declared: nil))
 Railscan::Reflect.write(File.join(out, "facts.json"), request)
 abort "expected NOT NULL" if Order.columns_hash.fetch("status").null
+abort "expected identity string enum" unless Order.statuses.to_h == {
+  "pending" => "pending", "paid" => "paid", "shipped" => "shipped"
+}
 rows = []
 Order.transaction do
   order = Order.create!(customer: Customer.create!(name: "Sample"), status: "paid")
@@ -28,6 +31,8 @@ Order.transaction do
   # A writer bypassing normal enum assignment can store an unknown
   # label. Read the actual database row again to exercise deserialization.
   order.reload
+  abort "keyword update failed" unless order.update_columns(status: "shipped") && order.reload.status == "shipped"
+  abort "string-key update failed" unless order.update_columns("status" => "pending") && order.reload.status == "pending"
   begin
     EnumProbe.new.run(order)
     abort "the enum probe unexpectedly returned"

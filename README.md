@@ -545,6 +545,58 @@ The model compares scalar contents. Distinct mutable Ruby strings can
 have equal contents. Run `ruby test/reader/guard.rb` to exercise the
 difference, including changed values, read counts and object identity.
 
+## Check a string enum after a write
+
+Suppose one selected attribute is written with a string. Assume the
+write succeeds, stores that exact string and no other write intervenes.
+Every known, non-null string label decodes to itself. Every other stored
+string decodes to nil. Does every input allowed by a writer lead to a
+value admitted by the generated reader?
+
+```sh
+.lake/build/bin/rbs-check --enum <<'JSON'
+{"id":"keyword","labels":["paid"],"writer":["paid"],"reader":{"required":true,"nullable":false,"type":[{"literal":"paid"}]}}
+{"id":"string_key","labels":["paid"],"writer":"String","reader":{"required":true,"nullable":false,"type":[{"literal":"paid"}]}}
+JSON
+```
+
+The first input passes. The second produces the witness
+`{"written":"unmapped","read":null}`. Both `labels` and a finite
+`writer` are nonempty arrays of distinct strings. Writer `"String"`
+ranges over all modeled strings. The checker tests each known label
+and one provably fresh string. If "unmapped" is a label, it constructs
+a longer string. [EnumWrite.unrestricted_iff](Rbs/EnumWrite.lean)
+proves that the unrestricted writer passes exactly when the reader
+admits nil and every known label. `witness_valid` proves that a failed
+check supplies an admitted write whose decoded read is rejected.
+
+With the [shop fixture](READER_DEMO.md) and the observation bundle, run
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+shop=../railscan/test/fixture/shop
+bundle exec ruby script/enum_writer.rb Order#status \
+  "$shop/.railscan/facts.json" "$shop/sig/railscan/order.rbs"
+```
+
+The adapter reads the selected enum's `values` from format-10 facts,
+the reader and the two `update_columns` overloads in `_Record`.
+It checks explicit string values for one key. For a keyword it projects
+the string literals from a union of strings and symbols. For the
+`::Hash[::String, untyped]` overload it considers all strings.
+The command exits 1 for `inconsistent`, 0 for `consistent` and 2 for
+`unsupported`. The generated reader and its matching labels admit the
+keyword writes. A string-keyed write of "unmapped" gives the nil witness.
+
+The projection excludes symbol and nil inputs, other columns, omitted
+keys, integer-backed enums, nonidentity mappings and storage errors.
+Facts provide the label names alone. They cannot establish the assumed
+mapping, absence of database constraints or successful storage for
+every input. The live demo checks the actual identity mapping, both
+valid writer forms and the concrete counterexample. The shop CI job
+repeats it against pinned projects and runs both static checkers on the
+complete shop signatures. The proof covers the decoded transition only.
+
 ---
 
 [Japanese](README.ja.md)

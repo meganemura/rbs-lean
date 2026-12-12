@@ -9,32 +9,31 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** A conditional call on a single captured status
-value excludes all three observed nil arguments. It changes behavior
-and requires the same value to be used twice. Re-reading a stateful
-reader can supply nil or change state. The next question concerns
-the origin of the unexpected return.
+**What changed.** With successful identity-mapped string writes,
+a reader for every string-keyed input must admit every enum label
+and nil. The shop demo replays the unknown-label witness in Rails.
+The full static comparison and the live demo now have a CI job.
 
-**Next action.** Model one successful write of a string to a string
-enum followed by decoding. Compare the generated string-keyed overload
-and its keyword control on the string fragment. Keep model assumptions
-about persistence and enum decoding explicit.
+**Next action.** Compose the writer and decoder with an actual
+consumer parameter. Test whether any intermediate reader contract
+could accommodate all decoded writes and fit that parameter. Compare
+this requirement with a conditional call on one captured return.
 
-**Claim and risk.** Under a decoder mapping known labels to themselves
-and unknown labels to nil, check whether every admitted string results
-in a value accepted by the reader. A wide writer and a non-nullable
-reader may admit a concrete counterexample. A database constraint,
-custom serializer or integer-backed enum may invalidate the assumed
-transition. Do not infer actual storage behavior from RBS alone.
+**Claim and risk.** Making a reader nullable may account for every
+writer result while leaving the parameter incompatible. A rejected
+decoded value rules out any intermediate contract passing it through
+unchanged. Some writes fail or are never followed by the modeled call.
+Checking the composition must not imply that this path is reachable.
 
-**Exit test.** Replay a failing string-keyed write and a valid control.
-Handle an unknown label under a nullable reader, a missing known label
-in the reader and a rejected keyword control. Check the supplied
-writer signatures independently. Preserve the earlier reader checks.
+**Exit test.** Distinguish the keyword and string-key overloads for
+a String parameter. Change the reader and parameter independently.
+Show a guarded call that excludes nil and an incompatible non-nil
+label that the guard forwards. Reuse the same signatures, facts and
+witness when replaying the full shop example.
 
-**Then decide.** Use the observed discrepancies to choose whether to
-test a tighter writer contract, additional persistence preconditions or
-a broader enum model before adding more scalar constructors.
+**Then decide.** Investigate tighter writer declarations or storage
+preconditions based on which edge fails. Keep the existing checks
+independent so a signature change cannot mask an observed failure.
 
 ## Route to a usable checker
 

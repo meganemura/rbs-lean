@@ -3,6 +3,7 @@
   "models": [
     {
       "name": "Order",
+      "enums": [{ "attribute": "status", "values": ["pending", "paid", "shipped"] }],
       "attributes": [
         {
           "name": "coupon_id",

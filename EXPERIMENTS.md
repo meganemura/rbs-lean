@@ -312,3 +312,32 @@ related example where that distinction matters.
 The next question is how the reader can produce nil after a write.
 The string-keyed overload and the narrow keyword control supply a pair
 of concrete contracts for studying this source of failures.
+
+## Seventeenth review • 2026-12-12
+
+Model one successful string write to an identity-mapped enum. Known
+labels decode to themselves and all other strings decode to nil.
+The universal string writer is consistent exactly when the reader
+admits every label and nil. One fresh unknown and all known labels
+suffice, including when "unmapped" itself names a label. Lean also
+checks finite literal writers and proves each reported counterexample.
+
+The CLI checked 896 transitions and thirteen bad inputs. Four adapter
+comparisons and thirteen negative controls cover both overloads.
+A nullable reader resolves the unknown-label case. It still fails
+when a known label is missing. An independent change to the label set
+also caused the keyword writer to fail.
+
+With complete generated shop signatures both static checkers accepted
+the string-key write and rejected the keyword control. The live shop
+verified the identity mapping and successfully stored and reloaded
+"shipped" by keyword and "pending" by string key. The generated
+string-key projection produced "unmapped" and a nil read. The same
+transition was observed in Rails. The shop CI job repeats the full
+comparison and live refactoring example.
+
+This is conditional on the successful transition, one explicit string
+value, a finite set of non-null string labels and the assumed decoder.
+The data source alone cannot establish these conditions. Allowing nil
+in a generated reader may repair the transition while exposing a new
+incompatibility with a String consumer. Check that composition next.

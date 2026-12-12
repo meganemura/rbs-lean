@@ -64,7 +64,7 @@ bad_facts = [
   FACTS.sub('"attributes": [', '"attributes": [1,'),
   FACTS.sub('"null": false', '"null": 0'),
   FACTS.sub('"null": false', '"null": true, "n\u0075ll": false'),
-  FACTS.sub('"status"', 'false'), FACTS.sub('"note"', '"status"'),
+  FACTS.sub('"name": "status"', '"name": false'), FACTS.sub('"note"', '"status"'),
   FACTS.sub('"attributes":', '"virtual_attributes": [{"name":"status"}], "attributes":'),
   FACTS.sub(/"reads": ".*pending.*"/, '"reads": null'),
   FACTS.sub(/"reads": ".*pending.*"/, '"reads": "untyped"'),

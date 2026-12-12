@@ -71,6 +71,13 @@ Dir.mktmpdir("reader-split") do |dir|
   abort "signature changed" unless File.binread(files[1]) == File.binread(files[3])
   result = { readers: checks, split: { target:, certificate_replayed: true, same_signature: true } }
   if live
+    enum = JSON.parse(run(root, "test/observations/Gemfile", "script/enum_writer.rb",
+                          "Order#status", *inputs.first(2), code: 1))
+    unless enum.fetch("labels") == %w[pending paid shipped] && enum.dig("checks", "keyword", "ok") &&
+           enum.dig("checks", "string_key", "witness") == { "written" => "unmapped", "read" => nil } &&
+           enum.fetch("sha256") == checks.first.fetch("sha256").slice("facts", "generated")
+      abort "unexpected enum transition"
+    end
     observed_path = File.join(dir, "observations.json")
     evidence = JSON.parse(run(root, "test/observations/Gemfile", "script/observe_reader.rb",
                               "Order#status", target, *inputs, observed_path, code: 1))

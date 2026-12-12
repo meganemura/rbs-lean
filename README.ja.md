@@ -493,3 +493,41 @@ Ruby では `0` も空文字列も条件を通るため、整数を `String` に
 最初の値が真の場合、二度目の読み取りで同じ値が返り、状態が変わらないことが必要です。
 モデル上の文字列の等しさは内容で判定します。Ruby では同じ内容の文字列が別のオブジェクトの場合があります。
 `ruby test/reader/guard.rb` で値、読み取り回数、オブジェクトの同一性の違いを確認できます。
+
+## 文字列の列挙型への書き込みと読み出し
+
+対象の属性を 1 つ選び、指定した文字列がそのまま保存され、その後に別の書き込みがないと仮定します。
+読み出すとき、既知の文字列ラベルは同じ文字列に、列挙外の文字列は `nil` になるとします。
+この条件下で、書き込み側の型が許すどの文字列でも、読み出し側の型に収まるかを調べます。
+
+```sh
+.lake/build/bin/rbs-check --enum <<'JSON'
+{"id":"keyword","labels":["paid"],"writer":["paid"],"reader":{"required":true,"nullable":false,"type":[{"literal":"paid"}]}}
+{"id":"string_key","labels":["paid"],"writer":"String","reader":{"required":true,"nullable":false,"type":[{"literal":"paid"}]}}
+JSON
+```
+
+最初は合格し、次は `{"written":"unmapped","read":null}` が反例になります。
+`labels` と有限の `writer` は、重複のない 1 件以上の文字列の配列です。
+`writer` が `"String"` のとき、モデル上のすべての文字列が対象です。
+[EnumWrite.unrestricted_iff](Rbs/EnumWrite.lean) は、この場合の必要十分条件が、
+読み出し側が `nil` とすべての既知ラベルを受け入れることだと証明します。
+検査には全ラベルと列挙外の文字列 1 つで足ります。
+`"unmapped"` が既知のときは最長のラベルより長い文字列を使います。
+
+[実行例の準備](READER_DEMO.md)ができていれば、生成された型を次の手順で調べられます。
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+shop=../railscan/test/fixture/shop
+bundle exec ruby script/enum_writer.rb Order#status \
+  "$shop/.railscan/facts.json" "$shop/sig/railscan/order.rbs"
+```
+
+アダプターは形式 10 の属性情報から列挙ラベルを読み、生成された `_Record` の読み取りメソッドと `update_columns` の 2 つの定義を調べます。
+キーワードは文字列とシンボルの和型から文字列部分を取り出し、`::Hash[::String, untyped]` には全文字列を仮定します。
+判定が一致すれば `consistent` で終了コードは 0、不一致なら `inconsistent` で 1、範囲外なら `unsupported` で 2 です。
+
+明示的な文字列の入力が対象です。シンボルや `nil` の書き込み、キーの省略、他の列への更新、整数で保存する列挙型、ラベルと保存値が異なる場合、保存失敗は扱いません。
+属性情報だけでは保存値との対応や保存の成功を保証できません。
+CI の shop ジョブは、実際の対応表、2 形式の正常な書き込みと反例、生成された型全体での静的検査を繰り返します。

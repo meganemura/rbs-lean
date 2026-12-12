@@ -31,4 +31,5 @@ ruby -S bundle exec ruby test/runtime/record.rb --check
     end
   '
 )
+ruby -S bundle exec ruby test/enum/adapter.rb
 ruby -S bundle exec ruby test/enum/check.rb

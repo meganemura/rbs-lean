@@ -39,13 +39,16 @@ module Reader
     end
   end
 
-  def attribute(json, model, name)
+  def model_row(json, model)
     facts = JSON.parse(json, object_class: UniqueKeys)
     unless facts.is_a?(Hash) && facts["railscan"].eql?(10)
       raise ArgumentError, "expected railscan facts format 10"
     end
     models = named_rows(facts.fetch("models"), "model")
-    owner = models.fetch(model)
+    models.fetch(model)
+  end
+
+  def attribute(owner, name)
     attrs = named_rows(owner.fetch("attributes"), "attribute")
     attrs.each_value do |attr|
       raise ArgumentError, "expected a boolean null flag" unless [true, false].include?(attr.fetch("null"))
@@ -155,7 +158,7 @@ module Reader
     model, name = selector(reader)
     owner, method = selector(target)
     raise ArgumentError, "expected UTF-8" unless files.values.all?(&:valid_encoding?)
-    attr = attribute(files.fetch(:facts), model, name)
+    attr = attribute(model_row(files.fetch(:facts), model), name)
     readers = declarations(files.fetch(:generated))
     consumers = declarations(files.fetch(:consumer))
     names = (readers + consumers).map { |d| d.name.to_s.delete_prefix("::") }
