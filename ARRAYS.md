@@ -177,7 +177,11 @@ exception. The observation suite replays the proof and rejects changes
 to the append argument, the key, or the placement of the receiver
 evaluation. The proof still excludes observation of the extra locals.
 
-Next examine a real cache where the result is used after a larger
-expression or control-flow boundary. Keep the exact RBS ancestor graph
-case as a regression test before relaxing how the adapter matches the
-surrounding source.
+Steep's `AST::Types::Factory#method_type` is the next cache to examine.
+Its indexed `||=` builds a result using several calls and a block. A
+CRuby control shows what the adapter must preserve if calculation
+rebinds the cache: the original assignment and the saved receiver
+write to the old Hash, while delaying the receiver read writes to the
+new Hash. The synthetic control does not claim that Steep rebinds its
+cache. Verify the shape of the whole right-hand side before accepting
+the real method.

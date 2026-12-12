@@ -121,7 +121,45 @@ observed_graphs = [traced_graph, *edited_graphs].map do |klass|
   [result.to_a, instance.lookups.dup, instance.parents.transform_values(&:to_a), instance.children.transform_values(&:to_a)]
 end
 actual, cached, duplicated = observed_graphs
-abort observed_graphs.inspect unless actual == [%i[C], %i[parents children parents children], { C: %i[P Q] }, { P: [:C], Q: [:C] }] &&
-                                     actual == cached &&
-                                     duplicated == [actual[0], %i[parents parents children parents children], *actual.drop(2)]
+expected = [%i[C], %i[parents children parents children], { C: %i[P Q] }, { P: [:C], Q: [:C] }]
+repeated_lookup = [actual[0], %i[parents parents children parents children], *actual.drop(2)]
+abort observed_graphs.inspect unless actual == expected && actual == cached && duplicated == repeated_lookup
 puts "Verified the RBS graph append, rejected four edits and replayed the repeated lookup in CRuby."
+
+class ReboundCache
+  def probe
+    @cache = {}
+    initial = @cache
+    compute = lambda do
+      @cache = {}
+      :computed
+    end
+    yield compute
+    [initial, @cache]
+  end
+
+  def original
+    probe { |compute| @cache[:name] ||= compute.call }
+  end
+
+  def saved
+    probe do |compute|
+      target = @cache
+      target[:name] || (target[:name] = compute.call)
+    end
+  end
+
+  def reread
+    probe do |compute|
+      unless @cache[:name]
+        result = compute.call
+        @cache[:name] = result
+      end
+    end
+  end
+end
+
+cache = ReboundCache.new
+abort unless cache.original == [{ name: :computed }, {}] && cache.saved == cache.original &&
+             cache.reread == [{}, { name: :computed }]
+puts "A right-hand side that rebinds its cache distinguishes a saved receiver from a delayed read."
