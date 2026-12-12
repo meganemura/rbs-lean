@@ -111,5 +111,10 @@ forward when analyzing nodes built by later AST passes. A TracePoint in
 the actual checker observes the setter calls passed to recursive
 synthesis for `self.level ||= 7` and `values[0] ||= 7`. Both carry over
 the original receiver and index arguments and append the right-hand
-side. Next compare whether different paths through the AST rewrite
-preserve the order in which the receiver and index expressions are checked.
+side. In CRuby, `receiver()[index()] ||= rhs()` calls each expression
+once when the slot contains nil. A Ruby source expansion into a read
+followed by a conditional setter calls the receiver and index twice.
+The observation test reproduces this difference with identical return
+values and array contents. A future comparison of Steep's AST paths
+should distinguish type synthesis from the evaluation trace a
+source-level rewrite needs to preserve.

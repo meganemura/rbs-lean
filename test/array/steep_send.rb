@@ -88,3 +88,21 @@ Dir.mktmpdir("steep-send") do |dir|
   end
 end
 puts "Steep synthesized the expected setter calls with the original receiver and arguments."
+
+def observe_index_assignment
+  events = []
+  values = [nil]
+  receiver = -> { events << :receiver; values }
+  index = -> { events << :index; 0 }
+  rhs = -> { events << :rhs; 7 }
+  result = yield receiver, index, rhs
+  [result, values, events]
+end
+
+original = observe_index_assignment { |receiver, index, rhs| receiver.call[index.call] ||= rhs.call }
+expanded = observe_index_assignment do |receiver, index, rhs|
+  receiver.call[index.call] || (receiver.call[index.call] = rhs.call)
+end
+abort original.inspect unless original == [7, [7], %i[receiver index rhs]]
+abort expanded.inspect unless expanded == [7, [7], %i[receiver index receiver index rhs]]
+puts "CRuby distinguished the evaluation order of the original assignment and its source expansion."
