@@ -1,0 +1,15 @@
+#!/bin/sh
+# These are trusted checkouts. The caller installs the three locked bundles.
+set -eu
+root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
+railscan=$(CDPATH='' cd -- "${1:-$root/.integration/railscan}" && pwd)
+tydy=$(CDPATH='' cd -- "${2:-$root/.integration/tydy}" && pwd)
+cd "$root"
+export BUNDLE_FROZEN=true
+unset BUNDLE_GEMFILE
+cmp lean-toolchain "$tydy/verification/rename/lean-toolchain"
+lake build
+(cd "$tydy/verification/rename" && lake build)
+BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/enum/check.rb "$railscan"
+ruby script/reader_split_demo.rb "$railscan" "$tydy"
+ruby script/reader_split_demo.rb --live "$railscan" "$tydy"

@@ -2,14 +2,14 @@
 
 Can a Rails enum reader safely feed a method expecting a String? Does
 splitting a local in that method preserve what happens? These are two
-different questions. This optional experiment joins two independent
+different questions. This experiment joins two independent
 shop fixtures at a proposed call. It does not infer a call site.
 
 ## Run it
 
 Use trusted checkouts. The experiment runs code from both repositories.
 It was exercised with [railscan at 60d76ce](https://github.com/meganemura/railscan/tree/60d76ce3c7640302142fbda8937c969bf77b7019)
-and [tydy at 26629e9](https://github.com/meganemura/tydy/tree/26629e937b210056342d33823e4418a3b77b7867).
+and [tydy at 015d9d3](https://github.com/meganemura/tydy/tree/015d9d32926fc01b92bb246d5463f25cc9804dbd).
 From this repository, with the other two in adjacent directories, run
 the following with Ruby 3.4 and the Lean toolchains installed.
 
@@ -94,3 +94,20 @@ The refactoring preserves an existing failure. The Lean guarantees
 apply to decoded domains and to the extracted method with shared
 call semantics. Reflection, data collection, source extraction and
 the link between these two examples remain outside the proofs.
+
+## Repeat the integration check
+
+The [Verify workflow](.github/workflows/verify.yml) runs a separate
+`shop` job against the two revisions linked above. This keeps a change
+in a dependency from silently changing the example. When updating a
+revision, inspect the generated signatures and rerun the keyword
+control as well as the live case. With all three bundles installed,
+run the same checks locally from this directory.
+
+```sh
+sh script/check_shop.sh ../railscan ../tydy
+```
+
+The job checks the stored signatures and compares them with fresh
+facts. It runs the static checks against the shop's full signature
+tree using the Rails test stub. Only the live run boots Rails.
