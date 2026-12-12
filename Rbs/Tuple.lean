@@ -27,7 +27,7 @@ def miss (a b : Domain) : Option Return :=
   if a.nullable && !b.nullable then some .nilValue
   else (ScalarExpr.witness a.scalar b.scalar).map Return.scalar
 
-private theorem miss_none (a b : Domain) :
+theorem miss_none (a b : Domain) :
     miss a b = none ↔ ∀ v, Reader.Accepts a v → Reader.Accepts b v := by
   have both : (∀ v, Reader.Accepts a v → Reader.Accepts b v) ↔
       (a.nullable = true → b.nullable = true) ∧ ScalarExpr.Spec a.scalar b.scalar := by
@@ -39,7 +39,7 @@ private theorem miss_none (a b : Domain) :
   rw [both, ← ScalarExpr.witness_none_iff, miss]
   cases a.nullable <;> cases b.nullable <;> simp
 
-private theorem miss_some {a b : Domain} {v : Return} (h : miss a b = some v) :
+theorem miss_some {a b : Domain} {v : Return} (h : miss a b = some v) :
     Reader.Accepts a v ∧ ¬ Reader.Accepts b v := by
   unfold miss at h
   split at h

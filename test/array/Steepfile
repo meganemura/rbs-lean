@@ -1,0 +1,4 @@
+target :app do
+  signature "sig"
+  check "gap.rb"
+end

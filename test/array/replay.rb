@@ -1,0 +1,30 @@
+# frozen_string_literal: true
+
+require_relative "../../script/generic_array"
+hook = ARGV == ["--hook"]
+if hook
+  ENV["RBS_TEST_TARGET"] = "Scores"
+  ENV["RBS_TEST_OPT"] = "-I #{File.join(__dir__, "sig").dump}"
+  ENV["RBS_TEST_LOGLEVEL"] = "error"
+  require "rbs/test/setup"
+end
+require_relative "gap"
+
+decl = Reader.declarations(File.read(File.join(__dir__, "sig/gap.rbs")))
+type = Reader.parameter(decl, "Scores", "update").to_s
+req = { id: "scores", source: type, target: type, access: "assign" }
+zero, one = GenericArray.check([0, 1].map { req.merge(id: _1.to_s, index: _1) })
+abort unless zero.fetch("ok") && one.fetch("failed") == ["gap"]
+empty = one.fetch("witness").fetch("before")
+abort unless empty == [] && Scores.new.update([2]) == 2
+begin
+  Scores.new.update(empty)
+  abort "expected an exception after padding"
+rescue (hook ? RBS::Test::Tester::TypeError : NoMethodError) => error
+  if hook
+    raise unless error.message.include?("ArgumentTypeError") && error.message.include?("Scores#update")
+    error = error.cause
+  end
+  raise unless error.is_a?(NoMethodError) && error.name == :bit_length && error.receiver.nil? && empty == [nil, 1]
+end
+puts hook ? "RBS::Test detected the mutated argument with NoMethodError as cause." : "CRuby observed nil in Array[Integer]."

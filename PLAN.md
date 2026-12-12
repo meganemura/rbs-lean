@@ -90,3 +90,13 @@ it, update the decision with the evidence, the next action and what moved
 down the list. If an assumption fails, repair or narrow the claim before
 adding scope. Record changes to the plan in Git. Keep detailed results in
 [the experiment log](EXPERIMENTS.md).
+
+## Parallel experiment on homogeneous arrays
+
+[Array element preservation](ARRAYS.md) now covers arbitrary finite
+lengths. Comparing append and indexed assignment exposed a nil gap
+even when both aliases have exactly the same element type. Both static
+checkers accepted the reproducer. Next infer the minimum length needed
+at a specific store and check whether a preceding length guard provides
+it. A universal counterexample using an empty array can be unreachable
+in a particular method.

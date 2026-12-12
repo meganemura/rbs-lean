@@ -43,3 +43,11 @@ ruby -S bundle exec ruby test/method/arithmetic.rb
 ruby -S bundle exec ruby test/method/arithmetic_certificate.rb
 ruby -S bundle exec ruby script/compare_tuples.rb
 ruby -S bundle exec ruby test/tuple/store.rb
+ruby -S bundle exec ruby script/compare_arrays.rb
+(
+  cd test/array
+  ruby -S bundle exec steep check -j1
+  ruby -S bundle exec ruby -rscarp -e 'exec(Scarp.command_env, Scarp.executable, "check", "--jobs=1")'
+  ruby -S bundle exec ruby replay.rb
+  ruby -S bundle exec ruby replay.rb --hook
+)

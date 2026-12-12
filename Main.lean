@@ -1,5 +1,5 @@
 import Rbs.Alignment
-import Rbs.Tuple
+import Rbs.GenericArray
 import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
@@ -216,6 +216,28 @@ private def encodeValue : Reader.Return → Json
   | .nilValue => .null
   | .scalar (.integer n) => toJson n
   | .scalar (.string s) => toJson s
+
+private def judgeArray (id : String) (req : Json) : Except String Json := do
+  let access ← req.getObjValAs? String "access"
+  let fields := if access == "assign" then 5 else 4
+  if (← req.getObj?).size != fields then throw "unexpected array fields"
+  let mode : GenericArray.Access ← match access with
+    | "read" => pure .read
+    | "append" => pure .append
+    | "assign" => pure (.assign (← req.getObjValAs? Nat "index"))
+    | _ => throw "expected read, append or assign"
+  for key in ["source", "target"] do
+    unless (← (← req.getObjVal? key).getObj?).contains "type" do throw "missing element type"
+  let a ← readDomain req "source"
+  let b ← readDomain req "target"
+  let failure := fun reason v =>
+    result id false [reason] (some (Json.mkObj [("before", .arr #[]), ("value", encodeValue v),
+      ("index", toJson (GenericArray.offset mode []))]))
+  match GenericArray.witness mode a b with
+  | none => return result id true [] none
+  | some (.read v) => return result id false ["read"] (some (.arr #[encodeValue v]))
+  | some (.write v) => return failure "write" v
+  | some (.gap v) => return failure "gap" v
 
 private def judgeTuple (id : String) (req : Json) : Except String Json := do
   if (← req.getObj?).size != 4 then throw "expected id, source, target and access"
@@ -434,6 +456,7 @@ private inductive Mode where
   | origins
   | originEdit
   | tuple
+  | genericArray
   | tupleEdit
   | record
   | scalar
@@ -449,6 +472,7 @@ private def judge (mode : Mode) (req : Json) (id : String) : Except String Json 
   if let .bindingEdit := mode then return ← judgeBinding id req
   if let .origins := mode then return ← judgeOrigins id req false
   if let .originEdit := mode then return ← judgeOrigins id req true
+  if let .genericArray := mode then return ← judgeArray id req
   if let .tupleEdit := mode then return ← judgeTupleEdit id req
   if let .tuple := mode then return ← judgeTuple id req
   if let .staticCall := mode then return ← judgeStaticCall id req false
@@ -515,6 +539,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--binding-edit"] => some Mode.bindingEdit
     | ["--origins"] => some Mode.origins
     | ["--origin-edit"] => some Mode.originEdit
+    | ["--array"] => some Mode.genericArray
     | ["--tuple-edit"] => some Mode.tupleEdit
     | ["--tuple"] => some Mode.tuple
     | ["--scalar"] => some Mode.scalar
@@ -525,7 +550,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--arithmetic | --call-shape | --binding-edit | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--arithmetic | --call-shape | --binding-edit | --array | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

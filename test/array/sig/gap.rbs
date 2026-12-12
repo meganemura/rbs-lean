@@ -1,0 +1,3 @@
+class Scores
+  def update: (Array[Integer]) -> Integer
+end
