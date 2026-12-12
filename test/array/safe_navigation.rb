@@ -412,3 +412,17 @@ end
 abort observations.inspect unless observations == [[true, nil, [true, true], true],
                                                   [true, nil, [true, true], false]]
 puts "Traced the direct-yield helper's owner and reproduced a closure observation under changed runtime dispatch."
+
+unicode_yield = [yield_original, yield_inlined].map do |source|
+  source.sub("class Sample", "# 🍀\nclass Sample").gsub('"source"', '"お茶🍀"')
+end
+unicode_plan = SafeNavigation.classify_sharing(*unicode_yield, block_selector)
+ArithmeticCertificate.replay(SafeNavigation.render(*unicode_yield, unicode_plan))
+begin
+  changed_literal = unicode_yield.last.sub('"お茶🍀"', '"お茶"')
+  SafeNavigation.classify_sharing(unicode_yield.first, changed_literal, block_selector)
+  abort "accepted a changed Unicode literal"
+rescue ArgumentError
+  # A changed argument is outside the proof, irrespective of its display width.
+end
+puts "Replayed a UTF-8 direct-yield snapshot and rejected a changed code point."

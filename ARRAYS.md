@@ -360,3 +360,8 @@ override. The override inspects the block's binding and distinguishes
 the same two snapshots. The observed owners do not guarantee lookup
 in other executions. Next check calls on an object whose creation and
 lookup can also be established from the source.
+
+The source check uses Prism's byte offsets. A UTF-8 variant with a
+non-BMP character before the edit and in the frozen literal also
+replays. Removing that character from one argument is rejected before
+Lean runs.
