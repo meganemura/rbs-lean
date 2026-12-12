@@ -430,3 +430,27 @@ end
   abort actual.inspect unless actual == expected
 end
 puts "Checked twelve callback executions with mutation, successful return, guard bypass and exception identity."
+
+# A frozen array cannot be restored. The cleanup error is primary and
+# a pending error from the callback survives as the cause.
+def freeze_during_callback(body, raises)
+  scope = Module.new
+  scope.module_eval(body)
+  items = ["a", "b"]
+  sink = Object.new
+  failure = RuntimeError.new("pending")
+  sink.define_singleton_method(:accept) do |_|
+    items.freeze
+    raise failure if raises
+    :returned
+  end
+  scope::Basket.new.publish(sink, items, "c")
+  abort "expected restoration to fail"
+rescue FrozenError => error
+  raise unless error.receiver.equal?(items) && items == ["c", "c"]
+  raise unless error.cause.equal?(raises ? failure : nil)
+end
+[protected_body, renamed, delayed].product([false, true]).each do |body, raises|
+  freeze_during_callback(body, raises)
+end
+puts "Checked six FrozenError outcomes including the pending callback exception as cause."

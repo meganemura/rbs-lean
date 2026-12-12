@@ -63,9 +63,11 @@ execution. The checker now compares those paths when nil is reachable.
 A caller restoring a slot in ensure produced identical final arrays
 despite different write histories. We now check the pending state and
 restoration event as well. A common consumer can now mutate shared
-state and raise. The equality proof still assumes cleanup completes.
-Next check callbacks that freeze the array before returning or raising.
-An exception from cleanup can replace a pending callback exception.
+state and raise. A frozen array made cleanup replace a pending
+exception and retain the original as its cause. The proof now covers
+this outcome under a shared callback and freeze predicate. Next link
+the abstract callback to a small extracted Ruby body. Check its
+behavior independently before relying on the shared-callback premise.
 
 ## Route to a usable checker
 

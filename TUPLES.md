@@ -439,4 +439,23 @@ the same behavior given the same modeled inputs, including any relevant
 external state. Ruby applications must also keep the restoration index
 in bounds and the array writable. A callback can still violate an RBS
 contract. Equal effects do not imply those effects are safe. Arbitrary
-rescue clauses and failures in cleanup are outside the current check.
+rescue clauses remain outside the current check.
+
+## If the callback freezes the array
+
+`Tuple.same_cleanup` adds a possible FrozenError during the attempted
+restoration. It uses the same callback and the same predicate on its
+external state to determine whether the array is frozen on both sides.
+`Tuple.frozen_exit` proves that a rejected restoration retains the array
+left by the callback. It replaces a pending return with FrozenError.
+If the callback was already raising, that error becomes the cause.
+The theorem concerns the kind and cause of the exception. It does
+not compare error messages, backtraces or newly allocated identities.
+
+Six CRuby runs checked the frozen receiver, both slots, and the
+presence and identity of the cause. They start outside any enclosing
+rescue, with an initially writable array. The checker does not infer
+whether a callback freezes the array. The proof covers either answer
+when callback behavior and the freeze predicate are shared. It does
+not cover different callbacks, resizing below the saved index or other
+failures during restoration.

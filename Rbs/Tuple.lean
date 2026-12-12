@@ -672,4 +672,40 @@ theorem consumer_raised {a : Guarded} {slot : Nat} {xs : List (Option α)}
     (withConsumer a slot xs (some v) send s).1[slot]? = some (xs[slot]?.getD none) := by
   simp [withConsumer, pendingConsumer, guardedRun, trace, deliver, raised, List.getElem?_set_self bound]
 
+/-- When restoration itself raises, Ruby replaces the pending exit.
+    If there was a pending exception it is the cause of FrozenError. -/
+inductive Exit (ε β : Type) where
+  | completed (outcome : Except (Option ε) β)
+  | frozen (cause : Option (Option ε))
+
+def finish (slot : Nat) (saved : Option α) (frozen : Bool)
+    (ys : List (Option α)) (outcome : Except (Option ε) β) :
+    List (Option α) × Exit ε β :=
+  if frozen then
+    (ys, .frozen (match outcome with | .ok _ => none | .error e => some e))
+  else (ys.set slot saved, .completed outcome)
+
+def cleanupRun (g : Guarded) (slot : Nat) (xs : List (Option α)) (v : Option α)
+    (send : Consumer α σ ε β) (s : σ) (frozen : σ → Bool) :=
+  let (ys, t, outcome) := pendingConsumer g xs v send s
+  (t, finish slot (xs[slot]?.getD none) (frozen t) ys outcome)
+
+theorem same_cleanup {a b : Guarded} {i j : Nat} {n : Nat} {nullable : Bool}
+    (ok : guardFailure n nullable a b = none) (same : i = j)
+    (xs : List (Option α)) (len : xs.length = n) (v : Option α) (allowed : v = none → nullable = true)
+    (send : Consumer α σ ε β) (s : σ) (frozen : σ → Bool) :
+    cleanupRun a i xs v send s frozen = cleanupRun b j xs v send s frozen := by
+  have h := (guardFailure_iff ..).mp ok α xs len v allowed
+  simp only [cleanupRun, pendingConsumer, h, same]
+
+theorem frozen_exit {a : Guarded} {slot : Nat} {xs : List (Option α)}
+    {v : α} {send : Consumer α σ ε β} {s t : σ} {ys : List (Option α)} {frozen : σ → Bool}
+    {out : Except ε β}
+    (sent : send (commit xs a.normal.writes (some v))
+      ((commit xs a.normal.writes (some v))[a.normal.read]?.getD none) s = (ys, t, out))
+    (blocked : frozen t = true) :
+    cleanupRun a slot xs (some v) send s frozen =
+      (t, ys, .frozen (match out with | .ok _ => none | .error e => some (some e))) := by
+  cases out <;> simp [cleanupRun, pendingConsumer, guardedRun, trace, deliver, finish, sent, blocked]
+
 end Rbs.Tuple

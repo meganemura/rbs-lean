@@ -41,6 +41,7 @@ run_cmd do
                  ``Rbs.Method.Policy.witness_none_iff, ``Rbs.Method.Policy.witness_valid,
                  ``Rbs.Method.trust_first_iff, ``Rbs.Method.trust_first_witness,
                  ``Rbs.Origins.relay_iff,
+                 ``Rbs.Tuple.same_cleanup, ``Rbs.Tuple.frozen_exit,
                  ``Rbs.Tuple.same_consumer, ``Rbs.Tuple.bypass_consumer, ``Rbs.Tuple.consumer_raised,
                  ``Rbs.Tuple.unwind_iff, ``Rbs.Tuple.restored_slot, ``Rbs.Tuple.restore_contract,
                  ``Rbs.Tuple.guardFailure_iff, ``Rbs.Tuple.guarded_iff, ``Rbs.Tuple.guarded_store_iff,
