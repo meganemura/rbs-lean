@@ -1,4 +1,5 @@
 import Rbs.Alignment
+import Rbs.Tuple
 import Rbs.EnumCall
 import Rbs.StaticEdit
 import Lean.Data.Json
@@ -204,7 +205,34 @@ private def judgeStaticCall (id : String) (req : Json) (edit : Bool) : Except St
   let consumer ← readDomain req "consumer"
   return staticReport id [] (StaticCall.check method argument consumer)
 
+private def readTuple (j : Json) : Except String Rbs.Tuple.Shape := do
+  (← j.getArr?).toList.mapM fun item => do
+    unless (← item.getObj?).contains "type" do throw "missing tuple element type"
+    readDomain (Json.mkObj [("element", item)]) "element"
+
+private def encodeValue : Reader.Return → Json
+  | .nilValue => .null
+  | .scalar (.integer n) => toJson n
+  | .scalar (.string s) => toJson s
+
+private def judgeTuple (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 4 then throw "expected id, source, target and access"
+  let access ← req.getObjValAs? String "access"
+  let mode : Rbs.Tuple.Access ← match access with
+    | "read" => pure .read
+    | "shared" => pure .shared
+    | _ => throw "expected read or shared"
+  let a ← readTuple (← req.getObjVal? "source")
+  let b ← readTuple (← req.getObjVal? "target")
+  match Rbs.Tuple.check mode a b with
+  | .ok => return result id true [] none
+  | .readFailure xs => return result id false ["read"] (some (toJson (xs.map encodeValue)))
+  | .writeFailure xs i v =>
+    let w := Json.mkObj [("before", toJson (xs.map encodeValue)), ("index", toJson i), ("value", encodeValue v)]
+    return result id false ["write"] (some w)
+
 private inductive Mode where
+  | tuple
   | record
   | scalar
   | observe
@@ -214,6 +242,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .tuple := mode then return ← judgeTuple id req
   if let .staticCall := mode then return ← judgeStaticCall id req false
   if let .staticEdit := mode then return ← judgeStaticCall id req true
   if let .enumWrite := mode then return ← judgeEnum req id
@@ -273,6 +302,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--tuple"] => some Mode.tuple
     | ["--scalar"] => some Mode.scalar
     | ["--observe"] => some Mode.observe
     | ["--enum"] => some Mode.enumWrite
@@ -281,7 +311,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

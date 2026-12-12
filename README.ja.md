@@ -697,3 +697,18 @@ bundle exec ruby script/static_call.rb --edit Choice#pick test/method/choice.rbs
 [StaticEdit.preserves_iff](Rbs/StaticEdit.lean) は、編集前の戻り値型を基準にした判定が、モデル上のすべての呼び出し側を対象とした判定と同値であることを証明します。
 以前の呼び出しに合う宣言がある場合、失敗時には条件を満たさなくなる呼び出し側が存在することも証明しています。
 実際にそのような呼び出し箇所があるか、編集が振る舞いを保つかは別の問題です。
+
+## 共有するタプルの読み書き
+
+`[Integer]` を `[Integer | String]` として渡すと、すべての要素をそのまま読めます。
+しかし、受け取った側で位置 0 に空文字列を書き込むと、呼び出し元の整数という前提が崩れます。
+観測用のバンドルで両方の条件を比較できます。
+
+```sh
+bundle exec ruby script/tuples.rb read '[Integer]' '[Integer | String]'
+bundle exec ruby script/tuples.rb shared '[Integer]' '[Integer | String]'
+```
+
+2 番目の判定では、変更前の配列、書き込む位置、新しい値が反例として返ります。
+[証明](Rbs/Tuple.lean)は固定長の配列と範囲内の代入を扱います。
+[実験記録](TUPLES.md)では、対応する構文や JSON 形式と、両方の静的検査を通って実行時に失敗する Ruby コードを紹介しています。

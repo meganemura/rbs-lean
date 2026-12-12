@@ -1,0 +1,4 @@
+class Cart
+  def change: ([Integer | String], String) -> void
+  def total: ([Integer], String) -> Integer
+end

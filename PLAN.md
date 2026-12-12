@@ -34,6 +34,16 @@ independent typed calls. Preserve the earlier overload-order controls.
 of the supplied argument and consumer types can be recorded separately.
 Keep runtime effects and mutable objects outside this static claim.
 
+## Parallel experiment on mutable tuples
+
+[The fixed-length checker](TUPLES.md) separates reading snapshots from
+writing through an alias. Nine of 21 accepted calls in a 144-case corpus
+allow an update that invalidates the source type. Before applying this
+condition to a real method, determine whether the body can make such a
+write. Start with direct assignments to literal indices. Separate unknown
+effects from verified read-only use. Keep the static call work independent
+of this mutation assumption.
+
 ## Route to a usable checker
 
 1. Validate input. Account for key alignment, duplicate fields and unsupported

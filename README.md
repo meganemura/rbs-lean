@@ -842,6 +842,23 @@ against the original selected result suffices for every modeled consumer.
 failure with a valid original. These are conditional static checks.
 The experiment neither authorizes a rewrite nor proves behavior preservation.
 
+## Check reads and writes on a shared tuple
+
+Passing `[Integer]` to `[Integer | String]` permits all existing reads.
+A method can then write `""` at index 0. The caller still expects an
+integer. Use the observation bundle to compare the two contracts.
+
+```sh
+bundle exec ruby script/tuples.rb read '[Integer]' '[Integer | String]'
+bundle exec ruby script/tuples.rb shared '[Integer]' '[Integer | String]'
+```
+
+The second query returns a write witness, including the original array,
+index and new value. [The proof](Rbs/Tuple.lean) covers fixed lengths and
+in-bounds assignments. See [the tuple experiment](TUPLES.md) for the
+supported syntax, JSON protocol and a reproducible Ruby failure accepted
+by both static checkers.
+
 ---
 
 [Japanese](README.ja.md)

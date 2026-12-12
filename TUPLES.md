@@ -1,0 +1,91 @@
+# Fixed tuples and writes through aliases
+
+## Question and plan
+
+Can a caller pass `[Integer]` to a parameter of type `[Integer | String]`?
+Test the exact-length interpretation used by RBS::Test. First compare
+snapshots. Then let the recipient overwrite an existing slot. Check
+whether every allowed write preserves the original binding's type.
+Require a decision theorem for each case and replay negative results on
+real Ruby arrays.
+
+## Run the example
+
+From the repository root, with the pinned observation bundle installed:
+
+```sh
+lake build
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/tuples.rb read '[Integer]' '[Integer | String]'
+bundle exec ruby script/tuples.rb shared '[Integer]' '[Integer | String]'
+```
+
+The first check succeeds. The second exits 1 with this witness.
+
+```json
+{"before":[0],"index":0,"value":""}
+```
+
+An unsupported type exits 2. The adapter accepts fixed tuples of
+integer and string types, including literals, unions and nullable
+elements. The empty tuple has one value, the empty array. A nil slot
+and an absent slot differ. Nested tuples and nil-only elements are
+currently unsupported.
+
+For JSON Lines use `.lake/build/bin/rbs-check --tuple`. Each element uses
+the same required field, nullability and type data as a reader domain.
+Send one object per line. The following request reproduces the example.
+
+```json
+{"id":"cart","access":"shared","source":[{"type":"Integer","required":true,"nullable":false}],"target":[{"type":["Integer","String"],"required":true,"nullable":false}]}
+```
+
+A read failure includes a complete source tuple that the parameter
+rejects. A write failure includes a starting tuple accepted by both
+types and a zero-based replacement. The Ruby adapter reports runtime
+membership separately, before and after that write.
+
+## What the proof covers
+
+[Tuple.lean](Rbs/Tuple.lean) uses [reader values](Rbs/Reader.lean).
+`check_iff` characterizes acceptance. In read mode every source
+tuple must also satisfy the target. In shared mode every in-bounds
+assignment allowed by the target must preserve the source.
+`writes_iff` proves the write condition, including the length check,
+equivalent to reverse inclusion. It relies on every admitted element
+type having an inhabitant. `read_failure` and `write_failure` prove
+the emitted examples. `change_valid` proves a stronger property.
+The reported update breaks the source type for any valid starting tuple.
+
+A shared check considers an ordinary mutable array of fixed length.
+It does not cover resizing, an overridden indexing method, frozen
+arrays or mutation of objects inside slots. Read mode makes no promise
+that a particular recipient refrains from writing. The parser and
+mapping from RBS to the model are outside the Lean proof.
+
+## Review
+
+`ruby test/tuple_cli.rb` checked 24,642 requests against an independent
+enumeration and rejected eight malformed requests. The observation
+bundle runs `bundle exec ruby script/compare_tuples.rb`. On 144 calls,
+Steep 2.1.0 and Scarp 0.1.0 agreed with reading snapshots. They rejected
+123 calls. Of the 21 accepted calls, nine allowed a write that changed
+the source type. Each witness was replayed using RBS::Test membership.
+The same experiment reads the installed core declarations for
+`Integer#gcdlcm` and `String#partition` and replays the inferred writes
+on their actual return values. These methods return valid arrays. The
+later mutation through a wider alias breaks the original contract.
+
+In [the Ruby fixture](test/tuple/cart.rb) both checkers accept the
+[declarations](test/tuple/cart.rbs) and client code. The witness for
+`Cart#total` enters with `[0]`. The method `change` writes an empty
+string into slot 0. The original caller then sends `bit_length` to
+that string and raises `NoMethodError`. With the RBS::Test hook active
+the reported error is instead an argument type error for the already
+mutated array. The test checks the original exception as its cause.
+
+This is evidence of a difference between snapshot compatibility and
+preserving aliases across writes. It does not establish that RBS mandates
+a particular mutability policy. The next useful distinction is whether
+a given method can actually write the dangerous slot. A reader that only
+observes the tuple should retain the wider domain when justified.

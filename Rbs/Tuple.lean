@@ -1,0 +1,262 @@
+import Rbs.Reader
+
+/-! Fixed tuples as snapshots and as shared arrays with in-bounds writes. -/
+namespace Rbs.Tuple
+open Reader (Domain Return)
+
+abbrev Shape := List Domain
+abbrev Values := List Return
+
+def Accepts : Shape → Values → Prop
+  | [], [] => True
+  | a :: as, x :: xs => Reader.Accepts a x ∧ Accepts as xs
+  | _, _ => False
+
+def Includes (a b : Shape) := ∀ xs, Accepts a xs → Accepts b xs
+
+def sample (a : Domain) := Return.scalar (ScalarExpr.sample a.scalar)
+
+theorem sample_ok (a : Domain) : Reader.Accepts a (sample a) := ScalarExpr.sample_accepts _
+
+theorem samples_ok (as : Shape) : Accepts as (as.map sample) := by
+  induction as with
+  | nil => trivial
+  | cons a as ih => exact ⟨sample_ok a, ih⟩
+
+def miss (a b : Domain) : Option Return :=
+  if a.nullable && !b.nullable then some .nilValue
+  else (ScalarExpr.witness a.scalar b.scalar).map Return.scalar
+
+private theorem miss_none (a b : Domain) :
+    miss a b = none ↔ ∀ v, Reader.Accepts a v → Reader.Accepts b v := by
+  have both : (∀ v, Reader.Accepts a v → Reader.Accepts b v) ↔
+      (a.nullable = true → b.nullable = true) ∧ ScalarExpr.Spec a.scalar b.scalar := by
+    constructor
+    · exact fun h => ⟨h .nilValue, fun x => h (.scalar x)⟩
+    · rintro ⟨hn, hs⟩ (_ | x)
+      · exact hn
+      · exact hs x
+  rw [both, ← ScalarExpr.witness_none_iff, miss]
+  cases a.nullable <;> cases b.nullable <;> simp
+
+private theorem miss_some {a b : Domain} {v : Return} (h : miss a b = some v) :
+    Reader.Accepts a v ∧ ¬ Reader.Accepts b v := by
+  unfold miss at h
+  split at h
+  · rename_i nullable
+    cases h
+    simpa [Reader.Accepts] using nullable
+  · obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact ScalarExpr.witness_valid hw
+
+/-- A complete source tuple, even when its length is the mismatch. -/
+def witness : Shape → Shape → Option Values
+  | [], [] => none
+  | [], _ :: _ => some []
+  | a :: as, [] => some ((a :: as).map sample)
+  | a :: as, b :: bs =>
+    match miss a b with
+    | some x => some (x :: as.map sample)
+    | none => (witness as bs).map (sample a :: ·)
+
+theorem witness_valid {as bs : Shape} {xs : Values} (h : witness as bs = some xs) :
+    Accepts as xs ∧ ¬ Accepts bs xs := by
+  induction as generalizing bs xs with
+  | nil =>
+    cases bs <;> simp [witness] at h
+    subst xs
+    simp [Accepts]
+  | cons a as ih =>
+    cases bs with
+    | nil =>
+      simp only [witness, Option.some.injEq] at h
+      subst xs
+      exact ⟨samples_ok _, id⟩
+    | cons b bs =>
+      rw [witness] at h
+      split at h
+      · rename_i hx
+        cases h
+        exact ⟨⟨(miss_some hx).1, samples_ok _⟩, fun ok => (miss_some hx).2 ok.1⟩
+      · obtain ⟨ys, hy, rfl⟩ := Option.map_eq_some_iff.mp h
+        exact ⟨⟨sample_ok a, (ih hy).1⟩, fun ok => (ih hy).2 ok.2⟩
+
+theorem witness_none_iff (as bs : Shape) : witness as bs = none ↔ Includes as bs := by
+  constructor
+  · induction as generalizing bs with
+    | nil => cases bs <;> simp [witness, Includes]
+    | cons a as ih =>
+      cases bs with
+      | nil => simp [witness]
+      | cons b bs =>
+        intro h xs ok
+        rw [witness] at h
+        split at h
+        · contradiction
+        · rename_i hx
+          cases xs with
+          | nil => contradiction
+          | cons x xs =>
+            exact ⟨(miss_none a b).mp hx x ok.1, ih _ (Option.map_eq_none_iff.mp h) xs ok.2⟩
+  · intro incl
+    cases h : witness as bs with
+    | none => rfl
+    | some xs => exact False.elim ((witness_valid h).2 (incl _ (witness_valid h).1))
+
+/-- The callee may replace a slot by any value its annotation allows.
+    Both names denote the same fixed-length array. -/
+def Writes (as bs : Shape) :=
+  as.length = bs.length ∧
+  ∀ xs, Accepts as xs → ∀ i b, bs[i]? = some b →
+    ∀ v, Reader.Accepts b v → Accepts as (xs.set i v)
+
+theorem writes_iff (as bs : Shape) : Writes as bs ↔ Includes bs as := by
+  induction as generalizing bs with
+  | nil =>
+    cases bs with
+    | nil => simp [Writes, Includes]
+    | cons b bs =>
+      constructor
+      · simp [Writes]
+      · intro h
+        exact False.elim (h _ (samples_ok _))
+  | cons a as ih =>
+    cases bs with
+    | nil =>
+      constructor
+      · simp [Writes]
+      · intro h
+        exact False.elim (h [] trivial)
+    | cons b bs =>
+      constructor
+      · intro h ys accept
+        have tail : Writes as bs := by
+          refine ⟨Nat.succ.inj h.1, ?_⟩
+          intro xs hx i d hd v hv
+          exact (h.2 (sample a :: xs) ⟨sample_ok a, hx⟩ (i+1) d hd v hv).2
+        cases ys with
+        | nil => contradiction
+        | cons y ys =>
+          exact ⟨(h.2 _ (samples_ok _) 0 b rfl y accept.1).1, (ih _).mp tail _ accept.2⟩
+      · intro incl
+        have head : ∀ v, Reader.Accepts b v → Reader.Accepts a v :=
+          fun v hv => (incl (v :: bs.map sample) ⟨hv, samples_ok _⟩).1
+        have tail := (ih bs).mpr (fun vs ok => (incl (sample b :: vs) ⟨sample_ok b, ok⟩).2)
+        refine ⟨congrArg Nat.succ tail.1, ?_⟩
+        intro xs hx i d hd v hv
+        cases xs with
+        | nil => contradiction
+        | cons x xs =>
+          cases i with
+          | zero =>
+            simp at hd
+            subst d
+            exact ⟨head _ hv, hx.2⟩
+          | succ i => exact ⟨hx.1, tail.2 _ hx.2 i d hd v hv⟩
+
+theorem shared_iff (a b : Shape) :
+    (witness a b = none ∧ witness b a = none) ↔ Includes a b ∧ Writes a b := by
+  rw [witness_none_iff, witness_none_iff, writes_iff]
+
+
+/-- The first in-bounds write which can break the source type.
+    Run after checking that the original tuple fits the parameter. -/
+def change : Shape → Shape → Option (Nat × Return)
+  | a :: as, b :: bs =>
+    match miss b a with
+    | some v => some (0, v)
+    | none => (change as bs).map (fun (i, v) => (i+1, v))
+  | _, _ => none
+
+theorem change_none_iff {as bs : Shape} (readable : Includes as bs) :
+    change as bs = none ↔ Writes as bs := by
+  have len := ((writes_iff bs as).mpr readable).1
+  rw [writes_iff, ← witness_none_iff]
+  clear readable
+  induction as generalizing bs with
+  | nil => cases bs <;> simp_all [change, witness]
+  | cons a as ih =>
+    cases bs with
+    | nil => simp at len
+    | cons b bs =>
+      rw [change, witness]
+      cases miss b a <;> simp [ih (Nat.succ.inj len)]
+
+/-- For every well-typed source array the reported write is permitted
+    through the target alias and invalidates the original type. -/
+theorem change_valid {as bs : Shape} {i : Nat} {v : Return} (h : change as bs = some (i, v)) :
+    (∃ d, bs[i]? = some d ∧ Reader.Accepts d v) ∧
+    (∀ xs, Accepts as xs → ¬ Accepts as (xs.set i v)) := by
+  induction as generalizing i bs with
+  | nil => simp [change] at h
+  | cons a as ih =>
+    cases bs with
+    | nil => simp [change] at h
+    | cons b bs =>
+      rw [change] at h
+      split at h
+      · rename_i hm
+        cases h
+        refine ⟨⟨b, rfl, (miss_some hm).1⟩, ?_⟩
+        rintro (_ | ⟨x, xs⟩) hx
+        · contradiction
+        · exact fun after => (miss_some hm).2 after.1
+      · obtain ⟨⟨j, w⟩, hw, eq⟩ := Option.map_eq_some_iff.mp h
+        cases eq
+        obtain ⟨⟨d, hd, hv⟩, broken⟩ := ih hw
+        refine ⟨⟨d, hd, hv⟩, ?_⟩
+        rintro (_ | ⟨x, xs⟩) hx
+        · contradiction
+        · exact fun after => broken xs hx.2 after.2
+
+inductive Access where
+  | read
+  | shared
+
+inductive Verdict where
+  | ok
+  | readFailure (values : Values)
+  | writeFailure (before : Values) (index : Nat) (value : Return)
+
+def check (mode : Access) (a b : Shape) : Verdict :=
+  match witness a b with
+  | some vs => .readFailure vs
+  | none =>
+    match mode, change a b with
+    | .shared, some (i, v) => .writeFailure (a.map sample) i v
+    | _, _ => .ok
+
+theorem check_iff (mode : Access) (a b : Shape) :
+    check mode a b = .ok ↔ Includes a b ∧ (mode = .shared → Writes a b) := by
+  cases h : witness a b with
+  | some xs => simp [check, h, ← witness_none_iff]
+  | none =>
+    have incl := (witness_none_iff _ _).mp h
+    cases mode <;> cases e : change a b <;> simp [check, h, incl, ← change_none_iff incl, e]
+
+theorem read_failure {mode : Access} {a b : Shape} {vs : Values}
+    (h : check mode a b = .readFailure vs) : Accepts a vs ∧ ¬ Accepts b vs := by
+  unfold check at h
+  split at h
+  · cases h
+    exact witness_valid (by assumption)
+  · split at h <;> contradiction
+
+theorem write_failure {mode : Access} {a b : Shape} {xs : Values} {i : Nat} {v : Return}
+    (h : check mode a b = .writeFailure xs i v) :
+    mode = .shared ∧ Accepts a xs ∧ Accepts b xs ∧
+      Accepts b (xs.set i v) ∧ ¬ Accepts a (xs.set i v) := by
+  unfold check at h
+  split at h
+  · contradiction
+  · rename_i hw
+    split at h
+    · rename_i idx val bad
+      cases h
+      obtain ⟨⟨d, slot, allowed⟩, reject⟩ := change_valid bad
+      have before := (witness_none_iff _ _).mp hw _ (samples_ok a)
+      have self : Writes b b := (writes_iff _ _).mpr fun _ h => h
+      exact ⟨rfl, samples_ok _, before, self.2 _ before _ d slot _ allowed, reject _ (samples_ok _)⟩
+    · contradiction
+
+end Rbs.Tuple

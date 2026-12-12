@@ -504,3 +504,19 @@ and the CLI wrote their changes. The two constrained clients triggered
 rollbacks. The requirements of these actual clients are still fixture
 assumptions. A downstream call with an explicitly declared parameter
 can test how to extract a client requirement independently.
+
+## Tuple substitution under mutation
+
+[The experiment](TUPLES.md) joins exact-length inclusion with an explicit
+in-bounds write check. In 24,642 small comparisons the decision matched
+an independent enumeration. Each failing update was checked on every
+representative source value for its shape. The Lean proof covers any
+admitted source value.
+
+Among 144 calls Steep and Scarp accepted 21. All agreed with snapshot
+inclusion. Nine allowed a write that broke the source type. CRuby reproduced
+the failure on the generated witness, and RBS::Test observed the mutated
+argument when reporting the error. Writes to nonzero indices also broke
+the original return contracts of fresh gcdlcm and partition results.
+This is an aliasing risk under a mutable interpretation. Investigate actual
+method effects before rejecting specific calls to read-only consumers.
