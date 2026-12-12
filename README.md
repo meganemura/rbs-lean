@@ -811,6 +811,37 @@ the match. This does not guarantee preservation of the selected result.
 The isolated environment, source extraction and Ruby type inference
 remain outside the Lean proof.
 
+## Would every previous consumer still accept the edited call?
+
+Keep the method contract fixed and supply the expression types before
+and after a proposed edit. No consumer type is needed for this check.
+
+```sh
+bundle exec ruby script/static_call.rb --edit Choice#pick test/method/choice.rbs 1 Integer
+```
+
+The old selection at index 0 promised String. The new one at index 1
+permits the integer 0. This is a counterexample for a consumer expecting
+the old result. A particular consumer expecting String or Integer can
+still accept both. An index change alone does not imply a failure.
+
+| Status | Exit | Meaning |
+| --- | --- | --- |
+| `preserved` | 0 | Every previously valid modeled consumer can accept the new result. |
+| `incompatible` | 1 | A new permitted result violates the old result domain. |
+| `lost_overload` | 1 | The original call resolved but no clause admits the new argument type. |
+| `no_baseline` | 2 | The original call did not resolve. There is no preservation claim. |
+| `unsupported` | 2 | The adapter could not decode the input. |
+
+JSONL `--static-edit` takes `id`, `method`, `before` and `after`.
+The report records zero-based `previous` and `selected` indices.
+An unresolved original skips the second check.
+[StaticEdit.preserves_iff](Rbs/StaticEdit.lean) proves that checking
+against the original selected result suffices for every modeled consumer.
+`distinguishing_consumer` gives an affected consumer on either kind of
+failure with a valid original. These are conditional static checks.
+The experiment neither authorizes a rewrite nor proves behavior preservation.
+
 ---
 
 [Japanese](README.ja.md)

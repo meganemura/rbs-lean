@@ -120,3 +120,23 @@ choice = File.join(__dir__, "choice.rbs")
   abort out unless check.fetch("selected") == selected && check["witness"] == witness
 end
 puts "Static call adapter: 5 decisions, 2 unsupported types."
+
+# The edit question ranges over all previous consumers and has its own
+# no-baseline condition, even if the new call would be accepted.
+[
+  ["1", "Integer", "incompatible", 1, 0, 1, { "result" => 0 }],
+  ["Integer", "1", "incompatible", 1, 1, 0, { "result" => "s" }],
+  ["2", "Integer", "preserved", 0, 1, 1, nil],
+  ["1", "String", "lost_overload", 1, 0, nil, nil],
+  ["String", "1", "no_baseline", 2, nil, nil, nil]
+].each do |before, after, status, code, previous, selected, witness|
+  script = File.expand_path("../../script/static_call.rb", __dir__)
+  out, err, process = Open3.capture3(Gem.ruby, script, "--edit", "Choice#pick", choice, before, after)
+  abort "#{err} #{out}" unless process.exitstatus == code
+  row = JSON.parse(out)
+  abort out unless row.fetch("status") == status && row.fetch("sha256") == Digest::SHA256.file(choice).hexdigest &&
+                   row.fetch("scope") == "all_previous_static_consumers"
+  check = row.fetch("check")
+  abort out unless check.fetch("previous") == previous && check.fetch("selected") == selected && check["witness"] == witness
+end
+puts "Static edits: 5 comparisons including unresolved baseline and lost overload."

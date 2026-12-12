@@ -27,21 +27,25 @@ end
 
 # Use the observation bundle's RBS parser on the exact signatures sent to
 # the editing command. Enforce identity of the source and signature before use.
-def predict(sig, source, evidence, consumer)
-  evidence.verify!(source)
+def static_report(sig, a, b, edit: false)
   root = File.expand_path("../..", __dir__)
   env = { "BUNDLE_GEMFILE" => File.join(root, "test/observations/Gemfile"), "BUNDLE_FROZEN" => "true" }
-  argument = evidence.argument
+  options = edit ? ["--edit"] : []
   out, err, status = Bundler.with_unbundled_env do
     Open3.capture3(env, RbConfig.ruby, "-S", "bundle", "exec", "ruby", "script/static_call.rb",
-                   "Choice#pick", sig, argument, consumer, chdir: root)
+                   *options, "Choice#pick", sig, a, b, chdir: root)
   end
   abort "#{out} #{err}" unless [0, 1].include?(status.exitstatus)
   report = JSON.parse(out)
+  keys = edit ? %w[before after] : %w[argument consumer]
   abort "different input" unless report.fetch("sha256") == Digest::SHA256.file(sig).hexdigest &&
-                                 report.values_at("argument", "consumer") == [argument, consumer]
-  check = report.fetch("check")
-  check
+                                 report.values_at(*keys) == [a, b]
+  report.fetch("check")
+end
+
+def predict(sig, source, evidence, consumer)
+  evidence.verify!(source)
+  static_report(sig, evidence.argument, consumer)
 end
 
 [true, false].product([true, false]).each do |extract, constrained|
@@ -83,6 +87,12 @@ end
     abort "original call rejected" unless original.fetch("ok")
     indices = [original, prediction].map { _1.fetch("selected") }
     abort "unexpected selection" unless indices == (extract ? [0, 1] : [1, 0])
+    # A changed result loses some hypothetical clients even when this
+    # particular client consumes the union and accepts the edit.
+    all_consumers = static_report(sig, original_input.argument, proposed_input.argument, edit: true)
+    expected = { "ok" => false, "previous" => indices.first, "selected" => indices.last,
+                 "failed" => ["result"], "witness" => { "result" => extract ? 0 : "s" } }
+    abort all_consumers.inspect unless all_consumers == expected
     predicted = prediction.fetch("ok")
     cmd = extract ? %w[extract-local lib/client.rb:3 1 key] : %w[inline-local lib/client.rb:3]
     out = StringIO.new

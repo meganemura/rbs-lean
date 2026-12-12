@@ -130,3 +130,47 @@ calls.zip(rows).each do |request, row|
   abort "#{request}: #{row} != #{expected}" unless row == expected
 end
 puts "Passed #{calls.size} static calls and #{bad_calls.size} input errors."
+
+# Check all previously accepted consumers from the test vocabulary.
+# Every clause's own result is in this vocabulary, so the old result
+# domain itself is always among the requirements we test.
+edits = methods.product(types, types).map.with_index do |(method, before, after), i|
+  { id: "e#{i}", method:, before:, after: }
+end
+base = edits.first
+bad_edits = [base.except(:before), base.merge(method: []), base.merge(after: nil),
+             base.merge(before: base[:before].merge(required: false)), base.merge(extra: true)]
+stream = (bad_edits + edits).map { JSON.generate(_1) }.join("\n")
+out, err, status = Open3.capture3(bin, "--static-edit", stdin_data: stream)
+abort err unless status.success?
+rows = out.lines.map { JSON.parse(_1, symbolize_names: true) }
+bad_edits.each do |request|
+  row = rows.shift
+  abort request.inspect unless row.keys.sort == %i[error id] && row[:id] == request[:id] && row[:error].is_a?(String)
+end
+abort "wrong static edit count" unless rows.size == edits.size
+edits.zip(rows).each do |request, row|
+  id, method, before, after = request.values_at(:id, :method, :before, :after)
+  previous = method.index { |c| covered?(before, c[:argument], probes) }
+  selected = previous && method.index { |c| covered?(after, c[:argument], probes) }
+  expected = { id:, previous:, selected: }
+  if previous.nil?
+    expected.merge!(ok: false, failed: ["no_baseline"])
+  elsif selected.nil?
+    expected.merge!(ok: false, failed: ["no_overload"])
+  else
+    old = method[previous][:result]
+    result = method[selected][:result]
+    consumers = types.select { |p| covered?(old, p, probes) }
+    abort "missing baseline" if consumers.empty?
+    if consumers.all? { |p| covered?(result, p, probes) }
+      expected.merge!(ok: true, failed: [])
+    else
+      y = row.fetch(:witness).fetch(:result)
+      abort row.inspect unless admits?(result, y) && !admits?(old, y)
+      expected.merge!(ok: false, failed: ["result"], witness: { result: y })
+    end
+  end
+  abort "#{request}: #{row} != #{expected}" unless row == expected
+end
+puts "Passed #{edits.size} static edit checks and #{bad_edits.size} input errors."

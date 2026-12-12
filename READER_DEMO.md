@@ -208,3 +208,16 @@ client twice, with the same two stub answers. All eight outcomes match,
 including the pre-existing exceptions. The local changes the static
 evidence available to the checker. These observations do not certify
 arbitrary Ruby executions or infer the static type of an expression in Lean.
+
+### The actual client and all possible clients
+
+The same four cases now run a second check using only the two argument
+types and the method signature. Extracting the literal changes the
+selected result from String to Integer. The value 0 distinguishes a
+client expecting the old result. Inlining the local permits a String
+where an Integer was promised, with "s" as a witness.
+
+This universal check fails in both directions, including the two
+cases where the actual client accepts the union and the edit is written.
+The distinction is deliberate. A possible client can break even when
+this particular client stays within its declared result type.

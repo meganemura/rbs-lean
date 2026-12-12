@@ -483,3 +483,24 @@ Lean proves that widening the input cannot move a successful selection
 earlier. An input with no match cannot gain one by widening. A later
 clause can change the result, raising the question of which consumer
 contracts would be affected.
+
+## Twenty-fourth review • 2026-12-12
+
+Checking a particular consumer and preserving all previous consumers
+can give different answers. The original selected result itself is a
+valid consumer and the strongest requirement among them. The proof
+checks that requirement after the edit. It rejects a lost overload and
+separates the absence of any original match from a preservation claim.
+
+The independent corpus checked 4,800 edits against all relevant consumer
+types and five malformed inputs. The Lean examples also move to a
+later clause with equal or narrower results. Both preserve all prior
+consumers. The CLI checks both directions of the Choice edit, a stable
+case, a lost overload and an unresolved baseline.
+
+In four actual edits, the universal checks produced 0 after extraction
+or "s" after inlining. The two clients allowing the union still passed
+and the CLI wrote their changes. The two constrained clients triggered
+rollbacks. The requirements of these actual clients are still fixture
+assumptions. A downstream call with an explicitly declared parameter
+can test how to extract a client requirement independently.

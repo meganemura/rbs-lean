@@ -44,7 +44,10 @@ run_cmd do
                  ``Rbs.StaticCall.selected_at, ``Rbs.StaticCall.literal_selection,
                  ``Rbs.StaticCall.no_match_iff, ``Rbs.StaticCall.accepted_iff,
                  ``Rbs.StaticCall.rejected_witness, ``Rbs.StaticCall.widening_order,
-                 ``Rbs.StaticCall.no_match_widened] do
+                 ``Rbs.StaticCall.no_match_widened, ``Rbs.StaticEdit.fits_iff,
+                 ``Rbs.StaticEdit.no_baseline_iff, ``Rbs.StaticEdit.lost_iff,
+                 ``Rbs.StaticEdit.preserves_iff, ``Rbs.StaticEdit.rejected_witness,
+                 ``Rbs.StaticEdit.distinguishing_consumer] do
     let some (.thmInfo _) := env.find? claim | throwError "Missing theorem {claim}"
   for mod in env.header.moduleNames, data in env.header.moduleData do
     unless mod == `Main || (`Rbs).isPrefixOf mod do continue
