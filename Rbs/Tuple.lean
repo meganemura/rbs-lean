@@ -259,4 +259,40 @@ theorem write_failure {mode : Access} {a b : Shape} {xs : Values} {i : Nat} {v :
       exact ⟨rfl, samples_ok _, before, self.2 _ before _ d slot _ allowed, reject _ (samples_ok _)⟩
     · contradiction
 
+/-- A direct assignment at a known in-bounds slot may be safer than
+    allowing the callee every update licensed by its parameter type. -/
+theorem set_iff {shape : Shape} {xs : Values} {i : Nat} {d : Domain}
+    (initial : Accepts shape xs) (slot : shape[i]? = some d) (v : Return) :
+    Accepts shape (xs.set i v) ↔ Reader.Accepts d v := by
+  induction shape generalizing xs i with
+  | nil => simp at slot
+  | cons head rest ih =>
+    cases xs with
+    | nil => contradiction
+    | cons x xs =>
+      cases i with
+      | zero =>
+        simp at slot
+        subst d
+        exact ⟨fun h => h.1, fun ok => ⟨ok, initial.2⟩⟩
+      | succ i =>
+        have tail := ih initial.2 (i := i) slot
+        exact ⟨fun h => tail.mp h.2, fun ok => ⟨initial.1, tail.mpr ok⟩⟩
+
+/-- Reuse the snapshot checker for a singleton tuple containing the RHS.
+    This equivalence assumes the original array satisfies its contract. -/
+theorem store_iff {shape : Shape} {i : Nat} {d : Domain}
+    (slot : shape[i]? = some d) (rhs : Domain) :
+    check .read [rhs] [d] = .ok ↔
+      ∀ xs, Accepts shape xs → ∀ v, Reader.Accepts rhs v → Accepts shape (xs.set i v) := by
+  rw [check_iff]
+  constructor
+  · intro h xs hx v hv
+    exact (set_iff hx slot v).mpr (h.1 [v] ⟨hv, trivial⟩).1
+  · intro h
+    refine ⟨?_, by simp⟩
+    rintro (_ | ⟨v, vs⟩) ok
+    · contradiction
+    · exact ⟨(set_iff (samples_ok shape) slot v).mp (h _ (samples_ok shape) v ok.1), ok.2⟩
+
 end Rbs.Tuple

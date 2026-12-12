@@ -36,3 +36,4 @@ ruby -S bundle exec ruby test/enum/check.rb
 ruby -S bundle exec ruby test/method/check.rb
 ruby -S bundle exec ruby test/method/overlap.rb
 ruby -S bundle exec ruby script/compare_tuples.rb
+ruby -S bundle exec ruby test/tuple/store.rb

@@ -38,11 +38,12 @@ Keep runtime effects and mutable objects outside this static claim.
 
 [The fixed-length checker](TUPLES.md) separates reading snapshots from
 writing through an alias. Nine of 21 accepted calls in a 144-case corpus
-allow an update that invalidates the source type. Before applying this
-condition to a real method, determine whether the body can make such a
-write. Start with direct assignments to literal indices. Separate unknown
-effects from verified read-only use. Keep the static call work independent
-of this mutation assumption.
+allow an update that invalidates the source type. The direct assignment checker now
+uses the actual position and right-hand parameter type. Two methods
+differing only in the slot can have opposite results. The initial
+caller tuple remains an explicit input. Derive it from an actual
+argument expression next and keep unknown effects separate from
+verified read-only use.
 
 ## Route to a usable checker
 

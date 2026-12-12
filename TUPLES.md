@@ -89,3 +89,35 @@ preserving aliases across writes. It does not establish that RBS mandates
 a particular mutability policy. The next useful distinction is whether
 a given method can actually write the dangerous slot. A reader that only
 observes the tuple should retain the wider domain when justified.
+
+## Follow-up on a direct write
+
+When the body consists solely of `amount[0] = text`, a blanket permission
+to write every slot overstates the effect. Run the following under the
+observation bundle.
+
+```sh
+bundle exec ruby script/tuple_store.rb 'Cart#change' test/tuple/cart.rb test/tuple/cart.rbs '[Integer]'
+```
+
+The final argument is the caller's supplied tuple type. Prism extracts the
+slot and both parameter references. RBS supplies the array and value domains.
+The adapter checks the initial read, the assignment against the declared
+slot and the assignment against the caller's slot, in that order. A failed
+check exits 1 and reports `read`, `declared_write` or `caller_write`.
+The example reports `caller_write` with an empty string. A preserved
+contract exits 0. Unsupported bodies exit 2. No project code is loaded.
+
+The proof of `store_iff` reduces preservation for every initial array and
+every allowed right-hand value to reading one singleton tuple as another.
+The adapter assumes the selected method runs with arguments satisfying
+their declarations and ordinary Array behavior. It requires a directly
+declared two-parameter void method and one assignment at a nonnegative
+literal index. It does not prove dispatch or infer the caller's type.
+
+With the same two-slot parameter contract and a caller holding
+`[Integer, String]`, writing a String at 0 broke the caller's type.
+Writing at 1 preserved it. CRuby confirmed both outcomes. Ten unsupported
+bodies, including dynamic indices and an additional clear, were rejected.
+Next investigate how to derive the original tuple from a concrete call
+without assuming an unverified return annotation.
