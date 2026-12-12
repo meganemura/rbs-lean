@@ -213,7 +213,8 @@ context used to select the Hash is rejected.
 ## An argument across a nil guard
 
 The [safe-navigation model](Rbs/SafeNavigation.lean) uses the same
-result-and-state semantics as indexed assignment. If a rewrite keeps
+result-and-state semantics as indexed assignment. Operations in both
+models terminate normally or raise a modeled exception. If a rewrite keeps
 receiver evaluation first but moves argument evaluation across the
 nil guard, `SafeNavigation.eager_iff` gives the exact condition for
 preservation in this model. Whenever the receiver returns nil, the

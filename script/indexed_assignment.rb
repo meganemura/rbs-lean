@@ -233,7 +233,8 @@ module IndexedAssignment
       status: "verified", scope:, checks:, sha256: Digest::SHA256.hexdigest(proof),
       assumptions: [
         "The program cannot observe or modify the introduced locals.",
-        "The program cannot distinguish the two source and location layouts."
+        "The program cannot distinguish the two source and location layouts.",
+        "An operation that runs terminates normally or raises a modeled exception."
       ]
     }
   end

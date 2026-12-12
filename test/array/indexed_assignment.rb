@@ -48,7 +48,7 @@ Dir.mktmpdir("indexed-proof") do |dir|
   abort verified unless status.success? && report.fetch("scope") == "indexed_assignment" &&
                         report.fetch("checks").include?("fresh_locals") &&
                         !report.fetch("checks").include?("pinned_original_source") &&
-                        report.fetch("assumptions").size == 2
+                        report.fetch("assumptions").size == 3
 
   File.write(right, after.sub("target[slot] ||", "target[slot]  ||"))
   rejected, status = Open3.capture2e(*cli, "verify", selector, *paths)
