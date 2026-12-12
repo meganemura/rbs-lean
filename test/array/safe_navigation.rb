@@ -134,3 +134,63 @@ unchanged = [[true, [], :ok], [true, [:values, [7]], :ok]]
 eager = [[true, [:values], :ok], [true, [:values, [7]], :ok]]
 abort count.inspect unless count == [unchanged, unchanged, eager]
 puts "Verified Steep's completion argument under the nil guard; the eager form added one Hash read."
+
+require "rbs/cli"
+require "rbs/cli/validate"
+
+validation = RBS::CLI::Validate
+validation_source = File.read(validation.instance_method(:validate_type_alias).source_location.first)
+info = SafeNavigation.pinned_site(validation_source)
+literal = SafeNavigation.argument(validation_source, info).location
+statement = SafeNavigation.definition(validation_source, info).body.breadth_first_search do |node|
+  node.is_a?(Prism::CallNode) && node.name == :validate_type_params
+end.location
+prefix = validation_source.byteslice(0, statement.start_offset)
+validation_edit = prefix + "location_key = :type_params\n" + prefix.lines.last +
+  validation_source.byteslice(statement.start_offset...literal.start_offset) + "location_key" +
+  validation_source.byteslice(literal.end_offset..)
+symbol_proof = SafeNavigation.render(validation_source, validation_edit)
+ArithmeticCertificate.replay(symbol_proof)
+
+[
+  validation_edit.sub("location_key = :type_params", 'location_key = "type_params"'),
+  validation_edit.sub("location_key = :type_params", "location_key = :name")
+].each do |mutant|
+  SafeNavigation.render(validation_source, mutant)
+  abort "accepted a changed location key"
+rescue ArgumentError
+  next
+end
+
+definition = SafeNavigation.definition(validation_edit, info)
+validation_variant = RBS.module_eval(<<~RUBY, __FILE__, __LINE__)
+  class CLI
+    ::Class.new(Validate) do
+      #{definition.slice}
+    end
+  end
+RUBY
+Dir.mktmpdir("rbs-guarded-symbol") do |dir|
+  File.write(File.join(dir, "example.rbs"), "type wrap[A] = Array[A]\n")
+  loader = RBS::EnvironmentLoader.new
+  loader.add(path: Pathname(dir))
+  options = Struct.new(:loader).new(loader)
+  outcomes = [validation, validation_variant].map do |klass|
+    [true, false].map do |keep_location|
+      validator = klass.new(args: [], options:)
+      env = validator.instance_variable_get(:@env)
+      decl = env.type_alias_decls.fetch(RBS::TypeName.parse("::wrap")).decl
+      decl.instance_variable_set(:@location, nil) unless keep_location
+      calls = []
+      validator.instance_variable_get(:@validator).define_singleton_method(:validate_type_params) do |params, type_name:, location:|
+        calls << location&.source if type_name.to_s == "::wrap"
+        super(params, type_name:, location:)
+      end
+      errors = validator.instance_variable_get(:@errors)
+      [errors.try { validator.send(:validate_type_alias) }, calls]
+    end
+  end
+  expected = [[0, ["[A]", "[A]"]], [0, [nil, nil]]]
+  abort outcomes.inspect unless outcomes == [expected, expected]
+end
+puts "Verified RBS type-parameter validation after hoisting a symbol, with present and missing locations."

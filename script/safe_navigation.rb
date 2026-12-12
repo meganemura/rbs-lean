@@ -10,12 +10,19 @@ module SafeNavigation
     "31f529f6dbcd2f2ce5012858adc21c4870a46910247c8e3d4a75d8275e981c46" => {
       gem: "rbs", version: "4.2.0", path: "lib/rbs/definition_builder.rb",
       class_name: "DefinitionBuilder", method: :define_method, receiver: "self_type_methods",
-      call: :fetch, argument: "original.old_name", scope: "guarded_alias_argument"
+      call: :fetch, argument: "original.old_name", scope: "guarded_alias_argument",
+      hoist: { index: 1, literal: "nil", type: :nil_node, scope: "guarded_alias_nil_default" }
     },
     "b3e521814adafe9697f15a6f38c1e4f01ce5805cfe02420bdd8bc3a9928b8536" => {
       gem: "steep", version: "2.1.0", path: "lib/steep/server/master.rb",
       class_name: "GroupHandler", method: :process_response, receiver: "completion_handler",
       call: :call, argument: "handlers.values", scope: "guarded_completion_argument"
+    },
+    "9675a0e4bf501f616efd2cd61c718b257c6158898b7f57233449438a91c66750" => {
+      gem: "rbs", version: "4.2.0", path: "lib/rbs/cli/validate.rb",
+      class_name: "Validate", method: :validate_type_alias, receiver: "decl.decl.location",
+      call: :aref, argument: ":type_params", scope: "guarded_type_params_argument",
+      hoist: { index: 0, literal: ":type_params", type: :symbol_node, scope: "guarded_type_params_symbol" }
     }
   }.freeze
 
@@ -80,37 +87,42 @@ module SafeNavigation
     end
   end
 
-  def validate_default(before, after, site, read)
+  def validate_hoist(before, after, site, read)
+    hoist = site.fetch(:hoist)
     before_call = guarded_call(before, site)
-    literal = before_call.arguments.arguments.fetch(1)
+    literal = before_call.arguments.arguments.fetch(hoist.fetch(:index))
     owner = definition(before, site).body
     statement = owner.breadth_first_search do |node|
-      node.is_a?(Prism::LocalVariableWriteNode) && node.name == :original_method
+      if hoist.fetch(:type) == :nil_node
+        node.is_a?(Prism::LocalVariableWriteNode) && node.name == :original_method && node.depth.zero?
+      else
+        node.is_a?(Prism::CallNode) && node.name == :validate_type_params && node.receiver&.slice == "@validator"
+      end
     end
-    unless literal.is_a?(Prism::NilNode) && statement&.depth == 0 &&
+    unless literal.type == hoist.fetch(:type) && literal.slice == hoist.fetch(:literal) && statement &&
            IndexedAssignment.local?(read, read.name) && fresh?(read.name, before)
-      raise ArgumentError, "expected extraction of the nil fallback into a fresh local"
+      raise ArgumentError, "expected extraction of the original literal into a fresh local"
     end
     prefix = before.byteslice(0, statement.location.start_offset)
     indent = prefix.lines.last
     unless indent.match?(/\A[ \t]*\z/) && statement.location.end_offset >= literal.location.end_offset
-      raise ArgumentError, "expected the alias lookup on its own line"
+      raise ArgumentError, "expected the guarded statement on its own line"
     end
-    assignment = "#{read.name} = nil\n#{indent}"
+    assignment = "#{read.name} = #{literal.slice}\n#{indent}"
     unchanged = before.byteslice(statement.location.start_offset...literal.location.start_offset)
     tail = before.byteslice(literal.location.end_offset..)
     unless after == prefix + assignment + unchanged + read.name.to_s + tail
-      raise ArgumentError, "expected only the nil fallback extraction to change"
+      raise ArgumentError, "expected only the literal extraction to change"
     end
   end
 
   def classify(before, after)
     site = pinned_site(before)
-    if site.fetch(:scope) == "guarded_alias_argument"
-      candidate = guarded_call(after, site).arguments.arguments[1]
+    if (hoist = site[:hoist])
+      candidate = guarded_call(after, site).arguments.arguments[hoist.fetch(:index)]
       if candidate.is_a?(Prism::LocalVariableReadNode)
-        validate_default(before, after, site, candidate)
-        return [:literal, "guarded_alias_nil_default"]
+        validate_hoist(before, after, site, candidate)
+        return [hoist.fetch(:type), hoist.fetch(:scope)]
       end
     end
     validate_inside(before, after, site)
@@ -118,7 +130,8 @@ module SafeNavigation
   end
 
   def render(before, after, plan = classify(before, after))
-    theorem = if plan.first == :literal
+    theorem = case plan.first
+    when :nil_node
       <<~LEAN
         open Rbs.IndexedOrAssign
 
@@ -127,6 +140,17 @@ module SafeNavigation
             followedBy (pureValue none) (withDefault receiver argument invoke) state =
               withDefault receiver argument invoke none state :=
           literal_default_preserves receiver argument invoke none (pureValue none) (fun _ => rfl) state
+      LEAN
+    when :symbol_node
+      <<~LEAN
+        open Rbs.IndexedOrAssign
+
+        theorem preserves (receiver : Run σ ε (Option ρ)) (argument : Run σ ε α)
+            (invoke : ρ → α → String → Run σ ε β) (state : σ) :
+            followedBy (pureValue "type_params") (withDefault receiver argument invoke) state =
+              withDefault receiver argument invoke "type_params" state :=
+          literal_default_preserves receiver argument invoke "type_params"
+            (pureValue "type_params") (fun _ => rfl) state
       LEAN
     else
       <<~LEAN
@@ -161,7 +185,8 @@ module SafeNavigation
     end
     ArithmeticCertificate.replay(proof)
     if verify
-      check = kind == :literal ? "hoisted_argument_is_nil_literal" : "argument_remains_under_nil_guard"
+      check = { nil_node: "hoisted_argument_is_nil_literal", symbol_node: "hoisted_argument_is_symbol_literal" }
+        .fetch(kind, "argument_remains_under_nil_guard")
       report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
       puts JSON.generate(report)
     else

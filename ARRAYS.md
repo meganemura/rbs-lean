@@ -259,7 +259,13 @@ from nil to false.
 
 The pinned RBS and Steep library sources use symbol, integer, nil,
 false and string literals as arguments to safe-navigation calls.
-The scan found no array or Hash literals in those positions. The next
-candidate is RBS's `decl.decl.location&.aref(:type_params)`, which
-supplies an immutable symbol. Keep string allocation separate from
-the fixed-value model, since a string's identity may be observed.
+The scan found no array or Hash literals in those positions. The
+adapter also verifies extracting the immutable symbol from RBS's
+`decl.decl.location&.aref(:type_params)` before the validator call.
+CRuby passes through the same location for a parsed type alias and
+passes nil when the source location is absent. The adapter rejects
+replacing the symbol with a string or a different symbol.
+
+Next compare string literals with and without frozen string literals
+enabled. Keep allocation separate from the fixed-value model, since a
+string's identity may be observed.
