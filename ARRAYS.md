@@ -317,5 +317,21 @@ bundle exec ruby script/safe_navigation.rb issue-sharing 'Sample#compare' before
 bundle exec ruby script/safe_navigation.rb verify-sharing 'Sample#compare' before.rb after.rb SharingProof.lean
 ```
 
-Next investigate how to recognize uses in nested blocks while checking
-the selected binding and preserving the number of evaluations.
+The same commands accept a method whose only subsequent statement is
+`receivers.map { |entry| entry&.same_key(key, key) }`. Prism must show
+that both reads in the original block refer to the local in the
+enclosing method. The `map` receiver and block parameter list must
+remain unchanged. `SafeNavigation.literal_block_preserves` proves
+that code observing the block only through calls receives the same
+result and state for any sequence of invocations. It does not cover
+reflection over the closure.
+
+The verifier replayed the before and after files from an actual tydy
+`inline-local` run. The CRuby control covers no calls, a nil receiver
+and two calls on present receivers. In the present cases all observed
+arguments stay identical by `equal?`. The matcher rejects block-local
+shadowing and changes to the surrounding `map`.
+
+Next check the boundary where the called method can inspect block
+metadata or the closure's locals, before extending the supported
+callers.

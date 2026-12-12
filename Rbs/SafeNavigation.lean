@@ -142,4 +142,20 @@ theorem literal_sharing_preserves (receiver : Run σ ε (Option ρ)) (literal : 
     simp [allocatePair, followedBy, stable]
   simp [sharedLiteral, repeatedLiteral, followedBy, stable, pair]
 
+/-- The block can be invoked any number of times by code that sees
+    only its state transition. A stable literal can move into each
+    invocation without changing that transition. -/
+theorem literal_block_preserves (literal : Run σ ε α) (invoke : ρ → (α × α) → Run σ ε β)
+    (driver : (Option ρ → Run σ ε (Option β)) → Run σ ε γ)
+    (value : α) (stable : ∀ s, literal s = (.ok value, s)) (s : σ) :
+    followedBy literal (fun shared =>
+      driver fun receiver =>
+        guarded { receiver := pureValue receiver, argument := pureValue (shared, shared), call := invoke })
+      s =
+    driver (fun receiver => repeatedLiteral (pureValue receiver) literal invoke) s := by
+  have pair : allocatePair literal = (pureValue (value, value) : Run σ ε (α × α)) := by
+    funext initial
+    simp [allocatePair, followedBy, stable]
+  simp [followedBy, stable, repeatedLiteral, pair]
+
 end Rbs.SafeNavigation

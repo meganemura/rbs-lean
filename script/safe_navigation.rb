@@ -158,23 +158,62 @@ module SafeNavigation
       node.arguments&.arguments&.size == 2
   end
 
+  def block_call(node)
+    unless node.is_a?(Prism::CallNode) && node.name == :map && node.call_operator == "." &&
+           node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.depth.zero? &&
+           !node.arguments && node.block.is_a?(Prism::BlockNode)
+      raise ArgumentError, "expected a map call on a local with one block"
+    end
+    params = node.block.parameters
+    unless params.is_a?(Prism::BlockParametersNode) && params.locals.empty? &&
+           node.block.body.is_a?(Prism::StatementsNode)
+      raise ArgumentError, "expected an explicit block parameter"
+    end
+    param = Reader.only(params.parameters&.compact_child_nodes, "block parameter")
+    call = Reader.only(node.block.body.body, "guarded call in block")
+    unless param.is_a?(Prism::RequiredParameterNode) && sharing_call?(call) &&
+           IndexedAssignment.local?(call.receiver, param.name)
+      raise ArgumentError, "expected the block parameter as the guarded receiver"
+    end
+    call
+  end
+
+  def enclosing_call(node, inner)
+    offset = node.location.start_offset
+    [node.slice.byteslice(0, inner.location.start_offset - offset),
+     node.slice.byteslice(inner.location.end_offset - offset..)]
+  end
+
   def classify_sharing(before, after, selector)
     old = sharing_body(before, selector)
     edited = sharing_body(after, selector)
-    write, call = old.body
+    write, old_call = old.body
     unless old.body.size == 2 && write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero? &&
-           write.value.is_a?(Prism::StringNode) && write.value.frozen? &&
-           sharing_call?(call) && call.receiver.name != write.name &&
-           call.arguments.arguments.all? { IndexedAssignment.local?(_1, write.name) }
+           write.value.is_a?(Prism::StringNode) && write.value.frozen?
       raise ArgumentError, "expected one frozen string shared by two guarded arguments"
     end
-    inlined = Reader.only(edited.body, "inlined guarded call")
+    new_call = Reader.only(edited.body, "inlined guarded call")
+    direct = sharing_call?(old_call)
+    call, inlined = direct ? [old_call, new_call] : [block_call(old_call), block_call(new_call)]
+    depth = direct ? 0 : 1
+    unless call.receiver.name != write.name && call.arguments.arguments.all? { |arg|
+      arg.is_a?(Prism::LocalVariableReadNode) && arg.name == write.name && arg.depth == depth
+    }
+      raise ArgumentError, "both arguments must read the original frozen local"
+    end
     unless IndexedAssignment.outside(before, old) == IndexedAssignment.outside(after, edited) &&
            sharing_call?(inlined) && inlined.name == call.name && inlined.receiver.slice == call.receiver.slice &&
            inlined.arguments.arguments.all? { _1.is_a?(Prism::StringNode) && _1.frozen? && _1.slice == write.value.slice }
       raise ArgumentError, "expected the same receiver, call and interned literal in both arguments"
     end
-    [:sharing, "guarded_frozen_string_sharing"]
+    if direct
+      [:sharing, "guarded_frozen_string_sharing"]
+    else
+      unless enclosing_call(old_call, call) == enclosing_call(new_call, inlined)
+        raise ArgumentError, "expected an unchanged map receiver and block parameter list"
+      end
+      [:block_sharing, "guarded_frozen_string_block"]
+    end
   end
 
   def render(before, after, plan = classify(before, after))
@@ -210,6 +249,19 @@ module SafeNavigation
             sharedLiteral receiver (pureValue value) invoke state =
               repeatedLiteral receiver (pureValue value) invoke state :=
           literal_sharing_preserves receiver (pureValue value) invoke value (fun _ => rfl) state
+      LEAN
+    when :block_sharing
+      <<~LEAN
+        open Rbs.IndexedOrAssign
+
+        theorem preserves (value : α) (invoke : ρ → (α × α) → Run σ ε β)
+            (driver : (Option ρ → Run σ ε (Option β)) → Run σ ε γ) (state : σ) :
+            followedBy (pureValue value) (fun shared =>
+              driver fun receiver =>
+                guarded { receiver := pureValue receiver, argument := pureValue (shared, shared), call := invoke })
+              state =
+            driver (fun receiver => repeatedLiteral (pureValue receiver) (pureValue value) invoke) state :=
+          literal_block_preserves (pureValue value) invoke driver value (fun _ => rfl) state
       LEAN
     else
       <<~LEAN
@@ -254,10 +306,14 @@ module SafeNavigation
         report = IndexedAssignment.report(nil, proof, scope:)
         report[:checks] = %w[unchanged_guarded_call same_frozen_literal regenerated_lean_proof]
         report.fetch(:assumptions)[0] = "The program cannot observe or modify the eliminated local."
+        if kind == :block_sharing
+          report.fetch(:checks) << "unchanged_map_and_verified_original_capture"
+          report.fetch(:assumptions) << "The caller of the block observes its state transition without introspecting its closure."
+        end
       else
         report = IndexedAssignment.report(nil, proof, scope:, extra_checks: ["pinned_original_source", check])
       end
-      if %i[string_node sharing].include?(kind)
+      if %i[string_node sharing block_sharing].include?(kind)
         report.fetch(:assumptions) << "CRuby preserves the identity of this plain frozen string literal."
       end
       puts JSON.generate(report)

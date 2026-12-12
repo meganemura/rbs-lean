@@ -324,3 +324,34 @@ observed = [sharing_original, sharing_inlined].map do |source|
 end
 abort observed.inspect unless observed == [[nil, true], [nil, true]]
 puts "Rechecked snapshots with a shared frozen string inlined twice into the guarded arguments."
+
+block_original = sharing_original.sub("def compare(receiver)", "def compare_all(receivers)")
+                                 .sub("receiver&.same_key(key, key)", "receivers.map { |entry| entry&.same_key(key, key) }")
+block_inlined = block_original.sub("    key = \"source\"\n", "")
+                              .sub("same_key(key, key)", 'same_key("source", "source")')
+block_selector = "Sample#compare_all"
+[
+  [block_original.sub("|entry|", "|entry; key|"), block_inlined.sub("|entry|", "|entry; key|")],
+  [block_original, block_inlined.sub(".map {", ".filter {")],
+  [block_original, block_inlined.sub("|entry|", "|other|")]
+].each do |before, after|
+  SafeNavigation.classify_sharing(before, after, block_selector)
+  abort "accepted a changed block or binding"
+rescue ArgumentError
+  next
+end
+block_plan = SafeNavigation.classify_sharing(block_original, block_inlined, block_selector)
+ArithmeticCertificate.replay(SafeNavigation.render(block_original, block_inlined, block_plan))
+keys = []
+receiver = Object.new
+receiver.define_singleton_method(:same_key) do |first, second|
+  keys.push(first, second)
+  first.equal?(second)
+end
+results = [block_original, block_inlined].map do |source|
+  sample = Module.new.module_eval(source + "\nSample", __FILE__)
+  [sample.new.compare_all([]), sample.new.compare_all([nil, receiver, receiver])]
+end
+abort results.inspect unless results == [[[], [nil, true, true]]] * 2 &&
+                             keys.size == 8 && keys.all? { _1.frozen? && _1.equal?(keys.first) }
+puts "Verified shared frozen identity through zero, skipped, and repeated block calls."
