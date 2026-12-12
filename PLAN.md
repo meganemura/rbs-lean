@@ -9,30 +9,29 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Class#update preserves the old readers on omitted
-keywords and replaces the others with the supplied values. A stale
-location survived both RBS::Test and declaration equality. Repeating
-the operation in a real caller adds a question about which value wins.
+**What changed.** A correct second call to update stores the current
+local even when the preceding call passed a stale array. That observation
+leaves open how the first result affected the second local. A preliminary
+run with a nested declaration changed the final method order.
 
-**Next action.** Inspect the two calls to decl.update in RBS 4.2.0's
-Sorter#sort_decl. Compose the reader guarantees across two updates and
-check the projections of Class, Module and Interface. Observe the actual
-receiver, arguments and returned declaration at each call.
+**Next action.** Compare two runs when the intermediate members feed the
+rest of Sorter#sort_decl. Characterize preservation for every pure
+continuation on that array. Trace a nested declaration to locate where
+the returned child enters or leaves the parent.
 
-**Claim and risk.** Replacing members twice should leave the second
-array in the result and keep the initial values of every other reader.
-A correct update method can still receive a stale array. Dispatch to
-another implementation and the correctness of the sort itself remain
-separate assumptions.
+**Claim and risk.** Two different intermediate values can be distinguished
+by a continuation that returns its input. The actual sorter can mask some
+differences. Only claim what follows from the selected observations and
+the explicit assumptions about effects and dispatch.
 
-**Exit test.** For each declaration kind compare the two calls with
-CRuby. Check that the first result reaches the second call and that
-the argument at each call is the intended current value. Include a
-stale-array mutation whose type still passes. Separate assumptions
-about method owners and values from those proved by Lean.
+**Exit test.** Contrast flat and nested inputs under an edit that sends
+the old array at the first call only. Record which child the parent
+receives, the second array and the final nested method order. Include
+both Class and Module as parents. Keep the sorting algorithm itself
+outside the theorem.
 
-**Then decide.** Use the first source of disagreement to choose between
-checking more of the sender and extending the receiver model.
+**Then decide.** Review whether the remaining gap warrants modelling
+recursive steps or checking a concrete edit on the sender.
 
 ## Parallel experiment on mutable tuples
 

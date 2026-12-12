@@ -10,6 +10,7 @@ import Rbs.ReaderSwap
 import Rbs.SwapSites
 import Rbs.ConstructedReader
 import Rbs.KeywordUpdate
+import Rbs.UpdatePair
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 

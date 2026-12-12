@@ -916,6 +916,12 @@ BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" bundle exec ruby script/single_e
 値の出所を全指定と全省略の 2 通りで確認すれば十分な条件を Lean で証明し、
 CRuby では独立に全 128 通りを照合しました。
 
+[RBS::Sorter](ENTRY_CONSTRUCTION.md#two-updates-in-rbssorter) は 3 種類の
+宣言に対して `update` を 2 回呼びます。1 回目に古い配列を渡しても、最後の
+返り値からは差が見えない場合があります。途中の結果も含めて正しい条件を
+[Lean で再検証できる証明ファイル](test/Sorter.lean) に収め、原本と 3 つの
+変更例で計 24 回の呼び出しの引数、受け手、返り値を追跡しました。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

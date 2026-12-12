@@ -2,7 +2,7 @@
 
 require_relative "entry_construction"
 
-# Scope is the installed declaration class. Only the update method may
+# Scope is one installed declaration class. Only the update method may
 # vary. Execution of a fixed mutation is confined to the regression test.
 module KeywordUpdate
   module_function
@@ -11,16 +11,16 @@ module KeywordUpdate
   OWNER = "::#{DECL.name}"
   SOURCE = (SingleEntry::ROOT + "lib/rbs/ast/declarations.rb").read.freeze
 
-  def declarations(text)
+  def declarations(text, name: "Class")
     parsed = Prism.parse(text)
     raise ArgumentError, "invalid Ruby" unless parsed.success?
     body = parsed.value.statements.body
-    %w[RBS AST Declarations].each do |name|
-      mod = Reader.only(body, name)
-      raise ArgumentError, "unexpected module" unless mod.is_a?(Prism::ModuleNode) && mod.constant_path.slice == name
+    %w[RBS AST Declarations].each do |mod_name|
+      mod = Reader.only(body, mod_name)
+      raise ArgumentError, "unexpected module" unless mod.is_a?(Prism::ModuleNode) && mod.constant_path.slice == mod_name
       body = mod.body.body
     end
-    decl = Reader.only(body.grep(Prism::ClassNode).select { _1.constant_path.slice == "Class" }, "Class")
+    decl = Reader.only(body.grep(Prism::ClassNode).select { _1.constant_path.slice == name }, name)
     defs = decl.body.body.grep(Prism::DefNode)
     update = Reader.only(defs.select { _1.name == :update }, "update method")
     init = Reader.only(defs.select { _1.name == :initialize }, "initializer")
@@ -40,9 +40,9 @@ module KeywordUpdate
     node.name
   end
 
-  def project(text)
-    update, init, keys = declarations(text)
-    original = declarations(SOURCE).first
+  def project(text, name: "Class")
+    update, init, keys = declarations(text, name:)
+    original = declarations(SOURCE, name:).first
     span = update.location
     masked = text.byteslice(0...span.start_offset) + original.slice + text.byteslice(span.end_offset..)
     raise ArgumentError, "unexpected change outside update" unless masked == SOURCE
@@ -76,15 +76,16 @@ module KeywordUpdate
     { constructor: EntryConstruction.constructor(init, keys), defaults:, forward: entries.to_h }
   end
 
-  def contracts(keys)
+  def contracts(keys, klass: DECL)
+    owner = "::#{klass.name}"
     loader = RBS::EnvironmentLoader.new
     loader.add(library: "json") # _ToJson mixed into Declarations::Class
     loader.add(path: SingleEntry::ROOT + "sig")
     builder = RBS::DefinitionBuilder.new(env: RBS::Environment.from_loader(loader).resolve_type_names)
-    definition = builder.build_instance(RBS::TypeName.parse(OWNER))
+    definition = builder.build_instance(RBS::TypeName.parse(owner))
     methods = [:initialize, :update, *keys].to_h do |k|
       m = definition.methods.fetch(k)
-      raise "unexpected owner for #{k}" unless m.defined_in.to_s == OWNER && DECL.instance_method(k).owner == DECL
+      raise "unexpected owner for #{k}" unless m.defined_in.to_s == owner && klass.instance_method(k).owner == klass
       [k, Reader.only(m.method_types, k.to_s)]
     end
     required = EntryConstruction.keywords(methods.fetch(:initialize), keys)
@@ -92,12 +93,12 @@ module KeywordUpdate
     f = mt.type
     unless mt.type_params.empty? && !mt.block && f.is_a?(RBS::Types::Function) && !f.forwarding? &&
            f.required_positionals.empty? && f.optional_positionals.empty? && f.trailing_positionals.empty? &&
-           !f.rest_positionals && !f.rest_keywords && f.required_keywords.empty? && f.return_type.to_s == OWNER &&
+           !f.rest_positionals && !f.rest_keywords && f.required_keywords.empty? && f.return_type.to_s == owner &&
            f.optional_keywords.transform_values(&:type) == required &&
            keys.to_h { [_1, methods.fetch(_1).type.return_type] } == required
       raise "expected matching update, constructor and reader contracts"
     end
-    checker = RBS::Test::TypeCheck.new(self_class: DECL, builder:, sample_size: nil, unchecked_classes: [])
+    checker = RBS::Test::TypeCheck.new(self_class: klass, builder:, sample_size: nil, unchecked_classes: [])
     [checker, required, f.return_type]
   end
 

@@ -248,3 +248,59 @@ dispatch through `self.class.new`, or model defaults that depend on another
 keyword. The driver accepts only the pinned declaration class and rejects
 changes outside its update method. Tests of the actual receiver, owner and
 returned object check these assumptions on the fixtures only.
+
+## Two updates in RBS::Sorter
+
+In RBS 4.2.0, `Sorter#sort_decl` handles Class, Module and Interface
+declarations. It maps over the members recursively and stores the resulting
+array in `members`. The sender then calls
+`decl = decl.update(members: _ = members)`. It reads that result, prepares
+a second array and ends with `decl.update(members: _ = members)`.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/sorter.rb --proof | cmp - test/Sorter.lean
+lake env lean test/Sorter.lean
+bundle exec ruby test/method/sorter.rb
+```
+
+[UpdatePair](Rbs/UpdatePair.lean) treats an object as the values returned by
+its readers. `call_iff` uses the constructor model above. `compose` proves
+that when the second call uses the first result as its receiver, every
+other reader retains the original value and the updated field holds the
+second argument. The two arguments can be arbitrary values.
+
+At each call the sender can pass the current local or read the previous
+array from the receiver. `preserves_iff` characterizes when the results
+match the **local at the point of each call** for all values. A correct
+last result requires the second local. Correct results at both points
+require both locals. The [generated Lean file](test/Sorter.lean) applies
+this theorem separately to the three constructors, defaults and
+forwarding maps projected from the gem. The [driver](script/sorter.rb)
+checks the declaration layouts before generating these terms.
+
+The [test](test/method/sorter.rb) exercises each declaration kind on two
+methods named `z` and `a`. The three mutations run in isolated subclasses
+of Sorter. They use `decl.members` at one or both sites. All arguments,
+returned declarations and reader values passed RBS::Test.
+
+| First argument | Second argument | First array matches local | Final array matches local | Observed order |
+| --- | --- | --- | --- | --- |
+| local | local | yes | yes | a, z |
+| previous | local | no | yes | a, z |
+| local | previous | yes | no | z, a |
+| previous | previous | no | no | z, a |
+
+For the 24 updates in these 12 runs, TracePoint records the receiver and
+local on the calling line, the actual argument and owner on entry, and
+the returned object on exit. Identity checks link the first return to
+the second receiver and the second return to the result of `sort_decl`.
+The sender projection accepts only the two specified argument changes
+and checks the remaining bytes against the installed source.
+
+The proof assumes stable readers, the projected update implementation
+and no intervening changes to those readers. The three observed owners
+do not establish exhaustive runtime dispatch. Sorting correctness is
+neither required nor proved. In particular the second local can depend
+on the first result. Matching that local does not imply that two runs
+compute the same array. The table describes these flat examples only.

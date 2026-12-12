@@ -932,3 +932,24 @@ The proof assumes a particular constructor and stable readers. A real
 caller can still give a correct method the wrong value. Sorter#sort_decl
 calls update twice with members on three declaration classes. Check both
 the call sites and each implementation next.
+
+## Forty-fourth review • 2026-12-12
+
+[UpdatePair](ENTRY_CONSTRUCTION.md#two-updates-in-rbssorter) composes two
+updates to one field. The second result has the last argument and the
+other readers keep their original values. Correct delivery at both
+calls requires both current locals. Checking only the final object
+against the second local can miss an incorrect first argument.
+
+The Lean file for the three RBS 4.2.0 declaration classes is regenerated
+from their constructor and update projections. For Class, Module and
+Interface, CRuby ran the original Sorter and three fixed mutations.
+TracePoint connected both calls in all 12 runs. All 24 arguments and
+results passed RBS::Test. Seven unrelated edits were rejected.
+
+For the flat example with methods z and a, a stale first argument alone
+left the final order unchanged. Reusing the receiver's previous members
+at the second site kept z before a. These are observations of particular
+receivers. The proof requires no ordering property or exhaustive list
+of runtime classes. It leaves open how the first result affects the
+second local. Follow this dependency through a nested declaration next.

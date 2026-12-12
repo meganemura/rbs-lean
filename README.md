@@ -1052,6 +1052,12 @@ by mistake still passes the type check and declaration equality. JSON
 reveals the stale location. Lean proves when two symbolic calls cover
 every subset of keywords. CRuby checks all 128 subsets independently.
 
+[RBS::Sorter](ENTRY_CONSTRUCTION.md#two-updates-in-rbssorter) calls
+`update` twice on three declaration kinds. A stale array in the first
+call can disappear from the final result. Lean distinguishes forwarding
+at each call from forwarding at the last one. The test traces all 24
+calls in the original and three mutations.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before
