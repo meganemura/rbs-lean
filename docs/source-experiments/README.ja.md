@@ -268,3 +268,8 @@ Lean で呼び出し先の列を比較し、通常のセレクター規則と異
 [宣言ヘッダーの明示型引数](../../TYPE_BOUNDS.md#explicit-annotations-around-ruby-declarations)では、
 クラスヘッダー全体の除外と、メソッド引数の末尾行だけの除外を比較しました。
 `RBS::Types::Variable#free_variables` の既定値を整形し直すと、両検査器が診断を出さず CRuby の結果も同じままで、Set コンストラクターの型が変わりました。
+
+[補間内の明示型引数](../../TYPE_BOUNDS.md#explicit-annotations-inside-interpolated-strings)では、
+補間を囲む範囲を6件で比較しました。
+RBS の使用法表示をヒアドキュメントから引用符付き文字列に変えると、同じコメントが join の型引数として読まれました。
+CRuby の出力は同じで、両検査器がヒントを出したのは引用符付きの版だけです。

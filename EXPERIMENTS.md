@@ -1447,3 +1447,14 @@ CRuby preserved the Set contents and supplied-argument identity.
 Lean rejected a stale parameter end line and verified that the
 projected factory and header restrictions can be applied in either
 order.
+
+## Type argument comments in interpolated heredocs
+
+[The RBS CLI banner probe](TYPE_BOUNDS.md#explicit-annotations-inside-interpolated-strings)
+compares six interpolation shapes and three variants of an installed
+banner. An unchanged comment attached to join after a heredoc to
+quoted string conversion. Both checkers emitted an unexpected type
+argument hint while CRuby's banner bytes and default diagnostics
+were unchanged. The Lean replay rejects extended projected ranges
+that incorrectly allow the heredoc comment to attach. The next
+experiment combines the observed owner and ordered arguments.

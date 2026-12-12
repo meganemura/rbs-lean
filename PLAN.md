@@ -9,37 +9,36 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The header projection agrees with Steep on sixteen
-controls and four default argument variants. In RBS::Types::Variable
-a reformat changes the type of the Set constructor while CRuby
-returns identical sets and both checkers stay quiet. A minimal
-helper also shows the corresponding suppression of a diagnostic.
+**What changed.** Enclosing expression ranges accounted for the
+detached type argument comments inside the observed interpolated
+heredocs. Rewriting the installed RBS banner as a quoted string
+made Steep attach the unchanged comment to join. The CLIs reported
+an unexpected argument at hint level and CRuby kept the same bytes.
 
-**Shared with tydy.** Steep excludes a whole class or module header,
-and excludes one line only from method arguments and the singleton
-receiver. A call in the body can still receive a comment on this line.
-The type list and the final diagnostic count alone cannot detect a
-change in the owning call or its instantiated type.
+**Shared with tydy.** Preserve the ownership and the read argument
+list together. Even an unchanged payload and unchanged runtime
+text can become a type argument on a different source form.
 
-**Next action.** Compare annotated calls inside interpolated
-heredocs. Observe the real parser expression ranges of a heredoc and
-its children alongside the selector coordinates. Account for which
-ancestor can block traversal into the physically later body.
+**Next action.** Compose the independent attachment and typed
+argument observations into one check for a source edit. Pair
+each affected call with its old and new selector identity and
+ordered resolved arguments. Reuse the ownership, span and argument
+list probes rather than adding another disjoint check.
 
-**Claim and risk.** Multiline formatting cannot be reduced to one
-physical line interval per candidate. A heredoc's token header can
-precede both the interpolation and another argument in the same outer
-send. The AST represents those locations with different enclosing
-ranges, and ordinary selector matching disagrees with Steep.
+**Claim and risk.** Equal lists of type arguments do not prove
+they were attached to corresponding calls. Equal owner lists do
+not prove the type arguments kept their lexical meaning. Matching
+by method spelling alone can accidentally pair different calls.
 
-**Exit test.** Compare a standalone heredoc, an ordinary sibling send,
-a nested factory and a non-heredoc interpolated string. Identify the
-precise rejected traversal in Steep, and keep the existing header and
-factory controls.
+**Exit test.** Include a preserving reformat, a detached comment,
+an annotation that moves to an enclosing call and a comment with
+the same text and owner whose resolved type changes. Require a
+separate check that the compared call identities are unique, then
+reject a mismatched pair with a minimal witness. Retain the
+standalone replay controls for headers, factories and heredocs.
 
-**Then decide.** Establish which structural guard should be exposed to
-the source-edit verifier, and which unsupported shapes should remain
-unclassified.
+**Then decide.** Apply the combined check to a real refactoring
+and measure which attachments the extractor cannot classify.
 
 ## Parallel experiment on mutable tuples
 

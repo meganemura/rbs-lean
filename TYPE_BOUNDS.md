@@ -1084,3 +1084,58 @@ bundle exec ruby test/method/type_argument_header.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+## Explicit annotations inside interpolated strings
+
+[The interpolation probe](script/type_argument_heredoc.rb) inventories
+the source ranges of the ancestors of each Prism call selector.
+Steep visits an expression for a type comment only if the line falls
+inside its recorded range. The interpolation body of a heredoc is
+physically after the heredoc opener, while the AST expression range
+of that string ends on the opener line in the tested cases.
+
+In the standalone heredoc, a nested call on an interpolation line
+has no observed annotation. Its equivalent inside an ordinary quoted
+string does. Putting a heredoc next to a regular send or a
+`Data.define` argument does not expose the nested comment. A comment
+on the outer call's opener line still annotates that call. Text
+resembling a comment inside a single-quoted heredoc is not a Ruby
+comment in the independent inventory.
+
+### The installed RBS CLI banner
+
+This probe extracts the usage heredoc and command list from
+`RBS::CLI`. It adds `# $ String` to the call interpolating
+`COMMANDS.join(", ")`, and converts the result to an ordinary quoted
+string while preserving the decoded text. CRuby produces identical
+banner bytes in the original, annotated heredoc and quoted variant.
+
+The annotation inside the heredoc has no receiving call in Steep.
+In the quoted string it attaches to `join`. Both Steep and Scarp
+then emit an unexpected type argument hint, because that overload of
+`join` has no explicit type parameters. Their usual diagnostics
+are empty in all three variants.
+
+### Proof and scope
+
+[TypeArgumentRange](Rbs/TypeArgumentRange.lean) proves that an
+enclosing projected range that ends before the comment line
+excludes that selector. It also proves that this condition can be
+combined with the previous header and factory restrictions in
+either order. The replay checks six interpolation controls and three
+variants of the installed banner. Widening the projected ranges
+to include the annotated heredoc call makes Lean reject the
+observed absence of an owner.
+
+The theorem takes the projected ancestor paths and line ranges
+as input. The independent Ruby comparison checks the agreement between Prism
+and Steep's parser on the observed syntax variants.
+
+```sh
+lake build Rbs.TypeArgumentRange
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_heredoc.rb
+bundle exec ruby test/method/type_argument_heredoc.rb
+```
+
+Use `--lean` on the probe to print the replay.

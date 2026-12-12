@@ -291,6 +291,12 @@ header. A reformat of the default Set constructor in
 `RBS::Types::Variable#free_variables` changed the instantiated type
 while both checkers remained quiet and CRuby preserved the result.
 
+[Explicit annotations around interpolated strings](../../TYPE_BOUNDS.md#explicit-annotations-inside-interpolated-strings)
+compares the enclosing source ranges of six controls. Converting the
+RBS command-line banner from a heredoc to a quoted string made
+the same comment attach to join. CRuby kept the same output and
+both checkers emitted a hint only in the quoted variant.
+
 ---
 
 [Japanese](README.ja.md)
