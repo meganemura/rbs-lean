@@ -249,3 +249,30 @@ CRuby reproduced the failure on an untouched second slot. Writing the
 integer to that slot before forwarding made the same call return 4.
 Seven unsupported tails included a stale variable, a dynamic index and
 an intervening clear.
+
+## Resolving the downstream RBS parameter
+
+```sh
+bundle exec ruby script/tuple_store.rb --consumer 'Basket#publish' test/tuple/consume.rb test/tuple/consume.rbs
+```
+
+This mode accepts three or more required positional parameters. A final
+`saved.accept(later[0])` takes its receiver from a separate parameter
+with an absolute, top-level class type. The method must have a single
+positional parameter and one signature. Both local origins are resolved
+after the write. The report records the receiver's parameter position,
+method and RBS parameter span alongside the array and value positions.
+It reuses `Origins.positions_iff` and `Tuple.observation_iff` with the
+extracted parameter domain. Ruby parsing, RBS lookup and dispatch are
+assumptions. The consumer body and the caller's return are outside the
+claim.
+
+The fixture saves a Text object before rebinding its local to a Count.
+Sending the updated element to Text is permitted. Changing only
+`saved.accept` to `text.accept` reports `consumer` with a witness of
+`""`. Under the same write, CRuby raised NoMethodError on the string
+and RBS::Test caught an argument mismatch at Count#accept. Eight
+unsupported cases included a stale array reference, safe navigation
+and overloads. Two recipients accepting the same type may still have
+different effects. A successful result alone cannot justify swapping
+them.

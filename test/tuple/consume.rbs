@@ -1,0 +1,12 @@
+class Basket
+  def replace: ([Integer | String], Integer | String) -> void
+  def publish: (::Text, [Integer | String], ::Count, String) -> void
+end
+
+class Text
+  def accept: (String) -> void
+end
+
+class Count
+  def accept: (Integer) -> void
+end

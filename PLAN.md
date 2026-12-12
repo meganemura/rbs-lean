@@ -50,9 +50,11 @@ reassignments. Replaying a case with a stale name exposed a further
 gap. A preserved array can coexist with a later read of the wrong
 object. The optional final read now checks the origin and the exact
 observed element domain. CRuby confirmed that preserving a broad
-tuple can still leave a failing method call. Next replace the fixed
-Integer requirement with a downstream parameter extracted from RBS,
-checking the consumer's origin independently of the array.
+tuple can still leave a failing method call. Following a separate
+consumer parameter now distinguishes two destinations for the same
+write, confirmed by CRuby and RBS::Test. Next compare edits that pass
+both contracts but change the recipient or the observed slot. Check
+the actual array effect as well as the delivered value.
 
 ## Route to a usable checker
 

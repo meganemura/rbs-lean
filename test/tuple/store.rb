@@ -209,3 +209,39 @@ rescue ArgumentError
   next
 end
 puts "Checked observed receiver domains and rejected seven unsupported tails."
+
+# Identical writes, different recipients. Resolve the saved receiver
+# independently of the updated array and of its static element domain.
+publish = File.read(File.join(__dir__, "consume.rb"))
+contract = File.read(File.join(__dir__, "consume.rbs"))
+consume = ->(src, rbs) { TupleStore.from_caller("Basket#publish", src, rbs, observe: :consumer) }
+positive = consume.call(publish, contract)
+abort positive.inspect unless positive[:status] == "preserved" && positive[:positions] == [1, 3] &&
+                              positive.dig(:consumer, :position) == 0 && positive.dig(:consumer, :selector) == "Text#accept"
+changed = publish.sub("saved.accept", "text.accept")
+negative = consume.call(changed, contract)
+abort negative.inspect unless negative[:status] == "consumer" && negative.dig(:consumer, :position) == 2 &&
+                              negative.dig(:consumer, :selector) == "Count#accept" && negative[:witness] == { value: "" }
+from, to = negative.dig(:consumer, :parameter_span)
+abort negative.inspect unless contract[from...to] == "Integer"
+[[], ["--hook"]].each do |flags|
+  output, status = Open3.capture2e(RbConfig.ruby, File.join(__dir__, "consumer_replay.rb"), *flags,
+                                 stdin_data: JSON.generate(negative.fetch(:witness)))
+  abort output unless status.success?
+end
+[
+  [publish.sub("saved.accept", "items.accept"), contract],
+  [publish.sub("saved.accept", "value.accept"), contract],
+  [publish.sub("saved.accept", "saved&.accept"), contract],
+  [publish.sub("later = items", "later = saved"), contract],
+  [publish.sub("later[0]", "later[0], 1"), contract],
+  [publish, contract.sub("::Text", "Text")],
+  [publish, contract.sub("(String) -> void", "(String) -> void | (Integer) -> void")],
+  [publish, contract.sub("::Count, ", "")]
+].each do |src, rbs|
+  consume.call(src, rbs)
+  abort "accepted malformed consumer"
+rescue ArgumentError
+  next
+end
+puts "CRuby and RBS::Test distinguished the two consumers. Rejected eight unsupported variants."

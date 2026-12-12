@@ -4,12 +4,12 @@
 require "prism"
 require_relative "method"
 require_relative "tuples"
-require_relative "origins"
+require_relative "nested_call"
 
 module TupleStore
   module_function
 
-  def definition(text, owner, name)
+  def definition(text, owner, name, consumer: false)
     parsed = Prism.parse(text)
     raise ArgumentError, "invalid Ruby" unless parsed.success? && text.valid_encoding?
     klass = Reader.only(parsed.value.statements.body, "class")
@@ -19,12 +19,13 @@ module TupleStore
     end
     method = Reader.only(klass.body.body.select { _1.name.to_s == name }, "method")
     params = method.parameters
-    unless params && params.requireds.size == 2 && params.compact_child_nodes.size == 2 &&
+    unless params && (consumer ? params.requireds.size >= 3 : params.requireds.size == 2) &&
+           params.compact_child_nodes == params.requireds &&
            params.requireds.all? { _1.is_a?(Prism::RequiredParameterNode) } && method.body.is_a?(Prism::StatementsNode)
-      raise ArgumentError, "expected two required parameters and a plain body"
+      raise ArgumentError, "expected a fixed positional parameter list and a plain body"
     end
     names = params.requireds.map(&:name)
-    raise ArgumentError, "ambiguous parameters" unless names.uniq.size == 2
+    raise ArgumentError, "ambiguous parameters" unless names.uniq == names
     [method, names]
   end
 
@@ -51,32 +52,42 @@ module TupleStore
     [index.value, Origins.positions(names, copies, [call.receiver.name, rhs.name])]
   end
 
-  # Only the receiver type requirement of Integer#bit_length is modeled.
-  def observation(tail, names, copies, position)
+  def observation(tail, names, copies, order, types, signature, consumer:)
     last = tail.last
-    unless last.is_a?(Prism::CallNode) && last.name == :bit_length && last.call_operator == "." &&
-           !last.arguments && !last.block
-      raise ArgumentError, "expected a final array[index].bit_length"
+    final = copies + Origins.copies(tail[0...-1])
+    if consumer
+      read = NestedCall.unary(last)
+      position = Origins.positions(names, final, [last.receiver.name]).first
+      raise ArgumentError, "expected an independent consumer parameter" if order.include?(position)
+      sink = NestedCall.call(last, position, types)
+      expected = Reader.parameter(Reader.declarations(signature), *Reader.selector(sink.fetch(:selector)))
+      sink = sink.merge(parameter: expected.to_s, parameter_span: NestedCall.type_span(expected))
+    else
+      unless last.is_a?(Prism::CallNode) && last.name == :bit_length && last.call_operator == "." &&
+             !last.arguments && !last.block
+        raise ArgumentError, "expected a final array[index].bit_length"
+      end
+      read = last.receiver
+      expected = Scalars.parse("Integer")
     end
-    read = last.receiver
     unless read.is_a?(Prism::CallNode) && read.name == :[] && !read.call_operator_loc && !read.block &&
            read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.depth.zero?
       raise ArgumentError, "expected a local array read"
     end
     index = Reader.only(read.arguments&.arguments, "read index")
     raise ArgumentError, "expected a nonnegative index" unless index.is_a?(Prism::IntegerNode) && index.value >= 0
-    final = copies + Origins.copies(tail[0...-1])
-    unless Origins.positions(names, final, [read.receiver.name]) == [position]
+    unless Origins.positions(names, final, [read.receiver.name]) == [order.first]
       raise ArgumentError, "the read does not refer to the forwarded array"
     end
-    index.value
+    [index.value, Reader.domain(expected), sink]
   end
 
   # Inspect the first call, optionally preceded by one store of the same value.
   def from_caller(selector, ruby, signature, observe: false)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
-    body, names = definition(ruby, owner, name)
+    consumer = observe == :consumer
+    body, names = definition(ruby, owner, name, consumer:)
     statements = body.body.body.dup
     copies = []
     # Resolve each read at its own point. A later rebinding cannot change
@@ -98,19 +109,21 @@ module TupleStore
       raise ArgumentError, "expected a direct forwarding call at entry or after one store"
     end
     order = Origins.positions(names, copies, call.arguments.arguments.map(&:name))
-    raise ArgumentError, "expected both parameters once" unless [[0, 1], [1, 0]].include?(order)
+    raise ArgumentError, "expected distinct forwarded parameters" unless order.uniq.size == 2
     fn = Reader.method_type(MethodContract.owner(signature, owner), name)
-    raise ArgumentError, "expected two caller parameters" unless fn.required_positionals.size == 2
+    raise ArgumentError, "caller parameter count differs from RBS" unless fn.required_positionals.size == names.size
     tuple, rhs = order.map { fn.required_positionals.fetch(_1).type }
     if prior_order && prior_order != order
       raise ArgumentError, "prior store and call must use the same array and value"
     end
-    read = observation(statements.drop(1), names, copies, order.first) if observe
-    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index, read:)
+    if observe
+      read, expected, sink = observation(statements.drop(1), names, copies, order, fn.required_positionals, signature, consumer:)
+    end
+    result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index, read:, expected:, sink:)
     result.merge(caller: selector, positions: order, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
   end
 
-  def check(selector, ruby, signature, source, forwarded: nil, prior: nil, read: nil)
+  def check(selector, ruby, signature, source, forwarded: nil, prior: nil, read: nil, expected: nil, sink: nil)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     i = extract(ruby, owner, name)
@@ -140,7 +153,7 @@ module TupleStore
     if read
       raise ArgumentError, "read outside the fixed tuple" unless read < a.size
       observed = [i, prior].include?(read) ? rhs : [a.fetch(read)]
-      inputs[:receiver] = [observed, [Reader.domain(Scalars.parse("Integer"))]]
+      inputs[sink ? :consumer : :receiver] = [observed, [expected]]
     end
     rows = oracle(inputs.map { |id, (s, t)| { id: id.to_s, source: s, target: t, access: "read" } }, "--tuple")
     failure = rows.find { !_1.fetch("ok") }
@@ -148,6 +161,7 @@ module TupleStore
                sha256: [ruby, signature].map { Digest::SHA256.hexdigest(_1) } }
     result[:prior_index] = prior if prior
     result[:read_index] = read if read
+    result[:consumer] = sink if sink
     if failure
       xs = failure.fetch("witness")
       result[:witness] = failure.fetch("id") == "read" ? { tuple: xs } : { value: xs.fetch(0) }
@@ -157,11 +171,12 @@ module TupleStore
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby script/tuple_store.rb Owner#method SOURCE.rb SIGNATURE.rbs CALLER_TUPLE or (--caller | --bit-length) Owner#method SOURCE.rb SIGNATURE.rbs" unless ARGV.size == 4
+  abort "Usage: ruby script/tuple_store.rb Owner#method SOURCE.rb SIGNATURE.rbs CALLER_TUPLE or (--caller | --bit-length | --consumer) Owner#method SOURCE.rb SIGNATURE.rbs" unless ARGV.size == 4
   begin
-    if %w[--caller --bit-length].include?(ARGV.first)
+    if %w[--caller --bit-length --consumer].include?(ARGV.first)
       _, selector, ruby, sig = ARGV
-      result = TupleStore.from_caller(selector, File.read(ruby), File.read(sig), observe: ARGV.first == "--bit-length")
+      observe = { "--consumer" => :consumer, "--bit-length" => true }.fetch(ARGV.first, false)
+      result = TupleStore.from_caller(selector, File.read(ruby), File.read(sig), observe:)
     else
       selector, ruby, sig, caller_type = ARGV
       result = TupleStore.check(selector, File.read(ruby), File.read(sig), caller_type)
