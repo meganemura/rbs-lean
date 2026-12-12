@@ -498,4 +498,22 @@ theorem tags_iff (n : Nat) (a b : Effect) :
     rw [deliver_tags a, deliver_tags b, len, h]
   · exact fun h => h Nat (List.range n) (by simp) n
 
+
+/-- Record every requested store before reporting the final state and
+    argument. An observer can distinguish a redundant store even if
+    the same element is delivered. -/
+def trace (e : Effect) (xs : List α) (v : α) :=
+  (e.writes.map fun i => (i, v), deliver e xs v)
+
+theorem trace_iff (n : Nat) (a b : Effect) :
+    (a.writes = b.writes ∧ tags n a = tags n b) ↔
+      ∀ (α : Type) (xs : List α), xs.length = n → ∀ v, trace a xs v = trace b xs v := by
+  constructor
+  · rintro ⟨writes, same⟩ α xs len v
+    exact Prod.ext (by simp [trace, writes]) ((tags_iff n a b).mp same α xs len v)
+  · intro h
+    have eq := h Nat (List.range n) (by simp) n
+    have indices := congrArg (fun t => t.1.map Prod.fst) eq
+    exact ⟨by simpa [trace, List.map_map, Function.comp_def] using indices, congrArg Prod.snd eq⟩
+
 end Rbs.Tuple

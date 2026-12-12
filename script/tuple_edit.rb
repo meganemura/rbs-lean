@@ -9,9 +9,10 @@ module TupleEdit
     { writes: report.values_at(:prior_index, :index).compact, read: report.fetch(:read_index) }
   end
 
-  def compare(selector, original, proposed, signature)
+  def compare(selector, original, proposed, signature, trace: false)
     a, b = [original, proposed].map { TupleStore.from_caller(selector, _1, signature, observe: :consumer) }
-    evidence = { scope: "array_and_consumer_argument", before: a, after: b }
+    scope = trace ? "writes_array_and_consumer_argument" : "array_and_consumer_argument"
+    evidence = { scope:, before: a, after: b }
     return evidence.merge(status: "baseline_contract") unless a[:status] == "preserved"
     return evidence.merge(status: "proposed_contract") unless b[:status] == "preserved"
     return evidence.merge(status: "writer") unless a[:method] == b[:method]
@@ -22,15 +23,25 @@ module TupleEdit
     source = Tuples.encode(Scalars.parse(a.fetch(:tuple)))
     request = { id: selector, source:, before: effect(a), after: effect(b) }
     row = oracle([request], "--tuple-edit").first
-    evidence.merge(status: row.fetch("ok") ? "preserved" : "origins", check: row)
+    same_writes = request[:before][:writes] == request[:after][:writes]
+    status = if !row.fetch("ok")
+               "origins"
+             elsif trace && !same_writes
+               "writes"
+             else
+               "preserved"
+             end
+    evidence.merge(status:, same_writes:, check: row)
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  abort "Usage: ruby script/tuple_edit.rb Owner#method BEFORE.rb AFTER.rb SIGNATURE.rbs" unless ARGV.size == 4
+  trace = ARGV.first == "--trace"
+  ARGV.shift if trace
+  abort "Usage: ruby script/tuple_edit.rb [--trace] Owner#method BEFORE.rb AFTER.rb SIGNATURE.rbs" unless ARGV.size == 4
   begin
     selector, *paths = ARGV
-    result = TupleEdit.compare(selector, *paths.map { File.read(_1) })
+    result = TupleEdit.compare(selector, *paths.map { File.read(_1) }, trace:)
     puts JSON.generate(result)
     exit(result[:status] == "preserved" ? 0 : 1)
   rescue SystemCallError, ArgumentError, RBS::ParsingError => e

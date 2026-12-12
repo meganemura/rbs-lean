@@ -80,8 +80,10 @@ write, confirmed by CRuby and RBS::Test. Comparing symbolic element
 origins now catches edits that pass both contracts but change the
 recipient, the array or the delivered argument. It accepted a real
 inline-local edit. Repeating a write exposed a remaining limitation.
-Next model the ordered writes so callers can distinguish final-state
-preservation from preserving all observable mutation events.
+An optional trace now distinguishes both duplicate and reordered
+stores despite matching final states. Next check an early exit or
+exception before the second write. The current model assumes both
+stores complete and cannot infer which events precede a failure.
 
 ## Route to a usable checker
 

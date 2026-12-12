@@ -283,3 +283,32 @@ end
 abort unless TupleEdit.compare("Basket#publish", publish, changed, contract)[:status] == "proposed_contract"
 abort unless TupleEdit.compare("Basket#publish", changed, publish, contract)[:status] == "baseline_contract"
 puts "Matched five edits in CRuby and distinguished two contract failures."
+
+# Interpose a transparent observer for []= in the controlled programs.
+# Log both writes even if the second one leaves the array unchanged.
+def write_log(code)
+  scope = Module.new
+  scope.module_eval(code)
+  array = ["a", "b"]
+  events = []
+  array.define_singleton_method(:[]=) do |index, value|
+    events << [index, value]
+    super(index, value)
+  end
+  sink = Object.new
+  sink.define_singleton_method(:accept) { |s| events << [:accept, s] }
+  scope::Basket.new.publish(sink, array, Object.new, "c")
+  events
+end
+def prepare_slot(code, index)
+  code.sub("    replace(items, value)", "    items[#{index}] = value\n    replace(items, value)")
+end
+two = prepare_slot(inlined, 1)
+swapped = prepare_slot(inlined.sub("items[0] =", "items[1] ="), 0)
+[[publish, inlined, true], [publish, prepare_slot(inlined, 0), false], [two, swapped, false]].each do |a, b, same|
+  result = TupleEdit.compare("Basket#publish", a, b, equal_types, trace: true)
+  abort result.inspect unless result.dig(:check, "ok") && result[:same_writes] == same &&
+                              result[:status] == (same ? "preserved" : "writes")
+  abort result.inspect unless (write_log(a) == write_log(b)) == same
+end
+puts "Distinguished extra and reordered stores with identical final state and delivered value."

@@ -331,3 +331,16 @@ preserved it. The latter illustrates the limit of the comparison.
 It excludes intermediate observations, overwritten local bindings
 outside the method, custom accessors and exceptions. It does not
 check other callers or verify the implementation of the recipient.
+
+## Observing each write
+
+Pass `--trace` before the selector to require equal ordered write
+events as well. The result includes `same_writes` when the comparison
+runs. If only the event sequence differs, the outer status is
+`writes` even though the inner final-state check passes.
+`Tuple.trace_iff` proves the combined criterion for all inputs of
+the given width. The write event records index and forwarded value.
+CRuby tests observed actual `[]=` calls with a forwarding singleton
+method. They distinguished repeated and reordered stores, and matched
+the successful inline. The trace assumes each store completes with
+standard Array behavior. It omits reads, call boundaries and exceptions.
