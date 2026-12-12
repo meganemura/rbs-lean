@@ -9,7 +9,7 @@ shop fixtures at a proposed call. It does not infer a call site.
 
 Use trusted checkouts. The experiment runs code from both repositories.
 CI uses [railscan at 052edb2](https://github.com/meganemura/railscan/tree/052edb22afb394ef2073aa7fc749bb77bf9038f2)
-and [tydy at c1ddd11](https://github.com/meganemura/tydy/tree/c1ddd115ec5a7660cb5fb3534165c73ce819648e).
+and [tydy at 5524f01](https://github.com/meganemura/tydy/tree/5524f0106e21cb8cdc5a69f13b146d06d02af4a0).
 The original run used [railscan at 60d76ce](https://github.com/meganemura/railscan/tree/60d76ce3c7640302142fbda8937c969bf77b7019)
 and [tydy at 015d9d3](https://github.com/meganemura/tydy/tree/015d9d32926fc01b92bb246d5463f25cc9804dbd).
 

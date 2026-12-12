@@ -904,6 +904,24 @@ comparison. `changed_iff` validates the distinct-position witness and
 Only the ordered local reads are compared. The proof does not compare
 effects, method bodies or all intermediate local values.
 
+## Can a keyword become a positional argument and still typecheck?
+
+The signature `(?String, ?name: String) -> String` accepts both
+`show(name: "tea")` and `show("tea")`. In the second call `name`
+gets its default of "none". Both Steep and Scarp accepted the change.
+
+```sh
+dir=test/method/binding
+bundle exec ruby script/binding_edit.rb "$dir/before.rb" "$dir/positional.rb" "$dir/ticket.rbs"
+```
+
+[The binding experiment](BINDINGS.md) compares the Ruby parameters
+with RBS and replays two versions of the actual inline command.
+[Lean](Rbs/Binding.lean) checks each bound value and whether it was
+supplied or defaulted, even for explicit nil. The proof concerns two
+concrete calls. Parsing, method bodies and return values remain outside
+the proof.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before

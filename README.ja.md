@@ -773,6 +773,23 @@ JSONL の `--origin-edit` には `id`、`parameters`、`before`、`after` を渡
 `changed_iff` は位置を区別した反例を、`shared_inputs` はその差が隠れる初期値の条件を検証します。
 比較対象は順序付きの読み取りです。副作用、メソッド本体、途中のすべてのローカル変数の値は比較しません。
 
+## キーワードが位置引数に変わっても型は通るか
+
+`def show(data = "jam", name: "none")` が `name` を返す例で、
+`(?String, ?name: String) -> String` は位置引数とキーワード引数の両方を許します。
+`name = "tea"` の後の `show(name:)` を `show(name: "tea")` に展開すると結果は `"tea"` です。
+`show("tea")` も Steep と Scarp を通過しますが、`name` には既定値の `"none"` が入ります。
+
+```sh
+dir=test/method/binding
+bundle exec ruby script/binding_edit.rb "$dir/before.rb" "$dir/positional.rb" "$dir/ticket.rbs"
+```
+
+[検査と実編集の再現方法](BINDINGS.md)では、必須・任意の区別とキーワード名を Ruby と RBS の間で照合します。
+[Lean の証明](Rbs/Binding.lean)は値に加え、引数を渡したか、省略して既定値を使ったかを区別します。
+どちらも `nil` の場合も区別されます。
+実行した 2 件の呼び出しに対応する引数の束縛だけを検証し、構文の読み取り、メソッド本体や戻り値は証明の対象外です。
+
 ## 編集前のすべての呼び出し側で引き続き使えるか
 
 メソッドの宣言を固定し、編集前と編集後で引数式に付く型を指定します。

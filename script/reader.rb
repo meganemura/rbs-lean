@@ -102,7 +102,7 @@ module Reader
     end
   end
 
-  def method_type(owner, name)
+  def method_signature(owner, name)
     if owner.members.any? { |m| m.is_a?(RBS::AST::Members::Include) }
       raise ArgumentError, "unsupported mixin on #{owner.name}"
     end
@@ -111,7 +111,11 @@ module Reader
            !member.overloading? && !member.visibility && member.overloads.one?
       raise ArgumentError, "expected one ordinary instance method #{name}"
     end
-    positional_function(member.overloads.first.method_type, name)
+    member.overloads.first.method_type
+  end
+
+  def method_type(owner, name)
+    positional_function(method_signature(owner, name), name)
   end
 
   def positional_function(mt, name)

@@ -18,3 +18,4 @@ ruby test/enum_cli.rb
 ruby test/method_cli.rb
 ruby test/tuple_cli.rb
 ruby test/origins_cli.rb
+ruby test/binding_cli.rb

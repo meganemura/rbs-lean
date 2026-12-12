@@ -3,6 +3,7 @@ import Rbs.Tuple
 import Rbs.EnumCall
 import Rbs.StaticEdit
 import Rbs.OriginEdit
+import Rbs.Binding
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -287,7 +288,56 @@ private def judgeTupleEdit (id : String) (req : Json) : Except String Json := do
   let diff := Json.mkObj [("before", encode before), ("after", encode after)]
   return result id false ["origins"] (some diff)
 
+private def readBoundValue : Json → Except String Reader.Return
+  | .null => pure .nilValue
+  | .str s => pure (.scalar (.string s))
+  | n@(.num _) => do return .scalar (.integer (← n.getInt?))
+  | _ => throw "expected an integer, string or nil"
+
+private def readBindingName (obj : Json) : Except String String := do
+  let label ← obj.getObjValAs? String "name"
+  if label.isEmpty then throw "empty keyword label"
+  return label
+
+private def readSlot (req : Json) (key : String) : Except String Binding.Slot := do
+  let obj ← req.getObjVal? key
+  let fields ← obj.getObj?
+  if (fields.erase "default").size != 1 then throw "expected domain and optional default"
+  let fallback ← (fields.get? "default").mapM readBoundValue
+  return ⟨← readDomain obj "domain", fallback⟩
+
+private def readArguments (req : Json) (key : String) : Except String Binding.Call := do
+  let fields ← (← req.getObjVal? key).getObj?
+  unless ((fields.erase "positional").erase "keyword").isEmpty do throw "unexpected argument field"
+  let p ← (fields.get? "positional").mapM readBoundValue
+  let k ← (fields.get? "keyword").mapM fun kw => do
+    if (← kw.getObj?).size != 2 then throw "expected keyword name and value"
+    return (← readBindingName kw, ← readBoundValue (← kw.getObjVal? "value"))
+  return ⟨p, k⟩
+
+private def encodeBound : Binding.Bound → Json
+  | .given x => Json.mkObj [("given", encodeValue x)]
+  | .defaulted x => Json.mkObj [("default", encodeValue x)]
+
+private def encodeFrame (f : Binding.Frame) : Json :=
+  Json.mkObj [("positional", encodeBound f.1), ("keyword", encodeBound f.2)]
+
+private def judgeBinding (id : String) (req : Json) : Except String Json := do
+  if (← req.getObj?).size != 6 then throw "expected id, positional, name, keyword, before and after"
+  let sig : Binding.Signature := ⟨← readSlot req "positional", ← readBindingName req, ← readSlot req "keyword"⟩
+  let a ← readArguments req "before"
+  let b ← readArguments req "after"
+  match Binding.check sig a b with
+  | .invalid => return result id false ["invalid_call"] none
+  | .preserved x =>
+    return Json.mkObj [("id", toJson id), ("ok", .bool true), ("failed", .arr #[]), ("bindings", encodeFrame x)]
+  | .changed x y =>
+    let witness := Json.mkObj [("before", encodeFrame x), ("after", encodeFrame y),
+      ("same_values", toJson (decide (Binding.values x = Binding.values y)))]
+    return result id false ["bindings"] (some witness)
+
 private inductive Mode where
+  | bindingEdit
   | origins
   | originEdit
   | tuple
@@ -301,6 +351,7 @@ private inductive Mode where
   | staticEdit
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .bindingEdit := mode then return ← judgeBinding id req
   if let .origins := mode then return ← judgeOrigins id req false
   if let .originEdit := mode then return ← judgeOrigins id req true
   if let .tupleEdit := mode then return ← judgeTupleEdit id req
@@ -364,6 +415,7 @@ private def runLine (mode : Mode) (line : String) : Json :=
 def main (args : List String) : IO UInt32 := do
   let mode? := match args with
     | [] => some Mode.record
+    | ["--binding-edit"] => some Mode.bindingEdit
     | ["--origins"] => some Mode.origins
     | ["--origin-edit"] => some Mode.originEdit
     | ["--tuple-edit"] => some Mode.tupleEdit
@@ -376,7 +428,7 @@ def main (args : List String) : IO UInt32 := do
     | ["--static-edit"] => some Mode.staticEdit
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
+    IO.eprintln "Usage: rbs-check [--binding-edit | --tuple-edit | --origins | --origin-edit | --tuple | --scalar | --observe | --enum | --method | --static-call | --static-edit]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

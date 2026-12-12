@@ -588,3 +588,24 @@ checkout and the current local checkout gave the same four outcomes.
 Keep the proof scoped to the ordered reads. A positional argument and
 a keyword can carry the same object but bind different parameters.
 Check the receiving slots and default selection next.
+
+## Twenty-eighth review • 2026-12-12
+
+[The binding experiment](BINDINGS.md) ties a positional argument and
+a named keyword to the actual RBS declaration. Lean checks bound values
+and distinguishes omission from explicit supply. Even identical final
+values can hide a different default path. The CLI agreed with a separate
+evaluator on 30,976 comparisons and recovered from nine malformed inputs.
+The adapter rejected 19 unsupported inputs. Both static checkers
+accepted the shorthand, the explicit keyword and the positional call.
+
+With frozen string literals, two versions of the editing command
+reported checked writes. The older one dropped the label. CRuby exposed
+the change from "tea" to "none" and the two argument values at method
+entry matched the Lean witness. The fixed version retained the keyword
+and both values. Without the directive, string allocation concerns
+blocked both edits. These runs check specific invocations only.
+
+Compare the full accepted call domains of two signatures next. A keyword
+rename and a change in optionality deserve separate witnesses even when
+the types of all supplied values remain equal.

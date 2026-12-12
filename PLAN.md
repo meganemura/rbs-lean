@@ -9,54 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** We can now recover receiver positions after local
-copies and reassignments. The execution theorem works for arbitrary
-initial values. Four sink checks agreed with Steep and Scarp. Two
-receivers with the same type remained distinguishable by CRuby identity.
-The tuple adapter uses the same local-copy model.
+**What changed.** An RBS signature with an optional positional and an
+optional keyword argument accepted both outcomes of a real inline edit.
+The old tool moved the value to a different slot. The new one retained
+the keyword. A binding check on both calls distinguished them even when
+the defaults were chosen to hide the difference.
 
-**Next action.** Compare an original and a proposed edit on the same
-parameters. Check that both pass the same references to the final
-calls, including the receivers. Keep the selected result check separate.
+**Next action.** Compare two versions of a method signature over every
+call in this positional and keyword fragment. Produce an old valid call
+rejected by the replacement, or a new result outside the old promise.
 
-**Claim and risk.** In the copy fragment, the origin lists must agree
-for these reads to have equal values under all initial assignments.
-Overlapping argument types or testing with a shared object can hide a
-different receiver. Unresolved reads cannot justify preservation.
+**Claim and risk.** Independent parameter inclusion is useful only if
+we preserve which values can be omitted, which labels callers use and
+which result is promised. A keyword rename can break a caller even if
+the value types match. A witness for one slot needs a valid choice for
+the other slot.
 
-**Exit test.** Check a safe inline and an inline across a rebinding,
-including a case with the same static types. Compare the proposed
-programs in CRuby and check whether the editing tool writes or rejects
-the change. Test a distinguishing initial assignment and a case where
-two initial arguments coincide.
+**Exit test.** Distinguish making an optional argument required,
+renaming a keyword, narrowing a parameter and widening a result.
+Replay accepted and rejected argument lists against the two RBS
+declarations. Include a compatible change and explicit nil.
 
-**Then decide.** Extend to argument passing beyond positional locals
-only after fixing the call structure and evaluation order under test.
-Defer general effects and object mutation in this comparison.
-
-### Decision after the receiver comparison
-
-**What changed.** A changed reference is observable on distinct
-arguments even when both calls typecheck. The editor wrote the
-direct inline and refused all three cases with a reassignment.
-One refusal had equal receiver origins. See the twenty-seventh review.
-
-**Next action.** Check the binding of one positional argument and
-one named keyword in a method with optional parameters. Relate Ruby
-call syntax to actual RBS parameter slots.
-
-**Claim and risk.** The same value reaching a different slot can
-trigger a different default. Equal types or testing only with the
-default value can hide the change. Omission must remain distinct
-from an explicit value. Exclude splats and arbitrary defaults.
-
-**Exit test.** Compare a keyword shorthand, an explicit keyword
-and a positional call against a fixed signature. Verify the slot
-and omission evidence independently with CRuby. Include one case
-where both static checks pass and the delivered argument differs.
-
-**Then decide.** Align observations with the editing experiment.
-Defer multiple keywords, splats and default expressions with effects.
+**Then decide.** Separate signature substitution from behavior of
+changes to literal defaults. Defer overload selection, splats and
+default expressions with effects for this fragment.
 
 ## Parallel experiment on mutable tuples
 
