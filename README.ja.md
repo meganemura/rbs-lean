@@ -556,3 +556,37 @@ bundle exec ruby script/enum_call.rb Order#status ProductCode#describe \
 `EnumCall.blocked` は反例の書き込みが許され、条件を通って引数型に拒否されることを証明します。
 書き込みが成功し、値をそのまま保存して読み出す前提です。
 実際にこの経路を通るか、メソッド本体が型に従うか、条件分岐を追加しても振る舞いが保たれるかは検査しません。
+
+## 単一引数のメソッドをバージョン間で比較する
+
+引数を今までどおり渡せて、その引数に対する戻り値の約束も守れるかを調べます。
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/method.rb Process.uid= \
+  test/method/process-4.3.0.rbs test/method/process-4.2.0.rbs
+```
+
+置き換え候補を先に、元の型を後に指定します。対象メソッドは実行しません。
+RBS の `core/process.rbs` から宣言を抜粋した例です。
+`Process.uid=`、`Process.euid=`、`Process.egid=` の 3 件では、
+4.3.0 で `(Integer) -> Integer` を残して `(String) -> String` が増えました。
+いずれも置き換え可能です。逆方向では文字列の引数を受け入れられず、空文字列が反例になります。
+
+引数と戻り値を別々に和型にすると、対応関係が失われます。
+例えば、引数が `0` のとき、和型を組み合わせた宣言は空文字列を返すことを許します。
+元のオーバーロードではこのとき戻り値は整数です。これは型の違いを示す反例で、実際の戻り値の予測ではありません。
+
+対象はクラスまたはモジュールに直接定義した `Owner#name` か `Owner.name` です。
+各オーバーロードには必須の位置引数が 1 つあり、引数と戻り値には読み取りメソッドと同じ型の範囲を使います。
+ブロック、キーワード、型変数、対象へのミックスイン、曖昧な宣言は扱いません。
+置換可能なら `substitutable` で終了コードは 0、反例があれば `incompatible` で 1、範囲外なら `unsupported` で 2 です。
+反例には引数だけの場合と、引数と戻り値の両方を示す場合があります。
+
+[Method.probes_iff](Rbs/Method.lean) は、引数と戻り値それぞれについて、`nil`、各リテラル、列挙外の整数と文字列を代表値にすれば全域を検査できることを示します。
+`Method.witness_none_iff` と `Method.witness_valid` は判定の必要十分性と反例の妥当性を証明します。
+`Method.singleton_iff` は引数の反変性と戻り値の共変性を、`Method.trans` は置換の推移性を示します。
+
+複数の宣言に同じ引数が合う場合は、対応する戻り値の和を許します。
+呼び出し成功時の値の関係が対象です。宣言順による推論の違い、例外、同一性、副作用、実際のメソッド探索は証明範囲外です。
+`bundle exec ruby test/method/check.rb` に RBS 4.3.0 の `core/process.rbs` のパスを渡すと、両版のファイルのハッシュと抜粋との一致も確認できます。

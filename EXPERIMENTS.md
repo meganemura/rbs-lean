@@ -362,3 +362,33 @@ These examples address a consumer input. For general method substitution,
 the permitted return can depend on which argument was passed. A method
 with its overload results swapped can have the right unions of inputs and
 outputs and still violate that relation. Study correlated contracts next.
+
+## Nineteenth review • 2026-12-12
+
+Unary method substitution needs the relation between each argument
+and its possible successful results. The model preserves required
+arguments and narrows permitted results at each such argument.
+Lean proves a complete finite partition over nil and all integers and
+strings, the validity of distinguishing calls, transitivity and ordinary
+variance for one signature. Both input and output partitions reuse the
+literal representative theorem from the intersection work.
+
+In both complete core/process.rbs files, three singleton methods gained
+a correlated String-to-String alternative in RBS 4.3.0. The new contracts
+substitute for 4.2.0. The reverse loses the empty string argument.
+Flattening input and output unions or swapping the results admits a
+string result at argument 0. These are signature observations only.
+No Process method was called.
+
+The core passed 2,304 comparisons and ten invalid inputs. The adapter
+passed twenty comparisons and eighteen unsupported declarations.
+An implicit setter from attr_writer or attr_accessor initially escaped
+the duplicate check because RBS stores only the attribute base name.
+Both collisions now fail, while a separate attr_reader is allowed.
+The bundled test uses full 4.2.0 declarations and checked-in excerpts
+of 4.3.0. An additional local run verified the full files by digest
+and matched each selected declaration. The prior live demo still passed.
+
+The model takes a union of results at overlapping inputs. The observed
+Process overloads are disjoint, so they cannot validate this choice.
+The next experiment should vary only the order at overlapping inputs.

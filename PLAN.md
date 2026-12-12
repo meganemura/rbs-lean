@@ -9,32 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The composition check can rule out any intermediate
-reader contract for a decoded write and a parameter. Widening just the
-reader leaves this result unchanged. A guard excludes nil and still
-passes an incompatible non-nil label through to the call.
+**What changed.** The unary method checker preserves input and
+output correlations. Real RBS 4.3.0 overloads for three Process
+methods extend their 4.2.0 contracts in this model. Flattening their
+inputs and outputs independently admits a wrong result for 0.
 
-**Next action.** Generalize the check from one input parameter to
-substitution of unary method contracts. Preserve argument and return
-correlations across overloads. Treat overlapping alternatives as a
-union of permitted results for that input and document this choice.
+**Next action.** Compare the union-of-matching-results policy with
+actual static calls and runtime contract checks when alternatives
+overlap. Use a literal input plus a broad input, swap declaration
+order and include a disjoint control.
 
-**Claim and risk.** Every argument accepted by the required method
-must be accepted by its replacement. For each such argument every
-modeled result of the replacement must be permitted by the required
-method for that argument. Flattening inputs and outputs independently
-can hide swapped results. Ordered overload resolution, exceptions,
-mutation and identity are separate questions.
+**Claim and risk.** The union model is order-independent for each
+input. A checker may prefer one overload based on argument precision
+or declaration order. A runtime contract check may accept any
+matching pair. Reordering declarations could affect clients even
+when both contract inclusions hold.
 
-**Exit test.** Reuse the finite literal partition to prove a complete
-decision over arbitrary integers, strings and nil. Return a missing
-argument or a distinguishing argument and result. Test swapped returns,
-overlap, variance, nullable inputs, malformed declarations and a real
-unary signature. Keep the earlier evidence and shop demo reproducible.
+**Exit test.** Inspect both declaration orders at the same arguments.
+Check the result at consumers with different parameter types.
+Verify any claimed counterexample through a safe instance method.
+Keep actual Process methods strictly declaration-only.
 
-**Then decide.** Compare how concrete checkers resolve overlapping
-alternatives before claiming the model describes RBS overload semantics.
-Postpone new enum forms until the contract boundary is clearer.
+**Then decide.** Add an explicit ordered policy if an observed
+difference can be explained by a precise alternative semantics.
+Avoid generalizing to arbitrary Ruby dispatch from one implementation.
 
 ## Route to a usable checker
 

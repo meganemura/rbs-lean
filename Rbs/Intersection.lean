@@ -83,7 +83,7 @@ private theorem fresh (size : Value → Nat) (xs : List Value) (v : Value)
 def representatives (xs : List Value) : List Value :=
   xs ++ [.integer (bound intSize xs), .string (String.mk (List.replicate (bound strSize xs) 's'))]
 
-private theorem representative (xs : List Value) (v : Value) :
+theorem representative (xs : List Value) (v : Value) :
     ∃ w ∈ representatives xs, v.kind = w.kind ∧ ∀ x ∈ xs, v = x ↔ w = x := by
   by_cases listed : v ∈ xs
   · exact ⟨v, List.mem_append_left _ listed, rfl, fun _ _ => Iff.rfl⟩

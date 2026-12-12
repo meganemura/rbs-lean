@@ -90,8 +90,13 @@ module Reader
   end
 
   def defines?(member, name)
-    if member.is_a?(RBS::AST::Members::Alias)
+    case member
+    when RBS::AST::Members::Alias
       member.new_name.to_s == name
+    when RBS::AST::Members::AttrWriter
+      "#{member.name}=" == name
+    when RBS::AST::Members::AttrAccessor
+      member.name.to_s == name || "#{member.name}=" == name
     else
       member.respond_to?(:name) && member.name.to_s == name
     end
@@ -106,7 +111,10 @@ module Reader
            !member.overloading? && !member.visibility && member.overloads.one?
       raise ArgumentError, "expected one ordinary instance method #{name}"
     end
-    mt = member.overloads.first.method_type
+    positional_function(member.overloads.first.method_type, name)
+  end
+
+  def positional_function(mt, name)
     f = mt.type
     unless mt.type_params.empty? && !mt.block && f.is_a?(RBS::Types::Function) && !f.forwarding? &&
            !f.has_keyword? && f.optional_positionals.empty? && !f.rest_positionals && f.trailing_positionals.empty?

@@ -1,6 +1,6 @@
 import Rbs.Alignment
 import Rbs.EnumCall
-import Rbs.Intersection
+import Rbs.Method
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -150,11 +150,31 @@ private def judgeEnum (req : Json) (id : String) : Except String Json := do
     let pair := Json.mkObj (("written", toJson s) :: (entry "read" read).toList)
     return result id false ["decoded_value"] (some pair)
 
+private def readMethod (j : Json) : Except String Rbs.Method.Contract := do
+  let clauses := (← j.getArr?).toList
+  if clauses.isEmpty then throw "expected a nonempty list of overloads"
+  clauses.mapM fun clause => do
+    if (← clause.getObj?).size != 2 then throw "expected argument and result"
+    return ⟨← readDomain clause "argument", ← readDomain clause "result"⟩
+
+private def judgeMethod (id : String) (source target : Json) : Except String Json := do
+  let replacement ← readMethod source
+  let required ← readMethod target
+  match Rbs.Method.witness replacement required with
+  | none => return result id true [] none
+  | some (.argument x) =>
+    let w := Json.mkObj (entry "argument" x.row).toList
+    return result id false ["argument"] (some w)
+  | some (.result x y) =>
+    let w := Json.mkObj ((entry "argument" x.row).toList ++ (entry "result" y.row).toList)
+    return result id false ["result"] (some w)
+
 private inductive Mode where
   | record
   | scalar
   | observe
   | enumWrite
+  | method
 
 private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
   if let .enumWrite := mode then return ← judgeEnum req id
@@ -162,6 +182,7 @@ private def judge (mode : Mode) (req : Json) (id : String) : Except String Json 
   if (← req.getObj?).size != 3 then throw "expected id, source and target"
   let s ← req.getObjVal? "source"
   let t ← req.getObjVal? "target"
+  if let .method := mode then return ← judgeMethod id s t
   if let .scalar := mode then return ← judgeScalar id s t
   if (← s.getObj?).contains "fields" || (← t.getObj?).contains "fields" then
     return ← judgeMulti id s t
@@ -216,9 +237,10 @@ def main (args : List String) : IO UInt32 := do
     | ["--scalar"] => some Mode.scalar
     | ["--observe"] => some Mode.observe
     | ["--enum"] => some Mode.enumWrite
+    | ["--method"] => some Mode.method
     | _ => none
   let some mode := mode? | do
-    IO.eprintln "Usage: rbs-check [--scalar | --observe | --enum]"
+    IO.eprintln "Usage: rbs-check [--scalar | --observe | --enum | --method]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout

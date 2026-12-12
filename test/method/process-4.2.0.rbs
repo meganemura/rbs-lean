@@ -1,0 +1,6 @@
+# Excerpt of RBS 4.2.0 core/process.rbs. Declaration text only.
+module Process
+  def self.egid=: (Integer arg0) -> Integer
+  def self.euid=: (Integer arg0) -> Integer
+  def self.uid=: (Integer user) -> Integer
+end

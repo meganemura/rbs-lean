@@ -33,3 +33,4 @@ ruby -S bundle exec ruby test/runtime/record.rb --check
 )
 ruby -S bundle exec ruby test/enum/adapter.rb
 ruby -S bundle exec ruby test/enum/check.rb
+ruby -S bundle exec ruby test/method/check.rb

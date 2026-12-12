@@ -629,6 +629,63 @@ The check assumes this path is taken after a successful identity
 write. It does not establish reachability, verify a method body or
 justify adding a guard that changes behavior.
 
+## Compare unary methods across RBS versions
+
+Can a replacement accept every previously valid argument and keep
+each result within the promises made for that same argument?
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/method.rb Process.uid= \
+  test/method/process-4.3.0.rbs test/method/process-4.2.0.rbs
+```
+
+Pass the replacement first, then the required declaration.
+This reads RBS and never invokes the selected method. The excerpts
+come from `core/process.rbs` in the two RBS releases. Three singleton
+methods, `Process.uid=`, `Process.euid=` and `Process.egid=`, have the
+same change. RBS 4.3.0 keeps `(Integer) -> Integer` and adds
+`(String) -> String`. All three replacements pass. The reverse direction
+fails on a string argument, with the empty string as a model witness.
+
+Combining both arguments into a union and both results into another
+union loses information. For argument 0 this flattened declaration
+permits an empty string result. The two-branch contract requires an
+integer for that argument. This witness distinguishes the contracts
+without assuming the method would produce it.
+
+* `substitutable` exits 0. `incompatible` exits 1 with either an
+  unsupported argument or a permitted argument/result pair that
+  violates the required result. An explicit null result denotes nil.
+  `unsupported` exits 2 for an input outside the adapter.
+* Select `Owner#name` or `Owner.name` in a flat class or module.
+  The adapter requires a unique, directly declared method with one
+  mandatory positional parameter per overload. Types use the reader
+  fragment. It rejects blocks, keywords, generics, mixins on the owner,
+  partial overloading declarations and ambiguous owners.
+* The Lean JSONL mode `--method` accepts `id`, `source` (replacement)
+  and `target` (required). Each side is a nonempty list of overloads.
+  Each overload has `argument` and `result` using the required-field
+  encoding of `--observe`.
+
+[Method.probes_iff](Rbs/Method.lean) proves that representatives for
+nil, each literal and fresh integers and strings suffice independently
+for both inputs and outputs. `Method.witness_none_iff` proves the full
+decision and `Method.witness_valid` justifies every failure.
+`Method.singleton_iff` recovers argument contravariance and result
+covariance. `Method.trans` proves transitivity.
+
+For overlapping overloads the model takes the union of matching
+results. It models successful calls only. Overload order, static
+inference, exceptions, object identity, effects and actual runtime
+method resolution lie outside this claim. Type names and the RBS
+extraction are trusted as in the reader adapter.
+
+Run `bundle exec ruby test/method/check.rb` for the corpus. The
+observation bundle supplies the full 4.2.0 file. Optionally pass the
+path to RBS 4.3.0's `core/process.rbs` to verify both full-file hashes
+and the selected declarations against their local excerpts.
+
 ---
 
 [Japanese](README.ja.md)
