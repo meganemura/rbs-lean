@@ -9,30 +9,31 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The unary method checker preserves input and
-output correlations. Real RBS 4.3.0 overloads for three Process
-methods extend their 4.2.0 contracts in this model. Flattening their
-inputs and outputs independently admits a wrong result for 0.
+**What changed.** At argument 1, reversing overlapping overloads
+changed the result expected by Steep and Scarp. The union model and
+RBS::Test admitted the same pairs in both orders. Each order permitted
+a result that caused a missing method in a statically checked client.
 
-**Next action.** Compare the union-of-matching-results policy with
-actual static calls and runtime contract checks when alternatives
-overlap. Use a literal input plus a broad input, swap declaration
-order and include a disjoint control.
+**Next action.** Add an explicit first-matching policy for exact
+values alongside the existing union policy. Reuse the same finite
+partition and preserve all previous decisions by default. Distinguish
+a literal argument from a variable statically typed Integer.
 
-**Claim and risk.** The union model is order-independent for each
-input. A checker may prefer one overload based on argument precision
-or declaration order. A runtime contract check may accept any
-matching pair. Reordering declarations could affect clients even
-when both contract inclusions hold.
+**Claim and risk.** For a given value, first-match results refine
+the union of matching results. Reordering can break substitution
+for that policy. A model over actual values cannot predict which
+overload an expression of a broader static type selects.
 
-**Exit test.** Inspect both declaration orders at the same arguments.
-Check the result at consumers with different parameter types.
-Verify any claimed counterexample through a safe instance method.
-Keep actual Process methods strictly declaration-only.
+**Exit test.** Prove both policies decidable with concrete witnesses.
+Show that reversing the overlapping pair changes the literal verdict
+in both directions and preserves the disjoint control. Check policy
+agreement on the real Process declarations. Keep the typed-variable
+observation as a limit on the inference claim.
 
-**Then decide.** Add an explicit ordered policy if an observed
-difference can be explained by a precise alternative semantics.
-Avoid generalizing to arbitrary Ruby dispatch from one implementation.
+**Then decide.** Look for a usable compatibility criterion for
+order-sensitive edits, including detecting when all matching clauses
+agree on their result domains. Avoid treating a runtime value as the
+static type of an arbitrary expression.
 
 ## Route to a usable checker
 

@@ -392,3 +392,25 @@ and matched each selected declaration. The prior live demo still passed.
 The model takes a union of results at overlapping inputs. The observed
 Process overloads are disjoint, so they cannot validate this choice.
 The next experiment should vary only the order at overlapping inputs.
+
+## Twentieth review • 2026-12-12
+
+A literal overload for 1 returning String and a general Integer overload
+returning Integer overlap at 1. With that literal, both static checkers
+accepted only the consumer of the first alternative's result. A variable
+declared Integer followed the general alternative in both orders.
+Disjoint alternatives for 1 and 2 kept the same literal results.
+
+Lean proves invariance of the union policy under permutations.
+For a supported argument, adding a singleton pair is substitutable
+exactly when the original relation admits that pair. The sixteen pairs
+across the two orders and the disjoint controls agreed with RBS::Test.
+Both possible results for 1 were accepted under either overlapping order.
+
+In separate client files the predicted String led to 7.upcase and the
+predicted Integer led to "example".bit_length. Both failed with
+NoMethodError after a successful runtime check of the external call.
+The body supplying that result was outside the static checks. The
+negative-control diagnostics were confined to the dedicated probe.
+A first-match policy for concrete arguments can test a different
+question from the current relation. Keep both policies explicit.

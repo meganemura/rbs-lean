@@ -47,6 +47,43 @@ theorem singleton_iff (a b : Overload) :
     exact ⟨fun x hx => (h x hx).1, fun y hy => ((h v hv).2 y ⟨(h v hv).1, hy⟩).2⟩
   · exact fun ⟨arg, res⟩ x hx => ⟨arg x hx, fun y hy => ⟨hx, res y hy.2⟩⟩
 
+/-- The relational policy is insensitive to clause order. -/
+theorem of_perm {a b : Contract} (order : a.Perm b) : Spec a b := by
+  rintro x ⟨c, hc, hx⟩
+  refine ⟨⟨c, order.mem_iff.mpr hc, hx⟩, ?_⟩
+  rintro y ⟨d, hd, arg, result⟩
+  exact ⟨d, order.mem_iff.mp hd, arg, result⟩
+
+/-- A new clause can add only previously allowed results on inputs that
+    were already supported. A singleton clause probes one specific pair. -/
+theorem adjoin_iff (c : Overload) (m : Contract) :
+    Spec (c :: m) m ↔
+      ∀ x y, Calls m x → Reader.Accepts c.argument x → Reader.Accepts c.result y → Yields m x y := by
+  constructor
+  · exact fun h x y call arg result => (h x call).2 y ⟨c, List.mem_cons_self, arg, result⟩
+  · intro h x hx
+    obtain ⟨d, hd, arg⟩ := hx
+    refine ⟨⟨d, List.mem_cons_of_mem _ hd, arg⟩, ?_⟩
+    rintro y ⟨e, he, ax, ry⟩
+    rcases List.mem_cons.mp he with rfl | hm
+    · exact h x y ⟨d, hd, arg⟩ ax ry
+    · exact ⟨e, hm, ax, ry⟩
+
+def literal (v : ScalarExpr.Value) : Domain := ⟨false, .literal v⟩
+
+private theorem literal_iff (v : ScalarExpr.Value) (z : Return) :
+    Reader.Accepts (literal v) z ↔ z = .scalar v := by
+  cases z <;> simp [literal, Reader.Accepts, ScalarExpr.Accepts]
+
+theorem pair_iff (m : Contract) (x y : ScalarExpr.Value) (covered : Calls m (.scalar x)) :
+    Spec (⟨literal x, literal y⟩ :: m) m ↔ Yields m (.scalar x) (.scalar y) := by
+  rw [adjoin_iff]
+  simp only [literal_iff]
+  constructor
+  · exact fun h => h _ _ covered rfl rfl
+  · rintro h _ _ _ rfl rfl
+    exact h
+
 local instance (d : Domain) (x : Return) : Decidable (Reader.Accepts d x) :=
   decidable_of_iff _ (Reader.accepts_iff _ _)
 

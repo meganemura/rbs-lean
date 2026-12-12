@@ -23,3 +23,15 @@ example : witness [⟨str, maybe⟩] [⟨str, str⟩] =
 -- If alternatives overlap the union of results is intentional.
 example : Spec [⟨str, both⟩] [⟨str, str⟩, ⟨str, int⟩] := (witness_none_iff _ _).mp (by rfl)
 example : Spec [⟨str, int⟩, ⟨str, str⟩] [⟨str, both⟩] := (witness_none_iff _ _).mp (by rfl)
+
+private def narrow : Overload := ⟨literal (.integer 1), str⟩
+private def broad : Overload := ⟨int, int⟩
+
+example : Spec [narrow, broad] [broad, narrow] := of_perm (List.Perm.swap _ _ [])
+example : Spec [broad, narrow] [narrow, broad] := of_perm (List.Perm.swap _ _ [])
+
+-- At argument 1 both completions are permitted, even when the narrow
+-- branch comes first. At argument 2 the literal rule does not apply.
+example : Yields [narrow, broad] (.scalar (.integer 1)) (.scalar (.string "example")) := by decide
+example : Yields [narrow, broad] (.scalar (.integer 1)) (.scalar (.integer 7)) := by decide
+example : ¬ Yields [narrow, broad] (.scalar (.integer 2)) (.scalar (.string "example")) := by decide

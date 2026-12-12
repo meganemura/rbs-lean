@@ -590,3 +590,31 @@ RBS の `core/process.rbs` から宣言を抜粋した例です。
 複数の宣言に同じ引数が合う場合は、対応する戻り値の和を許します。
 呼び出し成功時の値の関係が対象です。宣言順による推論の違い、例外、同一性、副作用、実際のメソッド探索は証明範囲外です。
 `bundle exec ruby test/method/check.rb` に RBS 4.3.0 の `core/process.rbs` のパスを渡すと、両版のファイルのハッシュと抜粋との一致も確認できます。
+
+## 同じ引数に複数のオーバーロードが合う場合
+
+`bundle exec ruby test/method/overlap.rb` で、次の 2 つの宣言の順序を入れ替えて比較できます。
+
+```rbs
+class Choice
+  def pick: (1) -> String
+          | (Integer) -> Integer
+end
+```
+
+| 引数 | Steep と Scarp でリテラルが先 | 整数型が先 | Lean と RBS::Test での実測 |
+| --- | --- | --- | --- |
+| リテラル 1 | String | Integer | 両順序で "example" と 7 を受理 |
+| リテラル 2 | Integer | Integer | 両順序で 7 を受理、"example" を拒否 |
+| Integer と宣言した変数 | Integer | Integer | 実際の値ごとに検査 |
+
+リテラルが先なら `pick(1).upcase`、整数型が先なら `pick(1).bit_length` を使う呼び出し側を用意しました。
+どちらも Steep と Scarp から呼び出し側への診断はありません。
+一方、RBS::Test は `Choice#pick` の戻り値として前者で 7 を、後者で "example" を許し、どちらも呼び出し側で `NoMethodError` になります。
+戻り値を供給するテスト用の実装は静的検査の対象外です。意図的に型エラーを起こす検査用コードは別ファイルに分けています。
+
+`(Integer)` を `(2)` に変えて重なりをなくすと、宣言順を変えてもリテラルの推論結果は同じです。
+想定外の値は呼び出し側に届く前に RBS::Test が拒否します。
+[Method.of_perm](Rbs/Method.lean) は、結果の和を取るモデルで宣言順を入れ替えても置き換え可能であることを証明します。
+`Method.pair_iff` は、対応する引数と結果のリテラルを 1 組追加して受理を検査する方法を正当化します。
+実測した 16 組で RBS::Test との判定が一致しました。静的検査器が常に最初の宣言を選ぶという一般的な証明にはなりません。

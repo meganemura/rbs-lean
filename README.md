@@ -686,6 +686,44 @@ observation bundle supplies the full 4.2.0 file. Optionally pass the
 path to RBS 4.3.0's `core/process.rbs` to verify both full-file hashes
 and the selected declarations against their local excerpts.
 
+## When two overloads match the same argument
+
+Run `bundle exec ruby test/method/overlap.rb` with the observation bundle.
+The test reverses the alternatives in this declaration.
+
+```rbs
+class Choice
+  def pick: (1) -> String
+          | (Integer) -> Integer
+end
+```
+
+| Input | Steep and Scarp, literal first | Integer first | Lean and RBS::Test in both orders |
+| --- | --- | --- | --- |
+| Literal 1 | String | Integer | Accepted both "example" and 7 |
+| Literal 2 | Integer | Integer | Accepted 7, rejected "example" |
+| Variable declared Integer | Integer | Integer | Checked the actual values separately |
+
+A separate client calls `pick(1).upcase` in the first order and
+`pick(1).bit_length` in the second. Both static checkers report no
+errors in the respective client. A test double supplies the result.
+RBS::Test checks `Choice#pick` and accepts 7 in the first case and
+"example" in the second. Each reaches a missing method in the client.
+The double's implementation is outside the static check. Deliberate
+negative calls live in a separate probe file with exact diagnostics.
+
+Replacing `(Integer)` with `(2)` removes the overlap. Reordering
+those alternatives does not change either literal call. The runtime
+hook rejects the unexpected result before it reaches the client.
+
+[Method.of_perm](Rbs/Method.lean) proves that the union policy preserves
+substitutability under permutations. `Method.pair_iff` justifies probing
+a supported scalar argument by adding one literal argument/result
+pair. All sixteen sampled pairs agreed with RBS::Test.
+The example exposes the difference between accepting a completed call
+and inferring a result before it runs. It does not prove either static
+checker follows a first-match rule for every expression.
+
 ---
 
 [Japanese](README.ja.md)
