@@ -112,3 +112,70 @@ Ruby extractor, the modeled marker rules, the measured order of the
 sections and the assumption that aliases follow their target. The
 proof does not verify DefinitionBuilder, the Ruby interpreter or the
 full sorting algorithm. The counts describe the chosen fixtures.
+
+## Comparing two local edits
+
+Both candidates remove `.update(visibility: nil)` when adding attributes
+to the singleton and instance buckets. The first candidate, `retain`,
+keeps the annotation pass unchanged. The second, `corrected`, also
+defaults a singleton attribute with no inline modifier to public. It
+leaves ordinary method handling unchanged. Neither changes the gem or
+adds the previously missing alias bucket.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/visibility_edit.rb
+bundle exec ruby script/visibility_edit.rb --source retain
+bundle exec ruby script/visibility_edit.rb --source corrected
+bundle exec ruby script/visibility_edit.rb --proof > /tmp/VisibilityEdit.lean
+bundle exec ruby script/visibility_edit.rb --verify /tmp/VisibilityEdit.lean
+```
+
+### What changed in the 34 examples
+
+For each version the [driver](script/visibility_edit.rb) sorts and
+writes the same 34 declarations and reparses them. It compares each
+result to the input signature. The 80 checked methods include aliases.
+These counts include four ordinary method controls with their aliases.
+
+| Version | Public kept | Private kept | Private became public | Public became private |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 48 | 4 | 24 | 4 |
+| Retain both annotations | 44 | 28 | 0 | 8 |
+| Also correct singleton defaults | 52 | 28 | 0 | 0 |
+
+The eight regressions in the middle row were public in the original
+output. They come from standalone private markers before singleton
+attributes on three classes. One reader and its alias, one writer
+and its alias, and both accessor methods with both aliases account for
+the eight changes. The corrected version preserves all 80 decisions.
+DefinitionBuilder also confirms unchanged method types, owners and
+alias targets. The separate CRuby fixtures check the input visibility.
+
+### What holds beyond the examples
+
+[SorterVisibility](Rbs/SorterVisibility.lean) models three independent
+switches. One controls the fallback visibility of singleton attributes.
+The others retain or erase the annotation on each of the two attribute
+buckets. `compatible_iff` proves that among these eight combinations,
+only the corrected policy preserves access for every input marker
+sequence, explicit modifier and output marker sequence. The proof uses
+three distinguishing cases. `retain_iff` pinpoints the loss from
+retention alone. `aliases_preserved` applies the corrected rule to
+unchanged payloads whose aliases inherit target visibility.
+
+The [Lean replay](test/VisibilityEdit.lean) records source hashes, the
+three selected fragments and flags, both general verdicts and 60
+observations from the 30 attribute declarations under the two edits.
+The remaining four ordinary method controls are checked in Ruby. The
+[regression](test/method/visibility_edit.rb) matches every source byte to
+one of the eight permitted programs before extracting a candidate. It
+rejects an unrelated edit and a change to the proposed default. Verification
+regenerates the Lean file, rejects mismatched bytes and passes only the
+regenerated source to Lean.
+
+The Ruby mapping of the edited code to switches, parsing, hashes and
+runtime observations are trusted. The theorem concerns access decisions
+under those rules. Preservation of concrete signatures and alias links
+is a test result. An explicit public modifier may still change written
+bytes even when visibility agrees.

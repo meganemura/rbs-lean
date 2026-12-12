@@ -90,9 +90,9 @@ module SorterVisibility
     end
   end
 
-  def sort(input)
+  def sort(input, klass: RBS::Sorter)
     annotated = buckets = nil
-    sorter = RBS::Sorter.new(Pathname("."))
+    sorter = klass.new(Pathname("."))
     trace = TracePoint.new(:return) do |event|
       next unless event.self.equal?(sorter) && event.method_id == :sort_decl &&
                   event.return_value.is_a?(RBS::AST::Declarations::Class)
@@ -142,11 +142,11 @@ module SorterVisibility
     end
   end
 
-  def report
+  def report(klass: RBS::Sorter)
     rows = cases
     source = rows.map { declaration(_1) }.join
     inputs = RBS::Parser.parse_signature(source).last
-    results = inputs.map { sort(_1) }
+    results = inputs.map { sort(_1, klass:) }
     out = StringIO.new
     RBS::Writer.new(out: out).write(results.map(&:first))
     reparsed = RBS::Parser.parse_signature(out.string).last
@@ -161,7 +161,9 @@ module SorterVisibility
       runtime(row, a)
       raise "signature changed" unless a.transform_values(&:last) == b.transform_values(&:last)
       original, final = [a, b].map { |m| Reader.only(m.values.map(&:first).uniq, "shared accessibility") }
-      raise "visibility still present" unless stage[:stored].nil?
+      if klass == RBS::Sorter || row[:kind] == :method
+        raise "visibility still present" unless stage[:stored].nil?
+      end
       row.merge(stage).merge(original:, final:, signatures: a.transform_values(&:last))
     end
   end

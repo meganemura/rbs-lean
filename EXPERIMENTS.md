@@ -1069,3 +1069,22 @@ Lean characterized when the emitted section markers preserve visibility
 and replayed all 34 cases. Next compare retaining the temporary value
 with treating a missing singleton modifier as public, and tie the
 comparison to the actual edits.
+
+## Fifty-first review • 2026-12-12
+
+[Two isolated edits](SORTER_VISIBILITY.md#comparing-two-local-edits)
+replayed the original 34 fixtures. Retaining both temporary attribute
+annotations fixed the prior failures but changed eight public singleton
+methods to private. Also defaulting singleton attributes without inline
+modifiers to public kept all 52 public and 28 private methods. The method
+types, defining owners and alias targets matched in both variants.
+
+Lean proves a unique compatible policy among the three binary source
+choices when input and output marker sequences are arbitrary. Ruby
+matches complete sources to the permitted edits. The generated file
+replays 60 attribute observations, and verification rejects mismatched
+proof bytes. The proof trusts the mapping from source to policy.
+
+A preliminary replay on the bundled signatures changed 67 successful
+outputs at the byte level. A public modifier can be redundant. Check
+whether it can safely be omitted in each output context next.

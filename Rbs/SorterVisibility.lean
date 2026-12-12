@@ -77,4 +77,63 @@ theorem method_control (v : Access) (target : α) (aliases : List α) :
     observe (effective (methodMarkers v) none) target aliases = observe v target aliases := by
   cases v <;> rfl
 
+/-- Three independent edits restricted to attribute processing. -/
+structure Edit where
+  singletonDefault : Bool
+  keepSingleton : Bool
+  keepInstance : Bool
+  deriving DecidableEq
+
+def retain : Edit := ⟨false, true, true⟩
+def corrected : Edit := ⟨true, true, true⟩
+
+def annotate (edit : Edit) (singleton : Bool) (markers : List Access)
+    (declared : Option Access) : Access :=
+  declared.getD (if edit.singletonDefault && singleton then pub else scan pub markers)
+
+def store (edit : Edit) (singleton : Bool) (value : Access) : Option Access :=
+  if (if singleton then edit.keepSingleton else edit.keepInstance) then some value else none
+
+def result (edit : Edit) (singleton : Bool) (markers : List Access)
+    (declared : Option Access) (emitted : List Access) : Access :=
+  contract singleton emitted (store edit singleton (annotate edit singleton markers declared))
+
+def Compatible (edit : Edit) : Prop :=
+  ∀ singleton markers declared emitted,
+    result edit singleton markers declared emitted = contract singleton markers declared
+
+/-- Retaining both temporary values is insufficient precisely on
+unmodified singleton attributes after a private marker. -/
+theorem retain_iff (singleton : Bool) (markers : List Access) (declared : Option Access)
+    (emitted : List Access) :
+    result retain singleton markers declared emitted = contract singleton markers declared ↔
+      ¬ (singleton = true ∧ declared = none ∧ scan pub markers = priv) := by
+  cases singleton <;> cases declared <;>
+    simp [result, annotate, store, retain, contract, effective]
+  cases scan pub markers <;> decide
+
+theorem corrected_compatible : Compatible corrected := by
+  intro singleton markers declared emitted
+  cases singleton <;> rfl
+
+/-- The three switches form a finite family of edits. These witnesses
+force each switch independently of any enumeration of declarations. -/
+theorem compatible_iff (edit : Edit) : Compatible edit ↔ edit = corrected := by
+  constructor
+  · intro ok
+    have instanceCase := ok false [priv] none []
+    have singletonCase := ok true [] (some priv) []
+    have defaultCase := ok true [priv] none []
+    rcases edit with ⟨a, b, c⟩
+    cases a <;> cases b <;> cases c <;>
+      simp_all [result, annotate, store, contract, effective, scan, corrected]
+  · rintro rfl
+    exact corrected_compatible
+
+theorem aliases_preserved (singleton : Bool) (markers : List Access) (declared : Option Access)
+    (emitted : List Access) (target : α) (aliases : List α) :
+    observe (result corrected singleton markers declared emitted) target aliases =
+      observe (contract singleton markers declared) target aliases :=
+  (observe_iff ..).mpr (corrected_compatible singleton markers declared emitted)
+
 end Rbs.SorterVisibility

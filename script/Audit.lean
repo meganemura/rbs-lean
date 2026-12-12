@@ -84,6 +84,8 @@ run_cmd do
                  ``Rbs.KeywordUpdate.replay, ``Rbs.KeywordUpdate.matches_iff, ``Rbs.KeywordUpdate.extremes_iff,
                  ``Rbs.UpdatePair.call_iff, ``Rbs.UpdatePair.compose, ``Rbs.UpdatePair.preserves_iff,
                  ``Rbs.UpdatePair.sameAfter_iff, ``Rbs.UpdatePair.allContinuations_iff,
+                 ``Rbs.SorterVisibility.retain_iff, ``Rbs.SorterVisibility.corrected_compatible,
+                 ``Rbs.SorterVisibility.compatible_iff, ``Rbs.SorterVisibility.aliases_preserved,
                  ``Rbs.SorterVisibility.private_iff, ``Rbs.SorterVisibility.observe_iff,
                  ``Rbs.SorterVisibility.preserved_iff, ``Rbs.SorterVisibility.method_control,
                  ``Rbs.SorterAliases.first_iff, ``Rbs.SorterAliases.fallback_iff,

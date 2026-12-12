@@ -9,29 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The original sorter erased visibility while grouping
-attributes. Of 80 target and alias methods in the fixtures, 24 became
-public and four became private. A standalone marker on a singleton
-attribute exposed an earlier difference between the temporary annotation
-and DefinitionBuilder.
+**What changed.** Keeping both attribute annotations and correcting
+the singleton default preserved the 80 observed access decisions. The
+candidate emits explicit modifiers even when the surrounding markers
+already give the intended visibility. A preliminary corpus comparison
+showed many changed files.
 
-**Next action.** Compare an isolated edit that retains the temporary
-attribute visibility with one that also handles singleton defaults.
-Keep both edits independent of earlier sorter experiments. Link the
-accepted source changes and extracted rules to a Lean replay.
+**Next action.** Compare the corrected rule with an emission policy
+that writes a modifier only when omission would produce the wrong
+visibility. Check the surrounding marker at the actual emission site.
+Measure written differences on the bundled signatures.
 
-**Claim and risk.** An explicit visibility should protect an attribute
-against the surrounding output markers. Blindly retaining every temporary
-annotation could make a public singleton reader private. Scope the
-claim to the checked attribute and method cases.
+**Claim and risk.** An omitted modifier can be safe for one position
+and incorrect at another. A smaller textual change need not preserve
+access. Keep the existing two class alias failures separate from the
+visibility experiment.
 
-**Exit test.** Repeat the same 34 declaration fixtures. Check all 80
-access decisions in both directions, owners, types and alias links.
-Require the original Ruby access decisions to stay the same. Include
-an unrelated edit and a stale proof as controls.
+**Exit test.** State the necessary and sufficient condition to omit
+a modifier under the model. Compare both policies against the 34
+fixtures. On the bundled signatures distinguish identical bytes,
+changed bytes and failing inputs. Check concrete method contracts
+where the environments can be built.
 
-**Then decide.** Review whether the observed scope warrants checking
-more declaration shapes or testing the repair on a larger corpus.
+**Then decide.** Evaluate whether any remaining difference concerns
+visibility, ordering, formatting or another piece of the model.
 
 ## Parallel experiment on mutable tuples
 

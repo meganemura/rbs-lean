@@ -1096,6 +1096,13 @@ of 80 access decisions in the fixtures. The method types stayed the
 same. The experiment follows the temporary visibility, the emitted
 markers and the alias target, then checks actual calls in Ruby.
 
+[Two candidate edits](SORTER_VISIBILITY.md#comparing-two-local-edits)
+show why keeping every temporary visibility is insufficient. Eight
+previously public methods become private. Correcting singleton defaults
+as well preserves the 80 tested access decisions. The
+[Lean replay](test/VisibilityEdit.lean) checks which policy works for
+all input and output marker sequences within the three-edit model.
+
 ## Would every previous consumer still accept the edited call?
 
 Keep the method contract fixed and supply the expression types before
