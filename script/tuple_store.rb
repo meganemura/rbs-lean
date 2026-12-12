@@ -93,13 +93,44 @@ module TupleStore
     [index.value, Reader.domain(expected), sink]
   end
 
+  # The saved local and the array binding must survive to the cleanup
+  # on both paths, including an exception before the last local copy.
+  def cleanup(statements, names)
+    save, block = statements
+    unless statements.size == 2 && save.is_a?(Prism::LocalVariableWriteNode) &&
+           !names.include?(save.name) && save.depth.zero? &&
+           block.is_a?(Prism::BeginNode) && block.begin_keyword_loc && block.statements &&
+           !block.rescue_clause && !block.else_clause && block.ensure_clause
+      raise ArgumentError, "expected a fresh saved local and begin/ensure"
+    end
+    read = save.value
+    unless read.is_a?(Prism::CallNode) && read.name == :[] && !read.block && !read.call_operator_loc &&
+           read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.depth.zero? &&
+           names.include?(read.receiver.name)
+      raise ArgumentError, "expected a saved parameter element"
+    end
+    array = read.receiver.name
+    index = Reader.only(read.arguments&.arguments, "saved index")
+    restore = Reader.only(block.ensure_clause.statements&.body, "restoration")
+    slot, order = assignment(restore, names + [save.name], [])
+    unless index.is_a?(Prism::IntegerNode) && index.value == slot && order == [names.index(array), names.length]
+      raise ArgumentError, "expected the saved value restored to its original slot"
+    end
+    body = block.statements.body
+    if body.any? { _1.is_a?(Prism::LocalVariableWriteNode) && [save.name, array].include?(_1.name) }
+      raise ArgumentError, "cleanup binding reassigned"
+    end
+    [body.dup, names.index(array), slot]
+  end
+
   # Inspect the first call, optionally preceded by one store of the same value.
-  def from_caller(selector, ruby, signature, observe: false, guarded: false)
+  def from_caller(selector, ruby, signature, observe: false, guarded: false, restore: false)
     owner, kind, name = MethodContract.selector(selector)
     raise ArgumentError, "expected an instance method" unless kind == :instance
     consumer = observe == :consumer
     body, names = definition(ruby, owner, name, consumer:)
     statements = body.body.body.dup
+    statements, saved_position, slot = cleanup(statements, names) if restore
     copies = []
     # Resolve each read at its own point. A later rebinding cannot change
     # which array the preceding assignment mutated.
@@ -124,6 +155,9 @@ module TupleStore
     fn = Reader.method_type(MethodContract.owner(signature, owner), name)
     raise ArgumentError, "caller parameter count differs from RBS" unless fn.required_positionals.size == names.size
     tuple, rhs = order.map { fn.required_positionals.fetch(_1).type }
+    if restore && (order.first != saved_position || slot >= Tuples.encode(tuple).size)
+      raise ArgumentError, "expected an in-bounds restoration on the forwarded array"
+    end
     if prior_order && prior_order != order
       raise ArgumentError, "prior store and call must use the same array and value"
     end
@@ -131,6 +165,7 @@ module TupleStore
       read, expected, sink = observation(statements.drop(1), names, copies, order, fn.required_positionals, signature, consumer:)
     end
     result = check("#{owner}##{call.name}", ruby, signature, tuple, forwarded: rhs, prior: prior_index, read:, expected:, sink:, guarded:)
+    result[:restore] = slot if restore
     result.merge(caller: selector, positions: order, line: call.location.start_line, tuple: tuple.to_s, value: rhs.to_s)
   end
 

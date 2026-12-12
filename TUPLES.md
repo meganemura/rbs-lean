@@ -383,3 +383,35 @@ The adapter checks one precise guard spelling and rejects other forms.
 The Ruby comparison exercises 1,152 pairs including unreachable
 exception paths. The replay loads only its own RBS fixture to avoid
 combining different versions of Basket and Text.
+
+## Observing restoration during unwinding
+
+```sh
+bundle exec ruby script/tuple_edit.rb --ensure 'Basket#publish' test/tuple/ensure.rb test/tuple/late_ensure.rb test/tuple/guard.rbs
+```
+
+The caller saves one in-bounds element in a fresh local and wraps the
+guarded call and consumer in an explicit begin/ensure. The only cleanup
+writes the saved element back to the same slot. The adapter checks the
+forwarded array's origin, both indices and the saved local, and rejects
+reassignment of either binding, rescue clauses and other cleanup code.
+
+`Tuple.unwind_iff` checks the guarded execution together with equality
+of the cleanup indices. It includes the pending delivery or exception,
+the writes and array at entry to ensure, the restoration event and the
+array afterwards. `restored_slot` proves that the original element is
+restored on both paths. `restore_contract` proves that restoration
+preserves the caller contract if the original and pending arrays
+satisfy it. A different cleanup slot reports `restore_slot` even if
+the rest of the comparison succeeds.
+
+The example still reports `exception_prefix` on nil. Both versions
+raised ArgumentError and left the array as `["a", nil]`. CRuby recorded
+writes at [1,0] versus [1,0,0]. The final array alone hid the extra
+mutation. On a successful call the consumer saw the temporary value
+before cleanup. Renaming the saved local preserved the observations.
+Eight unsupported variants were rejected.
+
+These claims assume the consumer completes without changing the array
+and cleanup succeeds. The verifier does not model arbitrary rescue or
+ensure code, a consumer exception, or an exception during restoration.

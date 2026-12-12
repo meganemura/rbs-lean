@@ -586,4 +586,46 @@ theorem guardFailure_iff (n : Nat) (nullable : Bool) (a b : Guarded) :
   unfold guardFailure
   grind
 
+/-- Snapshot at entry to ensure, restoration event, and array on exit.
+    The first component retains the pending exception or delivery. -/
+def unwind (g : Guarded) (slot : Nat) (xs : List (Option α)) (value : Option α) :=
+  let pending := guardedRun g xs value
+  let saved := xs[slot]?.getD none
+  (pending, (slot, saved), pending.2.1.set slot saved)
+
+theorem unwind_iff (n : Nat) (nullable : Bool) (a b : Guarded) (i j : Nat) :
+    (guardFailure n nullable a b = none ∧ i = j) ↔
+    ∀ (α : Type) (xs : List (Option α)), xs.length = n → ∀ v, (v = none → nullable = true) →
+      unwind a i xs v = unwind b j xs v := by
+  rw [guardFailure_iff]
+  constructor
+  · rintro ⟨h, rfl⟩ α xs len v hv
+    simp only [unwind, h α xs len v hv]
+  · intro h
+    refine ⟨fun α xs len v hv => congrArg Prod.fst (h α xs len v hv), ?_⟩
+    exact congrArg (fun r => r.2.1.1) (h Nat (List.replicate n none) (by simp) (some 0) (by simp))
+
+private theorem commit_length (xs : List α) (writes : List Nat) (v : α) :
+    (commit xs writes v).length = xs.length := by
+  induction writes generalizing xs with
+  | nil => rfl
+  | cons i rest ih =>
+    change (commit (xs.set i v) rest v).length = _
+    rw [ih, List.length_set]
+
+theorem restored_slot (g : Guarded) (xs : List (Option α)) (v : Option α) (i : Nat)
+    (bound : i < xs.length) : (unwind g i xs v).2.2[i]? = xs[i]? := by
+  have len : (guardedRun g xs v).2.1.length = xs.length := by
+    cases v <;> simp [guardedRun, trace, deliver, commit_length]
+  dsimp only [unwind]
+  rw [List.getElem?_set_self (by rw [len]; exact bound)]
+  simp [bound]
+
+theorem restore_contract {a : Shape} {xs ys : Values} {i : Nat} {d : Domain}
+    (slot : a[i]? = some d) (initial : Accepts a xs) (pending : Accepts a ys) :
+    Accepts a (ys.set i (xs[i]?.getD .nilValue)) := by
+  obtain ⟨x, hx, ok⟩ := read_slot slot initial
+  rw [hx]
+  exact (set_iff pending slot x).mpr ok
+
 end Rbs.Tuple

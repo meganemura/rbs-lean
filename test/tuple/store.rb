@@ -361,3 +361,37 @@ rescue ArgumentError
   next
 end
 puts "Matched early and late nil guards, narrowed domains and five unsupported forms."
+
+# Unwinding masks the difference in the final array, but the receiver
+# observes the pending state at the start of the restoration.
+protected_body = File.read(File.join(__dir__, "ensure.rb"))
+delayed = File.read(File.join(__dir__, "late_ensure.rb"))
+unwind = ->(a, b, rbs = sig) { TupleEdit.compare("Basket#publish", a, b, rbs, restore: true) }
+abort unless unwind.call(protected_body, delayed)[:status] == "exception_prefix"
+abort unless unwind.call(protected_body, delayed, non_nil)[:status] == "preserved"
+renamed = protected_body.gsub("saved", "backup")
+abort unless unwind.call(protected_body, renamed)[:status] == "preserved"
+other_slot = protected_body.sub("saved = items[0]", "saved = items[1]").sub("items[0] = saved", "items[1] = saved")
+abort unless unwind.call(protected_body, other_slot)[:status] == "restore_slot"
+abort unless run_guard(protected_body, nil) == [["a", nil], [1, 0], ArgumentError]
+abort unless run_guard(delayed, nil) == [["a", nil], [1, 0, 0], ArgumentError]
+[protected_body, delayed, renamed].each do |code|
+  abort unless run_guard(code, "c") == [["a", "c"], [1, 0, [:accept, "c"], 0], :ok]
+end
+abort unless run_guard(other_slot, "c") == [["c", "b"], [1, 0, [:accept, "c"], 1], :ok]
+[
+  protected_body.sub("items[0] = saved", "items[1] = saved"),
+  protected_body.sub("items[0] = saved", "items[0] = value"),
+  protected_body.sub("items[0] = saved", "items[0] = saved; items.clear"),
+  protected_body.sub("items[1] = value", "saved = value; items[1] = value"),
+  protected_body.sub("items[1] = value", "items = value; items[1] = value"),
+  protected_body.sub("    ensure", "    rescue ArgumentError\n      nil\n    ensure"),
+  protected_body.gsub("saved", "value"),
+  protected_body.sub("saved = items[0]", "saved = items[2]").sub("items[0] = saved", "items[2] = saved")
+].each do |bad_cleanup|
+  unwind.call(protected_body, bad_cleanup)
+  abort "unexpected cleanup: #{bad_cleanup}"
+rescue ArgumentError
+  next
+end
+puts "Matched restored slots, pending exceptions and delivered arguments. Rejected eight unsupported cleanups."

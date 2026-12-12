@@ -60,8 +60,11 @@ An optional trace now distinguishes both duplicate and reordered
 stores despite matching final states. Moving a nil guard changed
 the writes completed before ArgumentError while preserving normal
 execution. The checker now compares those paths when nil is reachable.
-Next check the boundary where a caller uses ensure to restore a slot.
-A final state alone can hide the mutation observed during unwinding.
+A caller restoring a slot in ensure produced identical final arrays
+despite different write histories. We now check the pending state and
+restoration event as well. Next handle a consumer that raises before
+cleanup. A delivery is only an input to the consumer, and presently
+the model assumes it returns normally without changing the array.
 
 ## Route to a usable checker
 
