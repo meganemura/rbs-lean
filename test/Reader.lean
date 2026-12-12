@@ -31,3 +31,15 @@ example : Rbs.failures nullable.field text.field = [.nilValue] := by rfl
 example : ¬ Rbs.Accepts nullable.field .missing := by decide
 example : Accepts nullable .nilValue ∧ ¬ Accepts text .nilValue := by
   exact ⟨rfl, by intro h; contradiction⟩
+
+-- Static agreement leaves open which return was actually observed.
+example : checkSpec status generated text = true := by rfl
+example : rejections status generated text (.scalar (.string "draft")) = [] := by rfl
+example : rejections status generated text .nilValue = [.facts, .generated, .parameter] := by rfl
+example : rejections status generated text (.scalar (.string "other")) = [.facts, .generated] := by rfl
+
+-- A passing observation cannot imply static compatibility.
+example : rejections nullable nullable text (.scalar (.string "note")) = [] := by rfl
+example : rejections nullable nullable text .nilValue = [.parameter] := by rfl
+example : ∃ f g p v, rejections f g p v = [] ∧ checkSpec f g p = false :=
+  ⟨nullable, nullable, text, .scalar (.string "note"), rfl, rfl⟩

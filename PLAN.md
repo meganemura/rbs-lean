@@ -9,31 +9,30 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Recovered facts and generated signatures agreed for
-19 of 39 shop attributes in the supported fragment. The Lean proof
-justifies checking their values against an actual method parameter.
-A Rails enum reader nevertheless returned nil for a persisted,
-reloaded non-null column containing an out-of-enum value.
+**What changed.** The observation checker proves which of the three
+contracts reject each supplied value. All three reject nil returned
+by an enum reader, despite static agreement. A different nullable
+reader illustrates why a passing sample cannot establish compatibility.
 
-**Next action.** Check explicit observations against all three existing
-domains. Keep each result separate from the static verdict. Record the
-observed value, its identifier and its input digest. Leave the declared
-domains unchanged when the observed value contradicts them.
+**Next action.** Derive a lower bound on a contract covering the
+saved read domain and a finite set of observations. Check whether it
+can fit the existing parameter. Keep all input contracts untouched.
 
-**Claim and risk.** Prove the observation verdict for any modeled
-return, including nil. If the static comparison succeeds and the facts
-admit the observation, so do the generated reader and the consumer.
-A missing observation can be confused with nil, or a handful of valid
-samples can be misreported as evidence of universal coverage.
+**Claim and risk.** A single observation outside the parameter rules
+out every unguarded contract that both covers that observation and
+fits the parameter. A minimal domain covering the available evidence
+does not bound future returns. Some observed values may never reach
+a particular call.
 
-**Exit test.** Show an accepted enum value and the observed nil for the
-same compatible status signature. Also check nullable note, a wrong
-literal, integers, wrong selectors, duplicate IDs, missing values and
-unsupported JSON types. Maintain all earlier checks and CLI contracts.
+**Exit test.** Show that nil rules out every such contract for String.
+Check a nullable parameter, repeated observations and an unseen string
+literal that still fits String. Separate a blocker inherent in the saved
+domain from a blocker supplied by an observation. Keep the earlier
+static and observed verdicts independently reproducible.
 
-**Then decide.** Revisit the reliability of recovered domains using
-observed failures before adding nominal classes or intersections inside
-records. Keep runtime collection outside the proof.
+**Then decide.** If a parameter is the blocker, investigate a precisely
+specified call guard or a changed consumer before expanding the value
+language. Runtime collection and reachability stay outside the proof.
 
 ## Route to a usable checker
 

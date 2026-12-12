@@ -71,6 +71,19 @@ Dir.mktmpdir("reader-split") do |dir|
   abort "signature changed" unless File.binread(files[1]) == File.binread(files[3])
   result = { readers: checks, split: { target:, certificate_replayed: true, same_signature: true } }
   if live
+    observed_path = File.join(dir, "observations.json")
+    evidence = JSON.parse(run(root, "test/observations/Gemfile", "script/observe_reader.rb",
+                              "Order#status", target, *inputs, observed_path, code: 1))
+    abort "different read domains" unless evidence.fetch("static") == checks.first
+    abort "observation digest mismatch" unless evidence.fetch("observations_sha256") == Digest::SHA256.file(observed_path).hexdigest
+    expected_rows = observations.fetch("observations").map do |row|
+      failed = row.fetch("value").nil? ? %w[facts generated parameter] : []
+      row.merge("ok" => failed.empty?, "failed" => failed)
+    end
+    unless evidence.fetch("status") == "observed_rejection" && evidence.fetch("observations") == expected_rows
+      abort "unexpected read evidence"
+    end
+
     # Execute only the trusted shop method, in separate processes for the
     # two versions. Recording the exception matters as much as the value.
     probe = <<~'CODE'
@@ -85,11 +98,11 @@ Dir.mktmpdir("reader-split") do |dir|
       end)
     CODE
     outputs = files.values_at(0, 2).map do |ruby|
-      JSON.parse(run(tydy, "Gemfile", "-e", probe, ruby, File.join(dir, "observations.json")))
+      JSON.parse(run(tydy, "Gemfile", "-e", probe, ruby, observed_path))
     end
     expected = ["paid"] + [{ "error" => "NoMethodError", "method" => "split" }] * 3
     abort "unexpected observed behavior" unless outputs == [expected, expected]
-    result[:live] = observations.merge("before" => outputs.first, "after" => outputs.last)
+    result[:live] = evidence.except("static").merge("before" => outputs.first, "after" => outputs.last)
   end
   puts JSON.pretty_generate(result)
 end

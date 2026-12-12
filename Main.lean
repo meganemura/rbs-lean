@@ -109,11 +109,39 @@ private def judgeScalar (id : String) (source target : Json) : Except String Jso
       | .string s => toJson s
     return Json.mkObj (("witness", value) :: fields)
 
-private def judge (scalar : Bool) (req : Json) (id : String) : Except String Json := do
+private def readDomain (req : Json) (key : String) : Except String Reader.Domain := do
+  let field ← readRecord req key
+  unless field.required do throw s!"expected a required return in {key}"
+  return ⟨field.nullable, field.scalar⟩
+
+private def judgeObservation (req : Json) (id : String) : Except String Json := do
+  if (← req.getObj?).size != 5 then throw "expected id, facts, generated, parameter and value"
+  let f ← readDomain req "facts"
+  let g ← readDomain req "generated"
+  let p ← readDomain req "parameter"
+  let v : Reader.Return ← match ← req.getObjVal? "value" with
+    | .null => pure .nilValue
+    | .str s => pure (.scalar (.string s))
+    | n@(.num _) => pure (.scalar (.integer (← n.getInt?)))
+    | _ => throw "expected an integer, string or nil observation"
+  let rejected := Reader.rejections f g p v
+  let labels := rejected.map fun
+    | .facts => "facts"
+    | .generated => "generated"
+    | .parameter => "parameter"
+  return result id rejected.isEmpty labels none
+
+private inductive Mode where
+  | record
+  | scalar
+  | observe
+
+private def judge (mode : Mode) (req : Json) (id : String) : Except String Json := do
+  if let .observe := mode then return ← judgeObservation req id
   if (← req.getObj?).size != 3 then throw "expected id, source and target"
   let s ← req.getObjVal? "source"
   let t ← req.getObjVal? "target"
-  if scalar then return ← judgeScalar id s t
+  if let .scalar := mode then return ← judgeScalar id s t
   if (← s.getObj?).contains "fields" || (← t.getObj?).contains "fields" then
     return ← judgeMulti id s t
   let source ← readRecord req "source"
@@ -148,7 +176,7 @@ private def duplicateKeys : Parser Bool := do
     | _ => pure ()
   return duplicate
 
-private def runLine (scalar : Bool) (line : String) : Json :=
+private def runLine (mode : Mode) (line : String) : Json :=
   let duplicate := duplicateKeys.run line
   match duplicate, Json.parse line with
   | .error e, _ | _, .error e => errorJson .null e
@@ -157,19 +185,24 @@ private def runLine (scalar : Bool) (line : String) : Json :=
     | .error e => errorJson .null e
     | .ok id =>
       if repeated then errorJson (.str id) "duplicate JSON key" else
-      match judge scalar req id with
+      match judge mode req id with
       | .error e => errorJson (.str id) e
       | .ok result => result
 
 def main (args : List String) : IO UInt32 := do
-  unless args.isEmpty || args == ["--scalar"] do
-    IO.eprintln "Usage: rbs-check [--scalar]"
+  let mode? := match args with
+    | [] => some Mode.record
+    | ["--scalar"] => some Mode.scalar
+    | ["--observe"] => some Mode.observe
+    | _ => none
+  let some mode := mode? | do
+    IO.eprintln "Usage: rbs-check [--scalar | --observe]"
     return 2
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   repeat
     let line ← stdin.getLine
     if line.isEmpty then break
-    stdout.putStrLn (runLine (args == ["--scalar"]) line).compress
+    stdout.putStrLn (runLine mode line).compress
     stdout.flush
   return 0

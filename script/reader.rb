@@ -152,7 +152,8 @@ module Reader
     end
   end
 
-  def check(reader, target, files)
+  # Use one extraction for the static comparison and any observation batch.
+  def prepare(reader, target, files)
     model, name = selector(reader)
     owner, method = selector(target)
     raise ArgumentError, "expected UTF-8" unless files.values.all?(&:valid_encoding?)
@@ -163,7 +164,9 @@ module Reader
     raise ArgumentError, "duplicate RBS owner" unless names.uniq.size == names.size
     type = generated(readers, model, name)
     param = parameter(consumers, owner, method)
-    checks = compare(domain(Scalars.parse(attr.fetch("reads")), attr.fetch("null")), domain(type), domain(param))
+    domains = { facts: domain(Scalars.parse(attr.fetch("reads")), attr.fetch("null")),
+                generated: domain(type), parameter: domain(param) }
+    checks = compare(domains[:facts], domains[:generated], domains[:parameter])
     status = if !checks[:facts_to_reader][:included] || !checks[:reader_to_facts][:included]
                "reader_mismatch"
              elsif !checks[:reader_to_parameter][:included]
@@ -171,9 +174,18 @@ module Reader
              else
                "compatible"
              end
-    { status:, scope: "saved_read_domains_only", reader:, reads: attr.fetch("reads"), nullable: attr.fetch("null"),
-      generated: type.to_s, target:, parameter: param.to_s, checks:,
-      sha256: files.transform_values { |bytes| Digest::SHA256.hexdigest(bytes) } }
+    report = { status:, scope: "saved_read_domains_only", reader:, reads: attr.fetch("reads"), nullable: attr.fetch("null"),
+               generated: type.to_s, target:, parameter: param.to_s, checks:,
+               sha256: files.transform_values { |bytes| Digest::SHA256.hexdigest(bytes) } }
+    [report, domains]
+  end
+
+  def check(reader, target, files)
+    prepare(reader, target, files).first
+  end
+
+  def read_files(paths)
+    %i[facts generated consumer].zip(paths).to_h.transform_values { |path| File.binread(path).force_encoding("UTF-8") }
   end
 end
 
@@ -181,7 +193,7 @@ if $PROGRAM_NAME == __FILE__
   abort "Usage: ruby script/reader.rb Model#reader Class#method facts.json generated.rbs consumer.rbs" unless ARGV.size == 5
   reader, target, *paths = ARGV
   begin
-    files = %i[facts generated consumer].zip(paths).to_h.transform_values { |path| File.binread(path).force_encoding("UTF-8") }
+    files = Reader.read_files(paths)
     result = Reader.check(reader, target, files)
     puts JSON.generate(result)
     exit(result[:status] == "compatible" ? 0 : 1)

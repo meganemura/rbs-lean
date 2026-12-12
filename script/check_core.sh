@@ -13,3 +13,4 @@ ruby test/cli.rb
 ruby test/scalar_cli.rb
 ruby test/union_records.rb
 ruby test/intersections.rb
+ruby test/observations_cli.rb

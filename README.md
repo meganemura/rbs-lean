@@ -438,6 +438,45 @@ For the original six-model shop layout, pass the directory containing
 Each persisted attribute is tested against the same example parameter.
 This measures coverage of the adapter and does not assert any calls exist.
 
+## Test observed reader values
+
+Supply a JSON object with a matching `reader` and a nonempty
+`observations` array. Each entry has a unique nonempty string `id`
+and an explicit `value` of type integer, string or null.
+
+```sh
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/observe_reader.rb Order#status ProductCode#describe \
+  test/reader/facts.json test/reader/order.rbs test/reader/consumer.rbs \
+  test/reader/observations.json
+```
+
+The example exits 1. The static comparison stays `compatible`.
+The value `"paid"` passes all three checks. Each observed nil fails
+`facts`, `generated` and `parameter`. For a nullable note passed to
+the same consumer, nil fails only `parameter`. A batch containing
+only a string note passes even though the static comparison fails.
+
+The result keeps the complete `static` report and adds the
+`observations_sha256` digest and each value's `ok` and `failed`.
+Its outer status and exit code refer only to the supplied observations.
+`observed_acceptance` exits 0, `observed_rejection` exits 1 and
+`unsupported` exits 2. Empty batches, duplicate IDs, missing values
+and unsupported types yield no partial verdict. Names and digests
+identify the supplied data. Collection and provenance remain trusted.
+
+The adapter runs `rbs-check --observe` with one JSON line per observation.
+Each line contains `id`, `value` and three required record fields named
+`facts`, `generated` and `parameter`.
+[Reader.rejection_iff](Rbs/Reader.lean) proves exactly which contracts
+reject the value. `Reader.compatible_observation_iff` proves that after
+a successful static comparison, all three accept the value precisely
+when the saved facts admit it. A finite batch cannot prove that a Rails
+reader always returns a value in its declared domain.
+
+See the [live reader and refactoring experiment](READER_DEMO.md)
+for the Rails reproduction and a separate local refactoring proof.
+
 ---
 
 [Japanese](README.ja.md)

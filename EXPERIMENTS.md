@@ -240,3 +240,27 @@ unchanged order returned nil when SQLite held a non-null value outside
 the enum. The two artifacts agree on a domain that excludes this result.
 Prioritize checking observed values against the unchanged contracts
 before adding further nominal types.
+
+## Fourteenth review • 2026-12-12
+
+Observed returns now have a separate decision. Lean proves exact
+membership of every failed contract for any modeled value. If the
+static comparison succeeds, all three contracts accept the observation
+if and only if the saved facts do. A concrete nullable reader shows
+that one successful sample does not imply static compatibility.
+
+The independent CLI corpus checked 875 observations across 125 triples
+and twelve input errors. The adapter checked five batches and thirteen
+unsupported inputs. Distinct observations with identical nil values
+remained distinct. Missing values and repeated IDs failed closed.
+
+For the status reader, the saved enum, generated RBS and String
+parameter all accepted "paid". All three rejected nil in the new,
+assigned and persisted out-of-enum observations. The static comparison
+remained successful. For note, a string sample passed while the static
+comparison failed. Its possible nil fails only the parameter.
+
+A failing observation raises a more useful question than whether the
+artifacts should be widened. Can any return contract covering that value
+fit the same parameter? A negative answer would point to the condition
+required at the call boundary.

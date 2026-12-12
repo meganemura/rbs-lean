@@ -43,7 +43,9 @@ ruby script/reader_split_demo.rb --live ../railscan ../tydy
 This boots a temporary copy of the Rails fixture with an in-memory
 SQLite database. It collects fresh facts with Railscan::Reflect and
 compares them with the checked-in reader. The test rolls back its
-writes. Both versions of the trusted consumer run on every observation.
+writes. The observation checker compares every read with the facts,
+the generated signature and the actual consumer parameter. All three
+reject each nil. The static verdict stays compatible. Both versions of the trusted consumer run on every observation.
 
 | Observation | Order#status | Before and after the split |
 | --- | --- | --- |
@@ -59,7 +61,13 @@ true and `changed?` is false. `status_before_type_cast` still reports
 "unmapped", while the reader returns nil. A constraint on the stored
 labels or evidence about all writers would help justify this premise.
 
-The two signatures agree even in the presence of this counterexample.
+The generated signature for `update_columns` itself restricts status
+to the known labels and their symbols. The deliberately invalid write
+models data escaping that contract, such as a row from an older enum
+definition. This experiment makes no claim that a well-typed writer can
+introduce an unknown label.
+
+The two read descriptions agree even in the presence of this counterexample.
 The refactoring preserves an existing failure. The Lean guarantees
 apply to decoded domains and to the extracted method with shared
 call semantics. Reflection, data collection, source extraction and

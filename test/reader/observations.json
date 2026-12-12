@@ -1,0 +1,9 @@
+{
+  "reader": "Order#status",
+  "observations": [
+    { "id": "reloaded", "value": "paid" },
+    { "id": "new_nil", "value": null },
+    { "id": "changed", "value": null },
+    { "id": "persisted_outside_enum", "value": null }
+  ]
+}

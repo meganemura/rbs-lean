@@ -95,4 +95,54 @@ theorem rejected_consumer {facts generated consumer : Domain}
   | cons reason rest =>
     exact ⟨reason, rfl, consumer_witness eq (by simp [h])⟩
 
+/-- The three contracts tested independently on a concrete observation. -/
+inductive Contract where
+  | facts
+  | generated
+  | parameter
+
+def Contract.domain (f g p : Domain) : Contract → Domain
+  | .facts => f
+  | .generated => g
+  | .parameter => p
+
+/-- Reuse the membership decision of the single-field model. A nil
+    observation is an actual row, never the absence of an observation. -/
+def rejections (f g p : Domain) (v : Return) : List Contract :=
+  [Contract.facts, .generated, .parameter].filter fun k =>
+    !decide (Rbs.Accepts (Contract.domain f g p k).field v.row)
+
+theorem rejection_iff (f g p : Domain) (v : Return) (k : Contract) :
+    k ∈ rejections f g p v ↔ ¬ Accepts (Contract.domain f g p k) v := by
+  have all : k ∈ [Contract.facts, .generated, .parameter] := by cases k <;> simp
+  simp only [rejections, List.mem_filter, all, true_and, Bool.not_eq_true',
+    decide_eq_false_iff_not, accepts_iff]
+
+theorem rejections_empty_iff (f g p : Domain) (v : Return) :
+    rejections f g p v = [] ↔ ∀ k, Accepts (Contract.domain f g p k) v := by
+  constructor
+  · intro h k
+    have noFailure : k ∉ rejections f g p v := by simp [h]
+    rw [rejection_iff, ← accepts_iff] at noFailure
+    exact (accepts_iff _ _).mp (Decidable.byContradiction noFailure)
+  · intro h
+    cases hs : rejections f g p v with
+    | nil => rfl
+    | cons k ks => exact False.elim ((rejection_iff _ _ _ _ k).mp (by simp [hs]) (h k))
+
+/-- When the contracts pass the static check, a concrete rejection is
+    possible precisely when the value is outside the recovered domain.
+    No assumption here says that Rails stays within this domain. -/
+theorem compatible_observation_iff {f g p : Domain} (compatible : checkSpec f g p = true)
+    (v : Return) : rejections f g p v = [] ↔ Accepts f v := by
+  have spec := (checkSpec_iff _ _ _).mp compatible
+  rw [rejections_empty_iff]
+  constructor
+  · exact fun h => h .facts
+  · intro hv k
+    cases k with
+    | facts => exact hv
+    | generated => exact (spec.1 v).mp hv
+    | parameter => exact spec.2 v hv
+
 end Rbs.Reader
