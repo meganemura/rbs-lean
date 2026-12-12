@@ -164,3 +164,11 @@ receiver call and a use of the result. Use this site next to test how
 to preserve the surrounding expression as well as the indexed
 assignment. Track any observation of the extra locals separately from
 evaluation of the original operands.
+
+An initial CRuby experiment used the installed RBS method and variants
+loaded into subclasses. With two registrations sharing one child, the
+version that saves the Hash and key left both edge maps and the calls
+to `parents` and `children` unchanged. The version that repeats the
+receiver expression produced the same maps but called `parents` an
+extra time. This gives the wider adapter a concrete positive and
+negative target.
