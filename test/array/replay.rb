@@ -21,14 +21,17 @@ guarded = Scores.new
 [[[], 0, []], [[2], 2, [2, 1]], [[2, 3], 2, [2, 1]]].each do |before, result, after|
   abort unless guarded.update_if_nonempty(before) == result && before == after
 end
-begin
-  Scores.new.update(empty)
-  abort "expected an exception after padding"
-rescue (hook ? RBS::Test::Tester::TypeError : NoMethodError) => error
-  if hook
-    raise unless error.message.include?("ArgumentTypeError") && error.message.include?("Scores#update")
-    error = error.cause
+abort unless guarded.clear_and_update([]) == 0
+{ update: empty, clear_and_update: [2] }.each do |method, input|
+  begin
+    guarded.public_send(method, input)
+    abort "expected an exception after padding"
+  rescue (hook ? RBS::Test::Tester::TypeError : NoMethodError) => error
+    if hook
+      raise unless error.message.include?("ArgumentTypeError") && error.message.include?("Scores##{method}")
+      error = error.cause
+    end
+    raise unless error.is_a?(NoMethodError) && error.name == :bit_length && error.receiver.nil? && input == [nil, 1]
   end
-  raise unless error.is_a?(NoMethodError) && error.name == :bit_length && error.receiver.nil? && empty == [nil, 1]
 end
 puts hook ? "RBS::Test detected the mutated argument with NoMethodError as cause." : "CRuby observed nil in Array[Integer]."

@@ -55,6 +55,8 @@ array of exactly the minimum length makes the nil obligation necessary.
 Either way, the written value must still fit the source element type.
 The Lean predicate takes the minimum as input. Extracting and checking
 that fact from arbitrary Ruby control flow remains open.
-The next experiment is to extract this early return and check where its
-fact expires. Use an intervening `xs.clear` as a counterexample before
-supporting additional guard syntax.
+`Scores#clear_and_update` adds `xs.clear` between the guard and the store.
+Its nonempty input `[2]` becomes `[nil, 1]`, and the next read raises
+`NoMethodError`. Steep and Scarp accept both methods. The next
+experiment is to extract the guard and reject reuse of its length fact
+across a call that can mutate the array, including through an alias.
