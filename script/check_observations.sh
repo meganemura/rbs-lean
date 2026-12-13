@@ -124,3 +124,4 @@ ruby -S bundle exec ruby test/method/mismatch_shift.rb
 ruby -S bundle exec ruby test/method/mismatch_gap.rb
 ruby -S bundle exec ruby test/method/callback_body.rb
 ruby -S bundle exec ruby test/method/length_guard.rb
+ruby -S bundle exec ruby test/method/frozen_callback.rb

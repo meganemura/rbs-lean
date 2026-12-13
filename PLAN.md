@@ -12,44 +12,42 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The store `xs[1] = 1` needs length 1.
-`return 0 if xs.length < 1` provides that length, so the
-empty array returns 0 and stays `[]`. Without the guard,
-the empty array becomes `[nil, 1]` and `fetch(0).bit_length`
-raises `NoMethodError`. A starting array `[2]` becomes
-`[2, 1]` and returns 2 in both methods. Scarp reports no
-diagnostics on the file. The checkout `f0960e1` and scarp
-0.1.0 agree.
-[LengthGuard](Rbs/LengthGuard.lean) takes the needed
-length to be the index (`needed`). The guard's minimum of
-1 makes the empty array unreachable at index 1
-(`guard_covers_the_store`, `covered`,
-`guarded_integer_store`). A minimum of 0 leaves it
-reachable (`empty_reaches_the_open_store`, `open_store`,
-`open_integer_store`).
+**What changed.** `Marker#call` freezes the array it
+receives. Run on `["c", "c"]`, the array stays
+`["c", "c"]` and is frozen. With no failure the method
+returns `:returned`. With a supplied `RuntimeError` it
+raises that object. `Basket#publish` then raises
+`FrozenError` and leaves `["c", "c"]`. The cause is nil
+when the body returned, and the same `RuntimeError` when
+the body raised. Scarp reports no diagnostics. `freeze`
+returns `::Array[::String]` and `raise` returns `bot`.
+The checkout `f0960e1` and scarp 0.1.0 agree.
+[FrozenCallback](Rbs/FrozenCallback.lean) keeps that array
+(`frozen_keeps`, `frozen_keeps_the_error`,
+`frozen_cleanup`, `raised_and_frozen`). The array the
+body sees is the one the two writes produced
+(`seen_before_the_body`). A writable array is restored
+(`writable_restores`, `open_array_restores`). Treating
+the frozen observation as a restoration is rejected
+(`frozen_is_not_restored`).
 
-**Shared with tydy.** This is the array store's length.
-It is not a tydy edit, and the constant-location decision
-stays as it is.
+**Shared with tydy.** This record is the freezing
+callback. It is not a tydy edit, and the
+constant-location decision stays as it is.
 
-**Next action.** Observe a callback that freezes the array
-on its own, then use that record as the freeze predicate.
-Reject a cleanup that restores the slot when the observed
-body froze the array. The diagnostic-place chain stays
-closed.
+**Next action.** None in these decisions. The callback
+body, the length guard, and the freezing callback are
+recorded. Resizing below the saved index, and a callback
+different from the one observed, stay outside the proofs.
+The diagnostic-place chain stays closed.
 
-**Claim and risk.** The needed length is the index, for
-one literal store and one literal `length <` guard. The
-proof does not read those facts from the method text. A
-`clear` between the guard and the store still drops the
-minimum, as the earlier adapter records. Method
+**Claim and risk.** The body freezes the array it is
+given and does not write its slots. The proof uses that
+record. It does not infer an arbitrary Ruby body. Method
 redefinition and asynchronous exceptions stay outside.
 
-**Exit test.** Run the freezing callback on the array it
-sees, before `publish` uses it. Record whether the array
-is frozen and what cleanup does. Reject an inventory that
-restores slot 0 when that observation says the array is
-frozen.
+**Exit test.** Done for these decisions. A second run of
+the same freezing body repeats this measurement.
 
 ## Parallel experiment on mutable tuples
 

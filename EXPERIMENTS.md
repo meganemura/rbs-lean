@@ -1866,3 +1866,15 @@ raises `NoMethodError`. `[2]` becomes `[2, 1]` and returns
 [LengthGuard](Rbs/LengthGuard.lean) rejects treating the
 empty array as reachable at index 1 when the guard provides
 length 1.
+
+## A freezing callback is observed first
+
+[The freeze replay](TUPLES.md#a-freezing-callback-is-observed-first)
+runs `Marker#call` on `["c", "c"]` before `Basket#publish`
+uses it. The array stays `["c", "c"]` and is frozen. Publish
+raises `FrozenError` and leaves that array. The cause is
+nil when the body returned, and the supplied `RuntimeError`
+when the body raised. Scarp reports no diagnostics. The
+checkout `f0960e1` and scarp 0.1.0 agree.
+[FrozenCallback](Rbs/FrozenCallback.lean) rejects restoring
+slot 0 when that observation says the array is frozen.

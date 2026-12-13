@@ -485,10 +485,48 @@ at the call. `raised_is_not_returned` rejects using the
 returning exit for the raising body.
 
 The body in this check always writes both slots. The proof
-does not read an arbitrary method, and it does not decide
-whether the body freezes the array. A callback that
-freezes the array still needs its own observation before
-the freeze predicate is used.
+does not read an arbitrary method. A callback that freezes
+the array is a separate observation.
+
+## A freezing callback is observed first
+
+`Marker#call` freezes its array and otherwise leaves the
+elements in place. On `["c", "c"]` the array stays
+`["c", "c"]` and `frozen?` is true. With no failure the
+method returns `:returned`. With a supplied `RuntimeError`
+it raises that object, and the array is still frozen.
+
+`Basket#publish` calls that method after writing `"c"`
+into both slots. Restoration then raises `FrozenError`.
+The array stays `["c", "c"]`. The cause is nil when the
+body returned, and the supplied `RuntimeError` when the
+body raised.
+
+Scarp reports no diagnostics. `freeze` returns
+`::Array[::String]` and `raise` returns `bot`. The
+checkout `f0960e1` and scarp 0.1.0 agree.
+
+[FrozenCallback](Rbs/FrozenCallback.lean) uses that
+record as the freeze predicate. `frozen_keeps` and
+`frozen_keeps_the_error` are the two exits, with the
+array unchanged. `frozen_cleanup` and `raised_and_frozen`
+are those exits after the writes that precede the call.
+`seen_before_the_body` is that array, `["c", "c"]`.
+`writable_restores` is the same array when it is not
+frozen: slot 0 becomes `"a"`. `frozen_is_not_restored`
+rejects treating the frozen observation as that
+restoration.
+
+The body does not write its slots. The proof does not
+read an arbitrary method. Resizing below the saved index
+stays outside.
+
+```sh
+lake build Rbs.FrozenCallback
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" BUNDLE_FROZEN=true
+bundle exec ruby script/frozen_callback.rb /tmp/frozen-callback.lean
+bundle exec ruby test/method/frozen_callback.rb
+```
 
 ```sh
 lake build Rbs.CallbackBody
