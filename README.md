@@ -38,6 +38,7 @@ With Lean and Ruby installed, run `./script/check_core.sh` from the repository r
 
 ## Documentation
 
+- [Research goals](docs/goals.md) and [Lean verification skill](.agents/skills/rbs-lean-verification/SKILL.md)
 - [Record and scalar checker](docs/records/README.md)
 - [Compare Steep, Scarp and RBS::Test](docs/checker-comparison/README.md)
 - [Reader contracts and enum values](docs/reader-contracts/README.md)

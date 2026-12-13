@@ -43,6 +43,7 @@ Lean と Ruby を用意し、リポジトリのルートで `./script/check_core
 
 ## 詳細資料
 
+- [研究開発の目標](docs/goals.md)と[Lean 検証のためのスキル](.agents/skills/rbs-lean-verification/SKILL.md)
 - [レコード型とスカラー型の検査](docs/records/README.ja.md)
 - [Steep・Scarp・RBS::Test との比較](docs/checker-comparison/README.ja.md)
 - [読み取りメソッドの型と enum の値](docs/reader-contracts/README.ja.md)

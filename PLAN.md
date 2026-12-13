@@ -1,5 +1,8 @@
 # Lean adoption plan
 
+See the [research goals](docs/goals.md) for the long-term scope and the
+[repository skill](.agents/skills/rbs-lean-verification/SKILL.md) for the iteration procedure.
+
 ## Goal
 
 Given two RBS types, return either a substitution justified by the model or
