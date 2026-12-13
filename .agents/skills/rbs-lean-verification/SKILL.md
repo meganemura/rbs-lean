@@ -20,11 +20,11 @@ For a focused experiment, reproduce index extraction with an effectful receiver.
 ```sh
 export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" BUNDLE_FROZEN=true
 ruby -S bundle check || ruby -S bundle install
-lake build Rbs.IndexOrder
+lake build Rbs.IndexOrder Rbs.IndexOverload
 ruby -S bundle exec ruby test/method/index_order.rb
 ```
 
-The script checks that the literal receiver keeps the same result and events. The forced extraction reverses two events and changes the result with the same overload. It also asks Lean to reject a deliberately false observation. The complete external gate is `sh script/check_observations.sh`. See [bundle setup and comparisons](../../../docs/checker-comparison/README.md#repeat-the-checker-observations).
+The replay uses the recorded before-and-after Ruby sources. The script checks that the literal receiver keeps the same result and events. The forced extraction reverses two events and changes the result with the same overload. It also asks Lean to reject a deliberately false observation. The complete external gate is `sh script/check_observations.sh`. See [bundle setup and comparisons](../../../docs/checker-comparison/README.md#repeat-the-checker-observations).
 
 ## Run one iteration
 
