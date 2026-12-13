@@ -49,6 +49,7 @@ import Rbs.TypeArgumentInstantiation
 import Rbs.MismatchPlace
 import Rbs.MismatchShift
 import Rbs.MismatchGap
+import Rbs.CallbackBody
 import Rbs.TypeArgumentMismatch
 import Rbs.EditTransport
 import Rbs.ConstantLocation
@@ -112,6 +113,15 @@ run_cmd do
                  ``Rbs.GenericArray.witness_none_iff, ``Rbs.GenericArray.witness_valid,
                  ``Rbs.GenericArray.guardedStore_iff, ``Rbs.GenericArray.guardedStoreSafe_iff,
                  ``Rbs.Tuple.same_cleanup, ``Rbs.Tuple.frozen_exit,
+                 ``Rbs.CallbackBody.callback_sees_both_writes,
+                 ``Rbs.CallbackBody.body_marks_both,
+                 ``Rbs.CallbackBody.raised_marks_both,
+                 ``Rbs.CallbackBody.argument_unused,
+                 ``Rbs.CallbackBody.returning_cleanup,
+                 ``Rbs.CallbackBody.raised_cleanup,
+                 ``Rbs.CallbackBody.nil_skips,
+                 ``Rbs.CallbackBody.same_exit,
+                 ``Rbs.CallbackBody.raised_is_not_returned,
                  ``Rbs.Tuple.same_consumer, ``Rbs.Tuple.bypass_consumer, ``Rbs.Tuple.consumer_raised,
                  ``Rbs.Tuple.unwind_iff, ``Rbs.Tuple.restored_slot, ``Rbs.Tuple.restore_contract,
                  ``Rbs.Tuple.guardFailure_iff, ``Rbs.Tuple.guarded_iff, ``Rbs.Tuple.guarded_store_iff,

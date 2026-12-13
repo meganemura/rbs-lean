@@ -12,34 +12,45 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** A blank line after `def pick` and before
-the call leaves `Ruby::MethodBodyTypeMismatch` on line 6,
-columns 6 to 10. The call moves from line 11 to line 12.
-`String` prints `::String` and `Symbol` prints `::Symbol`
-with and without the gap. CRuby returns `:same` and
-records `[:same]` for each. The checkout `f0960e1` and
-scarp 0.1.0 agree.
-[MismatchGap](Rbs/MismatchGap.lean) keeps the diagnostic
-on line 6 (`diagnostic_stays`) and rejects line 7 while
-the role stays `"same"` (`reading_a_move`, `moved_line`).
-The call moves by one (`call_moves`) and is not the
-diagnostic line (`not_the_call`). A changed role is
-reported first (`role_first`).
+**What changed.** `Marker#call` is the callback, run on
+its own before that record is used inside `Basket#publish`.
+On `["c", "c"]` it leaves `["temporary", "persistent"]`.
+With no failure it returns `:returned`. With the same
+`RuntimeError` it raises that object. `publish` then
+restores slot 0, leaving `["a", "persistent"]`. A nil
+value raises `ArgumentError` and does not call the
+method. The argument string does not change the array.
+Scarp reports no diagnostics. The two `[]=` calls return
+`::String`, and `raise` returns `bot`. The checkout
+`f0960e1` and scarp 0.1.0 agree.
+[CallbackBody](Rbs/CallbackBody.lean) builds the consumer
+from that record (`returning_cleanup`, `raised_cleanup`,
+`nil_skips`, `argument_unused`). The writes before the
+call are what the body sees (`callback_sees_both_writes`).
+Treating the raising exit as the returning exit is
+rejected (`raised_is_not_returned`).
 
-**Shared with tydy.** A blank line below the method moves
-the call and leaves the mismatch on `def pick`. The role
-value `:same` does not move the diagnostic onto line 7.
+**Shared with tydy.** This record is the callback method.
+It is not a tydy edit, and the constant-location decision
+stays as it is.
 
-**Next action.** None in this chain. The tuple callback
-and the array length guard stay in their own sections.
+**Next action.** Infer the minimum length needed at a
+specific store and check whether a preceding length guard
+provides it. A universal counterexample using an empty
+array can be unreachable in a particular method. The
+diagnostic-place chain stays closed.
 
-**Claim and risk.** The lines are the ones measured for
-this file. The proof does not read them from the bytes.
-Method redefinition and asynchronous exceptions stay
-outside.
+**Claim and risk.** The body always writes both slots and
+ignores its argument. The proof uses that record. It does
+not infer an arbitrary Ruby body, and it does not decide
+whether the body freezes the array. Method redefinition
+and asynchronous exceptions stay outside.
 
-**Exit test.** Done for this chain. A further blank line
-in the same place repeats this measurement.
+**Exit test.** Replay one indexed store. Record the
+minimum length that store needs and the minimum a
+preceding length guard provides. Reject an inventory that
+treats an empty array as reachable at that store when the
+guard provides the needed length.
 
 ## Parallel experiment on mutable tuples
 

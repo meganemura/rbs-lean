@@ -459,3 +459,40 @@ whether a callback freezes the array. The proof covers either answer
 when callback behavior and the freeze predicate are shared. It does
 not cover different callbacks, resizing below the saved index or other
 failures during restoration.
+
+## The callback is its own method
+
+`Marker#call` is extracted from the publish body. It is run
+on `["c", "c"]` before `Basket#publish` calls it. Both the
+returning run and the run that raises a supplied
+`RuntimeError` leave `["temporary", "persistent"]`. The
+argument string is not read. `publish` with `"c"` restores
+slot 0 and leaves `["a", "persistent"]`, and the raised
+object is the one supplied to `Marker`. A nil value raises
+`ArgumentError` without calling `Marker`, and the array is
+`["a", nil]`.
+
+Scarp reports no diagnostics on the method. Both `[]=`
+calls return `::String`, and `raise` returns `bot`. The
+checkout `f0960e1` and scarp 0.1.0 agree.
+
+[CallbackBody](Rbs/CallbackBody.lean) turns that record
+into the consumer. `returning_cleanup` and
+`raised_cleanup` are the two exits after restoration.
+`nil_skips` is the guard failure. `argument_unused` is the
+ignored element. `callback_sees_both_writes` is the array
+at the call. `raised_is_not_returned` rejects using the
+returning exit for the raising body.
+
+The body in this check always writes both slots. The proof
+does not read an arbitrary method, and it does not decide
+whether the body freezes the array. A callback that
+freezes the array still needs its own observation before
+the freeze predicate is used.
+
+```sh
+lake build Rbs.CallbackBody
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" BUNDLE_FROZEN=true
+bundle exec ruby script/callback_body.rb /tmp/callback-body.lean
+bundle exec ruby test/method/callback_body.rb
+```

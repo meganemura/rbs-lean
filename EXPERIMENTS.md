@@ -1841,3 +1841,15 @@ without the gap. CRuby returns `:same` and records
 0.1.0 agree.
 [MismatchGap](Rbs/MismatchGap.lean) rejects giving the
 diagnostic line 7 while the role value stays `"same"`.
+
+## The callback is its own method
+
+[The callback replay](TUPLES.md#the-callback-is-its-own-method)
+runs `Marker#call` on `["c", "c"]` before `Basket#publish`
+uses it. The returning run and the raising run both leave
+`["temporary", "persistent"]`. `publish` restores slot 0
+to `["a", "persistent"]`. A nil value does not call the
+method. Scarp reports no diagnostics. The checkout
+`f0960e1` and scarp 0.1.0 agree.
+[CallbackBody](Rbs/CallbackBody.lean) rejects treating the
+raising exit as the returning exit.
