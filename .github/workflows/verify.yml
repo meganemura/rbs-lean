@@ -1,11 +1,24 @@
 name: Verify
+# The checks read no Markdown and nothing under docs/.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
 
 permissions:
   contents: read
+
+# Agents push to main many times an hour. A newer push checks every change of
+# an older one, so the older run stops.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
