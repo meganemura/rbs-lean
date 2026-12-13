@@ -1853,3 +1853,16 @@ method. Scarp reports no diagnostics. The checkout
 `f0960e1` and scarp 0.1.0 agree.
 [CallbackBody](Rbs/CallbackBody.lean) rejects treating the
 raising exit as the returning exit.
+
+## The store's length and the guard's length
+
+[The length replay](ARRAYS.md#the-stores-length-and-the-guards-length)
+runs `xs[1] = 1` with and without `return 0 if xs.length < 1`.
+The guarded empty array stays `[]` and returns 0. The
+unguarded empty array becomes `[nil, 1]` and `bit_length`
+raises `NoMethodError`. `[2]` becomes `[2, 1]` and returns
+2 either way. Scarp reports no diagnostics. The checkout
+`f0960e1` and scarp 0.1.0 agree.
+[LengthGuard](Rbs/LengthGuard.lean) rejects treating the
+empty array as reachable at index 1 when the guard provides
+length 1.

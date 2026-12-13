@@ -12,45 +12,44 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** `Marker#call` is the callback, run on
-its own before that record is used inside `Basket#publish`.
-On `["c", "c"]` it leaves `["temporary", "persistent"]`.
-With no failure it returns `:returned`. With the same
-`RuntimeError` it raises that object. `publish` then
-restores slot 0, leaving `["a", "persistent"]`. A nil
-value raises `ArgumentError` and does not call the
-method. The argument string does not change the array.
-Scarp reports no diagnostics. The two `[]=` calls return
-`::String`, and `raise` returns `bot`. The checkout
-`f0960e1` and scarp 0.1.0 agree.
-[CallbackBody](Rbs/CallbackBody.lean) builds the consumer
-from that record (`returning_cleanup`, `raised_cleanup`,
-`nil_skips`, `argument_unused`). The writes before the
-call are what the body sees (`callback_sees_both_writes`).
-Treating the raising exit as the returning exit is
-rejected (`raised_is_not_returned`).
+**What changed.** The store `xs[1] = 1` needs length 1.
+`return 0 if xs.length < 1` provides that length, so the
+empty array returns 0 and stays `[]`. Without the guard,
+the empty array becomes `[nil, 1]` and `fetch(0).bit_length`
+raises `NoMethodError`. A starting array `[2]` becomes
+`[2, 1]` and returns 2 in both methods. Scarp reports no
+diagnostics on the file. The checkout `f0960e1` and scarp
+0.1.0 agree.
+[LengthGuard](Rbs/LengthGuard.lean) takes the needed
+length to be the index (`needed`). The guard's minimum of
+1 makes the empty array unreachable at index 1
+(`guard_covers_the_store`, `covered`,
+`guarded_integer_store`). A minimum of 0 leaves it
+reachable (`empty_reaches_the_open_store`, `open_store`,
+`open_integer_store`).
 
-**Shared with tydy.** This record is the callback method.
+**Shared with tydy.** This is the array store's length.
 It is not a tydy edit, and the constant-location decision
 stays as it is.
 
-**Next action.** Infer the minimum length needed at a
-specific store and check whether a preceding length guard
-provides it. A universal counterexample using an empty
-array can be unreachable in a particular method. The
-diagnostic-place chain stays closed.
+**Next action.** Observe a callback that freezes the array
+on its own, then use that record as the freeze predicate.
+Reject a cleanup that restores the slot when the observed
+body froze the array. The diagnostic-place chain stays
+closed.
 
-**Claim and risk.** The body always writes both slots and
-ignores its argument. The proof uses that record. It does
-not infer an arbitrary Ruby body, and it does not decide
-whether the body freezes the array. Method redefinition
-and asynchronous exceptions stay outside.
+**Claim and risk.** The needed length is the index, for
+one literal store and one literal `length <` guard. The
+proof does not read those facts from the method text. A
+`clear` between the guard and the store still drops the
+minimum, as the earlier adapter records. Method
+redefinition and asynchronous exceptions stay outside.
 
-**Exit test.** Replay one indexed store. Record the
-minimum length that store needs and the minimum a
-preceding length guard provides. Reject an inventory that
-treats an empty array as reachable at that store when the
-guard provides the needed length.
+**Exit test.** Run the freezing callback on the array it
+sees, before `publish` uses it. Record whether the array
+is frozen and what cleanup does. Reject an inventory that
+restores slot 0 when that observation says the array is
+frozen.
 
 ## Parallel experiment on mutable tuples
 

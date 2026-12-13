@@ -463,3 +463,36 @@ bundle exec ruby test/method/array_alias.rb
 ```
 
 Use `--lean` on the report command to inspect the kernel replay.
+
+## The store's length and the guard's length
+
+`xs[1] = 1` needs a length of 1. Below that, the write pads
+a nil. `Scores#update` has no guard, so the empty array
+becomes `[nil, 1]` and `fetch(0).bit_length` raises
+`NoMethodError`. `Scores#update_if_nonempty` returns 0 when
+`xs.length < 1`, and the empty array stays `[]`. Both
+methods turn `[2]` into `[2, 1]` and return 2.
+
+Scarp reports no diagnostics for the file. The checkout
+`f0960e1` and scarp 0.1.0 agree. The checker accepts the
+method whose empty input pads a nil.
+
+[LengthGuard](Rbs/LengthGuard.lean) sets the needed length
+to the index. `guard_covers_the_store` and `covered` are
+the case where the guard provides at least that length.
+`guarded_integer_store` is `Array[Integer]` at index 1
+with minimum 1. `empty_reaches_the_open_store`,
+`open_store` and `open_integer_store` are the unguarded
+store, where the empty array remains a witness.
+
+The comparison uses the index and the guard minimum as
+given numbers. It does not parse the method. A `clear`
+between the guard and the store still sets the minimum
+back to 0.
+
+```sh
+lake build Rbs.LengthGuard
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" BUNDLE_FROZEN=true
+bundle exec ruby script/length_guard.rb /tmp/length-guard.lean
+bundle exec ruby test/method/length_guard.rb
+```

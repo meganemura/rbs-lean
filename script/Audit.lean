@@ -50,6 +50,7 @@ import Rbs.MismatchPlace
 import Rbs.MismatchShift
 import Rbs.MismatchGap
 import Rbs.CallbackBody
+import Rbs.LengthGuard
 import Rbs.TypeArgumentMismatch
 import Rbs.EditTransport
 import Rbs.ConstantLocation
@@ -122,6 +123,12 @@ run_cmd do
                  ``Rbs.CallbackBody.nil_skips,
                  ``Rbs.CallbackBody.same_exit,
                  ``Rbs.CallbackBody.raised_is_not_returned,
+                 ``Rbs.LengthGuard.guard_covers_the_store,
+                 ``Rbs.LengthGuard.empty_reaches_the_open_store,
+                 ``Rbs.LengthGuard.covered,
+                 ``Rbs.LengthGuard.open_store,
+                 ``Rbs.LengthGuard.guarded_integer_store,
+                 ``Rbs.LengthGuard.open_integer_store,
                  ``Rbs.Tuple.same_consumer, ``Rbs.Tuple.bypass_consumer, ``Rbs.Tuple.consumer_raised,
                  ``Rbs.Tuple.unwind_iff, ``Rbs.Tuple.restored_slot, ``Rbs.Tuple.restore_contract,
                  ``Rbs.Tuple.guardFailure_iff, ``Rbs.Tuple.guarded_iff, ``Rbs.Tuple.guarded_store_iff,
