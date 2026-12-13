@@ -1776,6 +1776,48 @@ bundle exec ruby test/method/index_exception.rb
 
 Use `--lean` on the probe to print the replay.
 
+### A nil receiver must skip an extracted argument
+
+[The safe-navigation replay](script/safe_skip.rb) uses Tydy's
+extract-local on `item&.fetch(...)`. Tydy refuses `key()`, which
+records `:key` and returns `:tea`, and writes `saved = :tea`
+before `item&.fetch(saved)`.
+
+With a nil receiver the original returns nil and records `[]`.
+Forcing the refused extraction still returns nil and records
+`[:key]`. With `{ tea: "cup" }` both versions return `"cup"` and
+record `[:key]`. The symbol returns `"cup"` or nil and records
+`[]` before and after the write.
+
+Scarp's `check --format=json --calls`, from the checkout
+`f0960e1` and from scarp 0.1.0, reports no diagnostics. Each
+`fetch` is typed as `::Hash#fetch` with result `(::String | nil)`.
+The argument type is `::Symbol` for `key()` and for the saved
+symbol, and `::Hash::_Key` for the literal `:tea`. The only
+`Hash#fetch` clause with one key and no block is
+`(::Hash::_Key key) -> V` at line 1180 of the core Scarp loaded.
+[SafeSkip](Rbs/SafeSkip.lean) proves that this symbol argument
+is quiet on nil (`symbol_is_quiet`) and that hoisting it
+preserves the result and trace for every receiver and trace
+(`symbol_preserves`, from `eager_iff`). A nil receiver skips
+`key` (`absent_skips`). The hoist runs it (`forced_absent`,
+`absent_events_differ`, `effect_not_quiet`). A present receiver
+preserves the effectful argument (`present_effect_preserves`).
+The replay rejects a forced observation that keeps nil and
+drops `:key`.
+
+The purity premise is shown for this symbol helper, not derived
+from `safe_symbol_argument?`. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.SafeSkip
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/safe_skip.rb
+bundle exec ruby test/method/safe_skip.rb
+```
+
+Use `--lean` on the probe to print the replay.
 
 ## Direct constant declaration locations
 

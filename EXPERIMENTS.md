@@ -1611,3 +1611,19 @@ premise, proves early-exception skipping and trace divergence
 for any initial trace, and rejects a forced replay that keeps
 the final exception while dropping the preceding `:offset`
 event.
+
+## An argument skipped by safe navigation
+
+[The safe-navigation replay](TYPE_BOUNDS.md#a-nil-receiver-must-skip-an-extracted-argument)
+verified a Tydy refusal of `key()` in `item&.fetch(key())` and
+an accepted extraction of `:tea`. Forcing the refused edit
+keeps a nil result when the receiver is nil and records
+`[:key]`. A present hash returns `"cup"` with `[:key]` either
+way. The symbol returns the same value and no events before and
+after the write. Scarp, from the checkout `f0960e1` and from
+scarp 0.1.0, types each `fetch` as `::Hash#fetch` with result
+`(::String | nil)` and no diagnostics. The clause is
+`(::Hash::_Key key) -> V` at line 1180.
+[SafeSkip](Rbs/SafeSkip.lean) proves the symbol hoist preserves
+every trace, proves a nil receiver skips `key`, and rejects a
+replay that keeps nil while dropping `:key`.

@@ -12,63 +12,53 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy `769f555` refused to extract `offset()`
-from `receiver()[offset()]` when the preceding receiver raises
-`RuntimeError`, and wrote the extraction on the literal String
-control `"tea"[offset()]`. Forcing the refused edit keeps a
-clean Scarp check. Scarp types each indexing call as
-`::String#[]` with argument `::Range[::Integer]` and result
-`(::String | nil)`, the range clause
-`(::range[::int?] range) -> ::String?` at line 1417 of the core
-signature it loaded. The final exception stays `RuntimeError`
-(`"missing receiver"`), while `offset()` runs first and the
-CRuby trace changes from `[:receiver]` to
-`[:offset, :receiver]`. [IndexException](Rbs/IndexException.lean)
-proves in general that a pure, non-failing predecessor preserves
-outcome, exception and trace (`pure_predecessor_preserves`),
-that a failing predecessor skips the operand in the original
-expression (`failing_predecessor_skips_operand`), and that a
-different operand error changes the raised exception
-(`failing_predecessor_changes_error`). On the concrete Tray
-projection, Lean proves trace preservation for the literal
-control and same-exception trace divergence for the failing
-receiver for every initial trace, and rejects a forced replay
-that retains `RuntimeError` while dropping `:offset`.
+**What changed.** Tydy refuses to extract `key()` from
+`item&.fetch(key())` and writes `saved = :tea` before
+`item&.fetch(saved)`. Forcing the refused edit on a nil
+receiver still returns nil, and CRuby records `[:key]` instead
+of `[]`. A present hash returns `"cup"` with `[:key]` on both
+sides. The symbol returns `"cup"` or nil with no events, before
+and after the write. Scarp types every `fetch` as
+`::Hash#fetch` with result `(::String | nil)` and no
+diagnostics. That call is the single-key clause
+`(::Hash::_Key key) -> V` at line 1180 of the core it loaded.
+[SafeSkip](Rbs/SafeSkip.lean) proves a pure argument is quiet
+on nil (`symbol_is_quiet`) and that hoisting it preserves the
+result and trace (`symbol_preserves`, from `eager_iff`). A nil
+receiver skips an effectful argument (`absent_skips`) and the
+hoist runs it (`forced_absent`, `absent_events_differ`). The
+same effectful argument is preserved when the receiver is
+present (`present_effect_preserves`). The replay rejects a
+forced observation that keeps nil and drops `:key`.
 
-**Shared with tydy.** Matching the final exception class and
-message is insufficient to validate an extraction. Keep ordered
-observable effects separate from both static overload facts and
-the final exception. Establishing `pure_predecessor_preserves`
-requires showing that every expression preceding the extracted
-operand is pure and cannot raise before the operand runs.
+**Shared with tydy.** A symbol argument may move ahead of `&.`
+because it does not run code. An effectful argument must stay
+inside the guard. Matching a nil result is not enough: the
+argument's events on that path are separate evidence. Scarp's
+selected method stayed `::Hash#fetch`. The printed argument
+type of the symbol literal is `::Hash::_Key` and becomes
+`::Symbol` once the symbol is a local.
 
-**Next action.** Test conditional skipping under safe navigation
-(`&.`), followed by short-circuit operators (`&&` / `||`),
-repeated block evaluation, and `next`. For `&.`: compare a
-refused effectful argument against a pure literal or symbol
-argument that Tydy allows to move ahead of the nil check, and
-mechanically check the AST-to-purity premise that separates
-them.
+**Next action.** Replay an extraction across `&&` and `||`.
+Compare a refused effectful operand with a pure operand Tydy
+allows to move, on both the short-circuit path and the path
+that evaluates it. Then repeated block evaluation, then `next`.
 
-**Claim and risk.** The Lean proof establishes general
-preservation only under the explicit premise that the
-predecessor always succeeds without altering state
-(`∀ state, pre state = (.ok value, state)`), and the concrete
-replay projects the fixed `receiver` and `offset` helpers of
-the Tray fixture. The link from Ruby AST syntax (such as Tydy's
-`inert_tree?` check) to purity and non-raising behavior, as well
-as the absence of method redefinition or asynchronous
-exceptions, remains outside the proof. Next, mechanically check
-the syntactic guard conditions that justify moving an operand
-past a conditional boundary such as `&.`.
+**Claim and risk.** `symbol_preserves` uses the premise that
+the argument returns one value and the same state, which
+`symbol_is_quiet` shows for this symbol helper. It does not
+derive that premise from `safe_symbol_argument?` or
+`inert_tree?`. Method redefinition and asynchronous exceptions
+stay outside the proof. The concrete helpers are the Tray
+`key` and the symbol `:tea`.
 
-**Exit test.** Replay a safe-navigation extraction with both
-`nil` and non-`nil` receivers, comparing actual Tydy refusal on
-an effectful argument and acceptance on a pure symbol argument,
-plus a forced counterexample. Record Scarp and CRuby
-results and event traces, prove conditional skipping and
-pure-argument preservation in Lean, and reject a fabricated
-replay that omits an argument side effect executed on `nil`.
+**Exit test.** Replay a `&&` or `||` extraction with an
+effectful operand Tydy refuses and a pure operand it writes.
+Record Scarp and CRuby on both the short-circuit value and the
+value that evaluates the operand. Prove that a false left side
+of `&&` skips the right, that hoisting the right runs it, and
+that a pure right side is preserved. Reject a replay that keeps
+the short-circuit result and drops the hoisted side effect.
 
 ## Parallel experiment on mutable tuples
 

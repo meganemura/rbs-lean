@@ -26,6 +26,7 @@ import Rbs.IndexOverload
 import Rbs.IndexExtraction
 import Rbs.IndexOrder
 import Rbs.IndexException
+import Rbs.SafeSkip
 import Rbs.TypeArguments
 import Rbs.TypeArgumentSpan
 import Rbs.TypeArgumentOwner
@@ -157,6 +158,10 @@ run_cmd do
                  ``Rbs.IndexException.failing_differs,
                  ``Rbs.IndexException.failing_original,
                  ``Rbs.IndexException.failing_extracted,
+                 ``Rbs.SafeSkip.symbol_is_quiet, ``Rbs.SafeSkip.symbol_preserves,
+                 ``Rbs.SafeSkip.absent_skips, ``Rbs.SafeSkip.forced_absent,
+                 ``Rbs.SafeSkip.absent_events_differ, ``Rbs.SafeSkip.present_effect_preserves,
+                 ``Rbs.SafeSkip.effect_not_quiet, ``Rbs.SafeSkip.effect_not_preserved,
                  ``Rbs.TypeArguments.all_iff, ``Rbs.TypeArguments.read_prefix, ``Rbs.TypeArguments.arity_iff,
                  ``Rbs.TypeArgumentSpan.project_bounds, ``Rbs.TypeArgumentSpan.project_eq,
                  ``Rbs.TypeArgumentOwner.owns_iff, ``Rbs.TypeArgumentOwner.descendant_hidden,
