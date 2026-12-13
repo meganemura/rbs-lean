@@ -57,6 +57,7 @@ import Rbs.TypeArgumentMismatch
 import Rbs.EditTransport
 import Rbs.ConstantLocation
 import Rbs.SiblingLine
+import Rbs.MixinSuper
 import Rbs.MapSpecialization
 import Rbs.SourcePosition
 import Rbs.LineEndings
@@ -328,6 +329,13 @@ run_cmd do
                  ``Rbs.SiblingLine.same_line,
                  ``Rbs.SiblingLine.move_delta,
                  ``Rbs.SiblingLine.inline_delta,
+                 ``Rbs.MixinSuper.rename_preserves_chain,
+                 ``Rbs.MixinSuper.later_include_precedes,
+                 ``Rbs.MixinSuper.later_prepend_precedes,
+                 ``Rbs.MixinSuper.no_superclass_method,
+                 ``Rbs.MixinSuper.omitted_mixin_breaks_super,
+                 ``Rbs.MixinSuper.two_include_value,
+                 ``Rbs.MixinSuper.two_prepend_value,
                  ``Rbs.MapSpecialization.contract_iff, ``Rbs.MapSpecialization.same_result,
                  ``Rbs.MapSpecialization.different_block_argument,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
