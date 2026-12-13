@@ -1889,3 +1889,7 @@ on the receiver selects `:mixin` for both.
 [ConstantLocation](Rbs/ConstantLocation.lean) rejects
 using one owner order for both lookups
 (`ancestor_prepend_diverges`, `receiver_include_agrees`).
+On that prepend layout, `extract-local` writes nothing and
+the blocker names both owners. `include` on the receiver
+keeps the plain refusal. Scarp checkout `f0960e1` checked
+the calls.

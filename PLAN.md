@@ -25,14 +25,20 @@ ancestor the two orders agree
 (`no_ancestor_prepends_orders_agree`).
 
 **Shared with tydy.** The same split is `ConstantOrder`
-there. The extractor still refuses a mixin. The
+there. The prepend refusal names both owners. Include on
+the receiver keeps the plain refusal. The
 inheritance-chain decision stays as it is.
 
-**Next action.** The extractor still refuses a mixin.
-Name both owners in that refusal on the prepend layout:
-`const_get` selects `Mixin` and `const_source_location`
-selects `Parent`. An include on an ancestor, a reopening,
-and `autoload` stay outside this measurement.
+**What the extractor does.** On that prepend layout,
+`extract-local` writes nothing. The blocker names both
+owners: `const_get selects Mixin, const_source_location
+selects Parent`. `include Mixin` on the receiver keeps
+the plain refusal. Scarp checkout `f0960e1` checked the
+calls.
+
+**Next action.** Decide whether receiver-only `include`
+should be allowed, where the two lookups agree on
+`Mixin`, or keep that layout refused.
 
 **Claim and risk.** The orders are the ones written in
 `constGetOrder` and `sourceLocationOrder`. The proof does
@@ -41,8 +47,9 @@ include on the ancestor, a reopening, or `autoload`.
 Method redefinition and asynchronous exceptions stay
 outside.
 
-**Exit test.** A CLI run on the prepend layout writes
-nothing, and the refusal names those two owners.
+**Exit test.** A CLI run and CRuby replay on receiver-only
+`include` either writes with a Lean certificate or records
+the refusal boundary.
 
 ## Parallel experiment on mutable tuples
 
