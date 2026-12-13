@@ -28,6 +28,7 @@ import Rbs.IndexOrder
 import Rbs.IndexException
 import Rbs.SafeSkip
 import Rbs.ShortCircuit
+import Rbs.BlockRepeat
 import Rbs.TypeArguments
 import Rbs.TypeArgumentSpan
 import Rbs.TypeArgumentOwner
@@ -168,6 +169,10 @@ run_cmd do
                  ``Rbs.ShortCircuit.or_true_skips, ``Rbs.ShortCircuit.or_true_hoisted,
                  ``Rbs.ShortCircuit.or_true_differs, ``Rbs.ShortCircuit.or_false_effect,
                  ``Rbs.ShortCircuit.pure_preserves, ``Rbs.ShortCircuit.effect_not_preserved,
+                 ``Rbs.BlockRepeat.repeated_length, ``Rbs.BlockRepeat.one_agrees,
+                 ``Rbs.BlockRepeat.two_values, ``Rbs.BlockRepeat.two_events,
+                 ``Rbs.BlockRepeat.two_differs, ``Rbs.BlockRepeat.pure_preserves,
+                 ``Rbs.BlockRepeat.drop_one_fails,
                  ``Rbs.TypeArguments.all_iff, ``Rbs.TypeArguments.read_prefix, ``Rbs.TypeArguments.arity_iff,
                  ``Rbs.TypeArgumentSpan.project_bounds, ``Rbs.TypeArgumentSpan.project_eq,
                  ``Rbs.TypeArgumentOwner.owns_iff, ``Rbs.TypeArgumentOwner.descendant_hidden,

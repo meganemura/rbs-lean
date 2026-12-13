@@ -1867,6 +1867,54 @@ bundle exec ruby test/method/short_circuit.rb
 
 Use `--lean` on the probe to print the replay.
 
+### A block that runs once per element
+
+[The block replay](script/block_repeat.rb) compares `key()`
+inside `items.map` with `key()` once before the block.
+Tydy `inline-local` refuses the outside assignment, because
+the read is in the block and the value runs code. It writes
+`item.fetch(:tea)` when `saved = :tea` is read once in the
+next statement. `extract-local` of `key()` on its own line
+inside the block writes the assignment there, so the call
+still runs once per element.
+
+One element returns `["cup"]` and records `[:key]` for both
+forms. Two elements return `["cup", "cup"]`. The inside form
+records `[:key, :key]` and the outside form records `[:key]`.
+A symbol inside the block and a symbol computed once before
+it record no events for one element or two. The single
+`item.fetch(:tea)` returns `"cup"` and records nothing,
+before and after the inline.
+
+Scarp's `check --format=json --calls` reports no diagnostics.
+`map` is typed as `::Array#map` with result `::Array[::String]`.
+That is the block clause
+`[T] () { (E item) -> T } -> ::Array[T]` at line 1288.
+Each `fetch` is `::Hash#fetch` returning `::String`, the
+single-key clause `(::Hash::_Key key) -> V` at line 1180.
+[BlockRepeat](Rbs/BlockRepeat.lean) proves the repeated trace
+has one event per element (`repeated_length`, `two_events`).
+One element agrees with computing `key()` once (`one_agrees`).
+Two elements keep the same values (`two_values`) and not the
+same events (`two_differs`). A pure value has an empty trace
+for every count (`pure_preserves`). The replay rejects two
+cups that keep only one `:key` (`drop_one_fails`).
+
+`repeated_length` counts events the body itself appends. It
+does not derive that count from Prism or from how many times
+a method yields. The pure trace is this symbol helper.
+Method redefinition and asynchronous exceptions are outside
+the proof.
+
+```sh
+lake build Rbs.BlockRepeat
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/block_repeat.rb
+bundle exec ruby test/method/block_repeat.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

@@ -1642,3 +1642,19 @@ line 1180, with no diagnostics.
 [ShortCircuit](Rbs/ShortCircuit.lean) proves the skip, the
 effectful hoist, and preservation of a pure right operand, and
 rejects a replay that keeps false and drops `:key`.
+
+## A block that runs once per element
+
+[The block replay](TYPE_BOUNDS.md#a-block-that-runs-once-per-element)
+verified that Tydy refuses to inline `key()` into `map` and
+writes `item.fetch(:tea)` when the symbol is read once outside
+a block. One element records `[:key]` for both the inside and
+the outside form and returns `["cup"]`. Two elements return
+`["cup", "cup"]`, with `[:key, :key]` inside the block and
+`[:key]` outside it. A symbol records no events for either
+count. Scarp types `map` as `::Array#map` at the block clause
+on line 1288 and each `fetch` as `::Hash#fetch` at line 1180,
+with no diagnostics.
+[BlockRepeat](Rbs/BlockRepeat.lean) proves one event per run,
+agreement at one element, disagreement at two, preservation of
+a pure value, and rejects two cups that keep only one `:key`.

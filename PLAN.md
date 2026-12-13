@@ -12,55 +12,55 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy refuses to extract `key()` or `:tea`
-from the right operand of `flag && item.fetch(...)` and of
-`flag || item.fetch(...)`. It writes `saved = :tea` before
-`item.fetch(saved)` when that fetch is not under either
-operator. Forcing the effectful hoist keeps the short-circuit
-result and records `[:key]`: false `&&` returns false, and
-true `||` returns true. The path that evaluates the operand
-returns `"cup"` with `[:key]` either way. Forcing the pure
-hoist keeps both results and records no events.
-[ShortCircuit](Rbs/ShortCircuit.lean) proves a false left side
-of `&&` skips the right (`and_false_skips`) and that hoisting
-an effectful right runs it (`and_false_hoisted`,
-`and_false_differs`). A true left side of `||` does the same
-(`or_true_skips`, `or_true_hoisted`, `or_true_differs`). The
-evaluating path preserves the effect (`and_true_effect`,
-`or_false_effect`). A pure right operand is preserved for both
-operators and both flags (`pure_preserves`). Scarp types every
-`fetch` as `::Hash#fetch` returning `::String`, the single-key
-clause `(::Hash::_Key key) -> V` at line 1180, with no
-diagnostics. The replay rejects a false `&&` that keeps false
-and drops `:key`.
+**What changed.** Tydy `inline-local` refuses to move `key()`
+into `items.map`, because the read is inside the block and the
+value runs code. It writes `item.fetch(:tea)` when `saved = :tea`
+is read once in the next statement, which cannot repeat.
+One element records `[:key]` whether `key()` is inside the
+block or before it, and both return `["cup"]`. Two elements
+return `["cup", "cup"]` either way, but the inside form records
+`[:key, :key]` and the outside form records `[:key]`. A symbol
+records no events for one element or two.
+[BlockRepeat](Rbs/BlockRepeat.lean) proves the repeated trace
+has one event per run (`repeated_length`, `two_events`), that
+one run agrees with computing `key()` once (`one_agrees`), and
+that two runs do not (`two_differs`) even though the values
+agree (`two_values`). A pure value computed once has an empty
+trace for every count (`pure_preserves`). Scarp types `map` as
+`::Array#map`, the block clause
+`[T] () { (E item) -> T } -> ::Array[T]` at line 1288, and
+each `fetch` as `::Hash#fetch` returning `::String`, the
+single-key clause at line 1180, with no diagnostics. The
+replay rejects two cups that keep only one `:key`.
 
-**Shared with tydy.** A pure symbol under `&&` or `||` is
-refused even though hoisting it preserves the result and the
-trace. The same symbol is written when the fetch always runs.
-Matching the short-circuit result is not enough: the right
-operand's events on that path are separate evidence. The
-printed argument type of `:tea` is `::Hash::_Key` and becomes
-`::Symbol` once the symbol is a local.
+**Shared with tydy.** An effectful read inside a block must
+stay computed once if that is what the source does. Inlining
+it would repeat the effect. A pure symbol may be copied into
+the block, and it may also be inlined when the read is not in
+a block. Matching the array of cups is not enough: the number
+of `:key` events is separate evidence. `extract-local` of
+`key()` on its own line inside the block writes the assignment
+there, so the effect still repeats.
 
-**Next action.** Replay an extraction around a block that can
-run more than once. Compare an effectful body Tydy refuses to
-move with a pure operand it writes when the read cannot repeat.
-Then `next`.
+**Next action.** Replay an iteration that uses `next` to skip
+the rest of a block. Compare an effectful expression after
+`next`, which must not run on that iteration, with a pure
+expression Tydy can move when `next` cannot skip it.
 
-**Claim and risk.** `pure_preserves` is the concrete symbol
-helper, which appends nothing. It is not derived from the
-syntax of a symbol or from `inert_tree?`. The model treats the
-left flag as an already computed boolean, so it does not
-include a side effect of the left operand. Method redefinition
-and asynchronous exceptions stay outside the proof.
+**Claim and risk.** `repeated_length` counts events produced
+by the body itself. It does not derive that count from a
+Prism block or from how many times a method yields. The pure
+trace is this symbol helper, not a proof about every inert
+syntax. Method redefinition and asynchronous exceptions stay
+outside the proof. An empty receiver is not in the replay.
 
-**Exit test.** Replay a block extraction with an effectful
-body Tydy refuses and a pure operand it writes. Record Scarp
-and CRuby for one run and for two runs of the block. Prove
-that repeating the block repeats an effectful body and does
-not repeat a pure value that was computed once. Reject a
-replay that keeps both results and drops one of the repeated
-events.
+**Exit test.** Replay a block with `next` before an effectful
+call and before a pure expression. Record Scarp and CRuby for
+an iteration that hits `next` and one that does not. Prove the
+skipped iteration does not run the trailing effect, and that a
+pure trailing expression does not add an event when it does
+run. Reject a replay that keeps the result and adds the
+skipped event.
 
 ## Parallel experiment on mutable tuples
 
