@@ -12,6 +12,7 @@ import Rbs.ConstructedReader
 import Rbs.KeywordUpdate
 import Rbs.UpdatePair
 import Rbs.TypeArgumentPairs
+import Rbs.TypeArgumentInventory
 import Lean.Data.Json
 import Std.Data.TreeSet.Basic
 
@@ -741,25 +742,31 @@ private def judgeKeywordReaders (id : String) (req : Json) : Except String Json 
   return Json.mkObj [("id", toJson id), ("ok", toJson ok), ("sources", toJson sources),
     ("failed", toJson (if ok then [] else ["routing"]))]
 
--- Each side reports every inventoried call. Null is an observed absence
--- of explicit arguments, while an omitted row means the evidence is incomplete.
+-- Each program names the calls it makes. Links say which identity on one
+-- program is the same call as which identity on the other. Null is an
+-- omission belonging to that program. A missing row is incomplete evidence.
 private def judgeTypeArgumentPairs (id : String) (req : Json) : Except String Json := do
-  if (← req.getObj?).size != 4 then throw "expected id, sites, before and after"
-  let sites ← req.getObjValAs? (List String) "sites"
-  if sites.any String.isEmpty then throw "expected nonempty call site names"
-  unless sites.Nodup do throw "duplicate call site in inventory"
-  let readSide (key : String) : Except String TypeArgumentPairs.Entries := do
-    let rows ← req.getObjValAs? (List (String × Option (List String))) key
-    unless sites.Perm (rows.map Prod.fst) do
-      throw s!"{key} must report each inventoried call site exactly once"
-    return rows.filterMap fun (site, observed) => observed.map fun args => (site, args)
-  let before ← readSide "before"
-  let after ← readSide "after"
-  match TypeArgumentPairs.compare before after with
+  if (← req.getObj?).size != 6 then throw "expected id, beforeCalls, afterCalls, links, before and after"
+  let beforeCalls ← req.getObjValAs? (List String) "beforeCalls"
+  let afterCalls ← req.getObjValAs? (List String) "afterCalls"
+  if (beforeCalls ++ afterCalls).any String.isEmpty then throw "expected nonempty call site names"
+  unless beforeCalls.Nodup && afterCalls.Nodup do throw "duplicate call site"
+  let links ← req.getObjValAs? (List (String × String)) "links"
+  let readSide (key : String) (calls : List String) :
+      Except String (List TypeArgumentInventory.Row) := do
+    let rows ← req.getObjValAs? (List TypeArgumentInventory.Row) key
+    unless calls.Perm (rows.map Prod.fst) && (rows.map Prod.fst).Nodup do
+      throw s!"{key} must report each call of its program exactly once"
+    return rows
+  let before ← readSide "before" beforeCalls
+  let after ← readSide "after" afterCalls
+  match TypeArgumentInventory.judge beforeCalls afterCalls links before after with
   | .preserved => return result id true [] none
-  | .ambiguous => throw "ambiguous call site observations"
-  | .different site old new =>
-    let witness := Json.mkObj [("site", toJson site), ("before", toJson old), ("after", toJson new)]
+  | .coverage => return result id false ["coverage"] none
+  | .correspondence => return result id false ["correspondence"] none
+  | .different beforeSite afterSite old new =>
+    let witness := Json.mkObj [("site", toJson beforeSite), ("afterSite", toJson afterSite),
+      ("before", toJson old), ("after", toJson new)]
     return result id false ["type_arguments"] (some witness)
 
 private inductive Mode where

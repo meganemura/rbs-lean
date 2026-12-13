@@ -27,14 +27,19 @@ echo '{"id":"example","source":{"required":false,"nullable":true},"target":{"req
 `rbs-check --type-argument-pairs` に両方の観測結果を渡せます。
 
 ```sh
-echo '{"id":"roundtrip","sites":["use","pick"],"before":[["use",["::Symbol"]],["pick",["::String"]]],"after":[["pick",["::String"]],["use",["::Symbol"]]]}' | .lake/build/bin/rbs-check --type-argument-pairs
+echo '{"id":"roundtrip","beforeCalls":["use","pick"],"afterCalls":["use","pick"],"links":[["use","use"],["pick","pick"]],"before":[["use",["Symbol"]],["pick",["String"]]],"after":[["pick",["String"]],["use",["Symbol"]]]}' | .lake/build/bin/rbs-check --type-argument-pairs
 ```
 
-各版で `sites` に挙げた呼び出しを一度ずつ報告します。
-観測した呼び出しに明示的な型適用がなければ `null` を使い、
-観測行が欠けていれば入力エラーになります。型引数が変わった場合は、
-該当する呼び出しと前後の型引数を返します。呼び出し内の型引数の順序は区別します。
-呼び出しの対応づけと型名の解決は抽出側で行います。
+各プログラムは、自分が行う呼び出しを挙げます。
+`links` は、一方の呼び出しがもう一方のどの呼び出しかを対応づけます。
+各側は自分の呼び出しを一度ずつ報告します。
+明示的な型引数がなければ、そのプログラムの観測として `null` を使います。
+観測行が欠けていれば入力エラーになります。
+プログラムが行う呼び出しを `links` から外すと `coverage` になります。
+対応がそれらの呼び出しでなければ `correspondence` になります。
+型引数が変わると `type_arguments` になり、両方の呼び出しを返します。
+一つの呼び出しの中の型引数の順序は区別します。
+あるプログラムで省かれた型引数は、別のプログラムの証拠にはなりません。
 
 ## 検査を再現する
 

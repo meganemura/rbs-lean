@@ -10,7 +10,8 @@ sides = observations.repeated_permutation(2).flat_map do |args|
   [rows, rows.reverse]
 end
 requests = sides.product(sides).each_with_index.map do |(before, after), i|
-  { id: i.to_s, sites: sites.reverse, before:, after: }
+  { id: i.to_s, beforeCalls: sites, afterCalls: sites, links: sites.map { |site| [site, site] },
+    before:, after: }
 end
 oracle(requests, mode).zip(requests).each do |answer, input|
   before = input.fetch(:before).to_h
@@ -26,14 +27,15 @@ end
 
 base = requests.first.merge(id: "bad")
 invalid = [
-  { sites: [sites.first, sites.first] },
-  { sites: ["", sites.last] },
+  { beforeCalls: [sites.first, sites.first] },
+  { beforeCalls: ["", sites.last] },
   { before: [[sites.first, nil]] },
   { before: [[sites.first, nil], [sites.first, []]] },
   { after: [[sites.first, nil], ["extra", []]] },
   { before: [[sites.first, nil], [sites.last]] },
   { after: [[sites.first, nil], [sites.last, [1]]] },
   { before: [[sites.first, nil], [sites.last, [], "extra"]] },
+  { links: [[sites.first]] },
   { extra: true }
 ]
 missing = JSON.generate(base.reject { |key, _| key == :before })
@@ -41,7 +43,7 @@ duplicate_key = JSON.generate(base).sub(/\{/, '{"before":[],')
 
 bin = File.expand_path("../.lake/build/bin/rbs-check", __dir__)
 input = invalid.map { JSON.generate(base.merge(_1)) } + [missing, duplicate_key]
-input << JSON.generate(id: "empty", sites: [], before: [], after: [])
+input << JSON.generate(id: "empty", beforeCalls: [], afterCalls: [], links: [], before: [], after: [])
 output, status = Open3.capture2(bin, mode, stdin_data: input.join("\n") + "\n")
 rows = output.lines.map { JSON.parse(_1) }
 abort output unless status.success? && rows.size == input.size &&

@@ -1966,6 +1966,56 @@ bundle exec ruby test/method/next_skip.rb
 
 Use `--lean` on the probe to print the replay.
 
+### A call inventory for an extract and an inline
+
+[The inventory replay](script/type_argument_inventory.rb) reads
+the calls in the source Tydy writes for `extract-local` of
+`pick()` and for the `inline-local` that restores it. Each
+program's calls are `use` and `pick`. A `# $` comment on a
+call is that call's explicit type arguments. The comment
+after a finished call belongs to the call that ends
+immediately before it. A comment still inside the arguments
+belongs to the call whose selector shares that line.
+
+The original and the extracted program both record `Symbol`
+on `use` and `String` on `pick`. The inline restores the
+original bytes, so the same pairs come back. A one-line
+`use(pick()) # $ String` records `String` on `use` and no
+explicit arguments on `pick`. CRuby returns `"tea"` and
+records `[:pick, :use]` for all three sources.
+
+Scarp's `check --format=json --calls` reports no diagnostics,
+from the checkout `f0960e1` and from scarp 0.1.0. `pick` is
+`::Tray#pick` returning `::Symbol`. `use` is `::Tray#use`
+with argument `::Symbol` and result `untyped`. That argument
+is the value's type. The explicit application is not in the
+call JSON. The inventory uses the comment's type names.
+[TypeArgumentInventory](Rbs/TypeArgumentInventory.lean) proves
+that preservation is the links being exactly the calls and
+the arguments agreeing (`preserved_iff`). A bijection names
+every call (`bijection_complete`). A call the program makes
+and the pairing omits is coverage (`dropped_call`,
+`dropped_pick`). Writing the omitted `pick` onto the program
+that still has `String` is a difference (`reused_pick`).
+The same links do not cover a program that makes `keep`
+(`other_program`). Naming `use` twice is not a
+correspondence (`crossed_identities`).
+
+The calls in this fixture are the method names, and each name
+occurs once. The proof does not read Prism and does not
+resolve the comment to a type Scarp selected. Two calls of
+one method are outside it. Method redefinition and
+asynchronous exceptions are outside it.
+
+```sh
+lake build Rbs.TypeArgumentInventory rbs-check
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_inventory.rb
+bundle exec ruby test/method/type_argument_inventory.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

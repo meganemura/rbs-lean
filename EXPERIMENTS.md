@@ -1675,3 +1675,18 @@ diagnostics. The checkout `f0960e1` and scarp 0.1.0 agree.
 does not run the trailing effect, proves the hoist adds that
 event, preserves a pure trailing expression, and rejects a
 replay that keeps `[""]` and adds `:key`.
+
+## A call inventory for an extract and an inline
+
+[The inventory replay](TYPE_BOUNDS.md#a-call-inventory-for-an-extract-and-an-inline)
+ran Tydy's extract of `pick()` from inside `use`, then the
+inline that restores the bytes. Both programs make `use` and
+`pick`. The comments stay `Symbol` on `use` and `String` on
+`pick`. A one-line `use(pick()) # $ String` omits `pick`.
+CRuby returns `"tea"` and `[:pick, :use]` for each source.
+Scarp types both calls and does not report the explicit
+application. The checkout `f0960e1` and scarp 0.1.0 agree.
+[TypeArgumentInventory](Rbs/TypeArgumentInventory.lean) proves
+the round trip, rejects a pairing that drops `pick`, rejects
+the other program's omitted `pick` on this program, and
+rejects these links for a program that makes `keep` instead.

@@ -110,3 +110,4 @@ ruby -S bundle exec ruby test/method/safe_skip.rb
 ruby -S bundle exec ruby test/method/short_circuit.rb
 ruby -S bundle exec ruby test/method/block_repeat.rb
 ruby -S bundle exec ruby test/method/next_skip.rb
+ruby -S bundle exec ruby test/method/type_argument_inventory.rb

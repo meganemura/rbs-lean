@@ -12,57 +12,59 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy `extract-local` of `key()` after
-`next` writes `saved = key()` still after `next`, so a
-skipped iteration still does not run it. `inline-local`
-refuses `saved = key()` when `next` sits between the
-assignment and the read. It writes `item.fetch(:tea)` when
-`saved = :tea` is the next statement and `next` cannot skip
-that read. A nil element returns `[""]` and records nothing
-when `key()` is after `next`. The same element records
-`[:key]` when `key()` is before `next`, and the result stays
-`[""]`. A present hash returns `["cup"]` with `[:key]` either
-way. A symbol after `next` returns `[""]` or `["cup"]` and
-records nothing. The single `item.fetch(:tea)` returns
-`"cup"` and records nothing, before and after the inline.
-[NextSkip](Rbs/NextSkip.lean) proves the skipped iteration
-has an empty trace (`skip_quiet`), the completed iteration
-records `:key` (`run_effect`), and the hoist keeps the empty
-result while adding that event (`skip_hoist`,
-`skip_differs`). The completed iteration agrees either way
-(`run_same`). A symbol has an empty trace on both iterations
-(`pure_preserves`). Scarp types `map` as `::Array#map`, the
-block clause `[T] () { (E item) -> T } -> ::Array[T]` at
-line 1288, and each `fetch` as `::Hash#fetch` returning
-`::String`, the single-key clause at line 1180, with no
-diagnostics. `key()` is `::Tray#key` returning `::Symbol`.
-The checkout `f0960e1` and scarp 0.1.0 agree. The replay
-rejects a skipped `[""]` that adds `:key`.
+**What changed.** `rbs-check --type-argument-pairs` now takes
+the calls each program makes and the links between those
+identities. Tydy `extract-local` of `pick()` inside `use`
+writes `saved = pick() # $ String` and leaves the `Symbol`
+comment on `use`. `inline-local` restores the original bytes.
+Both programs make `use` and `pick`. Each explicit comment is
+`Symbol` on `use` and `String` on `pick`. A one-line
+`use(pick()) # $ String` omits `pick` and attaches `String`
+to `use`. CRuby returns `"tea"` and records `[:pick, :use]`
+for all three. Scarp types `pick` as `::Tray#pick` returning
+`::Symbol` and `use` as `::Tray#use` with argument `::Symbol`
+and result `untyped`, with no diagnostics. The checkout
+`f0960e1` and scarp 0.1.0 agree. Scarp's call JSON does not
+carry the explicit type application.
+[TypeArgumentInventory](Rbs/TypeArgumentInventory.lean) proves
+preservation exactly when the links are the calls and the
+arguments agree (`preserved_iff`), that a permutation names
+every call (`bijection_complete`), and that a call missing
+from the pairing is a coverage failure (`dropped_call`).
+The round trip is preserved (`round_preserved`). Dropping
+`pick` is coverage (`dropped_pick`). Putting the other
+program's omitted `pick` on this one is a difference
+(`reused_pick`). Reusing these links for a program that makes
+`keep` is coverage (`other_program`). A link that names `use`
+twice does not correspond (`crossed_identities`).
 
-**Shared with tydy.** An effect after `next` must stay after
-`next`. Moving it before `next` keeps the skip result and
-adds the event. A pure symbol may move when `next` is not
-between the assignment and the read. Matching `[""]` is not
-enough: the skipped event is separate evidence.
+**Shared with tydy.** The extract and the inline each name
+both calls. The inventory has to list the calls of each
+program and say which identity is which. Matching one call's
+arguments is not enough when the other call is still there.
+An omission measured on one program is not the other
+program's observation.
 
-**Next action.** The JSON Lines entry for explicit type
-arguments still needs a shared call-site inventory. Test that
-inventory on tydy's extract and inline round trip. The same
-omissions must not be accepted for two different programs, and
-the two site identities have to correspond. The tuple callback
-and the array length guard stay in their own sections.
+**Next action.** Two calls of `pick` cannot share the method
+name as a site identity. Replay an extract and an inline of
+two same-named calls identified by an argument role. Reject
+an inventory that pairs them by the method name alone, or
+that gives both calls one call's type arguments. The tuple
+callback and the array length guard stay in their own sections.
 
-**Claim and risk.** `skip_quiet` is this iteration's sample,
-not a derivation from a Prism `NextNode`. An `ensure` after
-`next` still runs, and this proof has none. `pure_preserves`
-is this symbol helper, not every inert syntax. Method
-redefinition and asynchronous exceptions stay outside the
-proof.
+**Claim and risk.** `preserved_iff` compares the lists it is
+given. It does not derive the calls from Prism, and it does
+not resolve a comment to the type Scarp selected. In this
+fixture each method name occurs once, so the name is the
+identity. Two calls of one method are outside the proof.
+Method redefinition and asynchronous exceptions stay outside.
 
-**Exit test.** Replay one extract and one inline that name
-call sites. Reject an inventory that pairs those sites while
-dropping a call one side still makes, or that reuses one
-site's omissions for the other program.
+**Exit test.** Replay two `pick` calls distinguished by the
+symbol they receive. Record Scarp and CRuby before and after
+one extract and one inline. Reject a pairing that uses the
+method name as the only identity, and a replay that keeps
+both results while copying one call's type arguments onto
+the other.
 
 ## Parallel experiment on mutable tuples
 
@@ -114,12 +116,11 @@ behavior independently before relying on the shared-callback premise.
    ceases to fit. Keep every minimized counterexample as a regression.
 
 The JSON Lines entry point for explicit type argument comparison
-requires a complete shared call-site inventory. Otherwise a client could
-submit the same omissions for two different programs. The wire replay
-checks reordered rows, changed argument vectors, duplicate identities and
-missing observations. A client still needs independent evidence that its
-inventory covers the relevant calls and that the two site identities
-correspond. Test this next on tydy's extract and inline round trip.
+takes the calls each program makes and the links between those
+identities. A client cannot submit one program's omissions for another,
+or pair some of the calls while dropping one a program still makes.
+The extract and inline round trip is the replay. Two calls that share
+a method name still need an identity other than that name.
 
 ## Working agreement
 

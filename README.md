@@ -23,14 +23,17 @@ Use `rbs-check --type-argument-pairs` when an extractor has matched the
 same Ruby calls before and after an edit.
 
 ```sh
-echo '{"id":"roundtrip","sites":["use","pick"],"before":[["use",["::Symbol"]],["pick",["::String"]]],"after":[["pick",["::String"]],["use",["::Symbol"]]]}' | .lake/build/bin/rbs-check --type-argument-pairs
+echo '{"id":"roundtrip","beforeCalls":["use","pick"],"afterCalls":["use","pick"],"links":[["use","use"],["pick","pick"]],"before":[["use",["Symbol"]],["pick",["String"]]],"after":[["pick",["String"]],["use",["Symbol"]]]}' | .lake/build/bin/rbs-check --type-argument-pairs
 ```
 
-Each version must report every named call once. Supply `null` for an
-observed call without an explicit type application. An omitted call
-produces an input error. A change produces a witness with the site and
-the two argument lists. Argument order within each call matters. The
-extractor supplies the corresponding sites and already-resolved type names.
+Each program names the calls it makes. `links` pairs one program's call
+with the other's. Each side reports every one of its calls once. Supply
+`null` when that program's call has no explicit type arguments. A missing
+row is an input error. Leaving a call out of `links` while that program
+still makes it fails `coverage`. A pairing that is not those calls fails
+`correspondence`. A changed list fails `type_arguments` and names both
+sites. Argument order within a call matters. An omission belongs to the
+program that was measured. It is not evidence for a different program.
 
 ## Run the checks
 
