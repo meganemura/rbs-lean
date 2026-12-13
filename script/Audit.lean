@@ -46,6 +46,7 @@ import Rbs.TypeArgumentComment
 import Rbs.TypeArgumentArgument
 import Rbs.TypeArgumentOccurrence
 import Rbs.TypeArgumentInstantiation
+import Rbs.ReturnExchange
 import Rbs.MismatchPlace
 import Rbs.MismatchShift
 import Rbs.MismatchGap
@@ -280,6 +281,14 @@ run_cmd do
                  ``Rbs.TypeArgumentInstantiation.kept_other_return,
                  ``Rbs.TypeArgumentInstantiation.string_not_symbol,
                  ``Rbs.TypeArgumentInstantiation.symbol_not_string,
+                 ``Rbs.ReturnExchange.colon_injective,
+                 ``Rbs.ReturnExchange.exchange_moves,
+                 ``Rbs.ReturnExchange.follows_string,
+                 ``Rbs.ReturnExchange.follows_symbol,
+                 ``Rbs.ReturnExchange.swapped_print,
+                 ``Rbs.ReturnExchange.extract_keeps,
+                 ``Rbs.ReturnExchange.exchange_keeps_runtime,
+                 ``Rbs.ReturnExchange.exchange_moves_print,
                  ``Rbs.MismatchPlace.placed_on_call,
                  ``Rbs.MismatchPlace.marked_definition,
                  ``Rbs.MismatchPlace.distinct_place,
