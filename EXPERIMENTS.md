@@ -1772,3 +1772,17 @@ and the return on all three, with no diagnostics. CRuby returns
 [TypeArgumentOccurrence](Rbs/TypeArgumentOccurrence.lean) rejects
 an inventory that keeps that role value and changes either
 printed type.
+
+## A return that follows the comment
+
+[The instantiation replay](TYPE_BOUNDS.md#a-return-that-follows-the-comment)
+ran `[T] (Symbol) -> T` with comments `String` and `Symbol`.
+The printed returns are `::String` and `::Symbol`. The
+argument stays `::Symbol`. Both comments report
+`Ruby::MethodBodyTypeMismatch`, because the body has type
+`::Symbol` and the method is declared as `T`. CRuby returns
+`"same"` and `[:same]` for both. The checkout `f0960e1` and
+scarp 0.1.0 agree.
+[TypeArgumentInstantiation](Rbs/TypeArgumentInstantiation.lean)
+rejects keeping one return for the other while the role
+value stays `"same"`.

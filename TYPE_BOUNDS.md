@@ -2272,6 +2272,45 @@ bundle exec ruby test/method/type_argument_occurrence.rb
 
 Use `--lean` on the probe to print the replay.
 
+### A return that follows the comment
+
+[The instantiation replay](script/type_argument_instantiation.rb)
+runs `[T] (Symbol) -> T` with the comments `String` and
+`Symbol`. The body returns the role.
+[TypeArgumentInstantiation](Rbs/TypeArgumentInstantiation.lean)
+models the return as the parameter `T` and the argument as
+`Symbol`. Substituting a comment for `T` makes the return
+that comment (`return_follows_comment`) and leaves the
+argument (`argument_ignores_comment`). Different comments
+have different returns (`comments_split_return`).
+
+Scarp's `check --format=json --calls` reports
+`Ruby::MethodBodyTypeMismatch` for both comments, from the
+checkout `f0960e1` and from scarp 0.1.0. The message says
+the body has type `::Symbol` because the method is declared
+as `T`. The call with `String` returns `::String`. The call
+with `Symbol` returns `::Symbol`. The argument is `::Symbol`
+either way. CRuby returns `"same"` and records `[:same]`
+for both. Keeping one of those returns for the other
+comment, while the role value stays `"same"`, is rejected
+(`kept_other_return`, `string_not_symbol`,
+`symbol_not_string`).
+
+The substitution is this model of the signature, not a
+parser of RBS, and it does not derive the body diagnostic.
+The printed returns and the message are the ones measured
+here. Method redefinition and asynchronous exceptions are
+outside the proof.
+
+```sh
+lake build Rbs.TypeArgumentInstantiation
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_instantiation.rb
+bundle exec ruby test/method/type_argument_instantiation.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct
