@@ -4,12 +4,16 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 railscan=$(CDPATH='' cd -- "${1:-$root/.integration/railscan}" && pwd)
 tydy=$(CDPATH='' cd -- "${2:-$root/.integration/tydy}" && pwd)
+tydy_lean="$tydy/verification/lean"
+if [ ! -f "$tydy_lean/lean-toolchain" ]; then
+  tydy_lean="$tydy/verification/rename"
+fi
 cd "$root"
 export BUNDLE_FROZEN=true
 unset BUNDLE_GEMFILE
-cmp lean-toolchain "$tydy/verification/rename/lean-toolchain"
+cmp lean-toolchain "$tydy_lean/lean-toolchain"
 lake build
-(cd "$tydy/verification/rename" && lake build)
+(cd "$tydy_lean" && lake build)
 BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/enum/check.rb "$railscan"
 BUNDLE_GEMFILE="$root/test/observations/Gemfile" ruby -S bundle exec ruby test/reader/coverage.rb --check "$railscan/test/fixture/shop"
 ruby script/reader_split_demo.rb "$railscan" "$tydy"

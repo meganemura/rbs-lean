@@ -25,9 +25,12 @@ the following with Ruby 3.4 and the Lean toolchains installed.
 lake build
 BUNDLE_GEMFILE=test/observations/Gemfile bundle install
 (cd ../tydy && bundle install)
-(cd ../tydy/verification/rename && lake build)
+(cd ../tydy/verification/lean && lake build)
 ruby script/reader_split_demo.rb ../railscan ../tydy
 ```
+
+For the pinned Tydy snapshot listed above, run the Lean build in
+`../tydy/verification/rename`.
 
 Each child process uses its own bundle. Launch the driver with plain
 Ruby. It compares the saved facts, the generated Order interface and

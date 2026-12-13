@@ -11,6 +11,8 @@ require "tmpdir"
 live = ARGV.delete("--live")
 abort "Usage: ruby script/reader_split_demo.rb [--live] RAILSCAN_CHECKOUT TYDY_CHECKOUT" unless ARGV.size == 2
 railscan, tydy = ARGV.map { |s| File.expand_path(s) }
+tydy_locals = File.join(tydy, "verification/locals")
+tydy_locals = File.join(tydy, "verification/rename") unless File.file?(File.join(tydy_locals, "split_fixture.rb"))
 root = File.expand_path("..", __dir__)
 shop = File.join(railscan, "test/fixture/shop")
 target = "ProductCode#describe"
@@ -25,7 +27,7 @@ end
 Dir.mktmpdir("reader-split") do |dir|
   # Use the real split-local command on a copy of the trusted fixture.
   transform = <<~'CODE'
-    require_relative "verification/rename/split_fixture"
+    require ARGV.shift
     before = File.binread("test/fixtures/shop/lib/product_code.rb")
     rbs = File.binread("test/fixtures/shop/sig/product_code.rbs")
     after, updated = SplitFixture.split(before, rbs, 7)
@@ -33,7 +35,7 @@ Dir.mktmpdir("reader-split") do |dir|
   CODE
   names = %w[before.rb before.rbs after.rb after.rbs]
   files = names.map { |name| File.join(dir, name) }
-  run(tydy, "Gemfile", "-e", transform, *files)
+  run(tydy, "Gemfile", "-e", transform, File.join(tydy_locals, "split_fixture.rb"), *files)
   facts = File.join(shop, ".railscan/facts.json")
   observations = nil
   if live
@@ -56,7 +58,7 @@ Dir.mktmpdir("reader-split") do |dir|
          checks.last.fetch("checks").fetch("reader_to_parameter").fetch("counterexample").nil?
     abort "expected nil counterexample"
   end
-  proof = run(tydy, "Gemfile", "verification/rename/check_split.rb", "--certificate", target, *files)
+  proof = run(tydy, "Gemfile", File.join(tydy_locals, "check_split.rb"), "--certificate", target, *files)
   abort "wrong target" unless proof.lines.first.chomp == "-- #{target}"
   names.zip(files).each do |name, path|
     sha = Digest::SHA256.file(path).hexdigest
