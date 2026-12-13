@@ -1688,3 +1688,39 @@ bundle exec ruby test/method/index_extraction.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+### Receiver evaluation can affect an extracted index
+
+[The order replay](script/index_order.rb) uses concrete
+Tydy `e6d4bb2` evaluations of two extractions. Tydy refuses
+to extract `offset()` in `receiver()[offset()]`, where the
+receiver runs before the selected operand. The original
+file is preserved. With a literal String receiver, Tydy
+writes the extracted local.
+
+The original receiver records an event. The offset helper
+chooses its slice length based on whether that event
+already occurred, then records its own event. The original
+returns `"te"` with the receiver event first. Forcing the
+refused extraction runs offset first, reverses the events
+and returns `"t"`. The literal control returns `"t"` and
+records only offset both before and after extraction.
+
+All four sources select the same core range clause and
+`String?` result. Both checker views give no default
+diagnostics. [IndexOrder](Rbs/IndexOrder.lean) models the
+two helpers and reuses the bounded String slicing projection.
+It proves the exact observed event and value differences
+for the effectful receiver and equality for the literal
+receiver for every initial trace in the model. The replay
+rejects attributing the original events and result to the
+forced candidate.
+
+```sh
+lake build Rbs.IndexOrder Rbs.IndexOverload
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/index_order.rb
+bundle exec ruby test/method/index_order.rb
+```
+
+Use `--lean` on the probe to print the replay.

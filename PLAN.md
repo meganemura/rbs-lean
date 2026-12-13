@@ -9,38 +9,39 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** A real Tydy extraction moved the range
-literal in `"tea"[0...2]` to a local and kept the range
-overload, `String?` result type and observed value. The
-indexing expression's bracket tokens survived both edits
-although its full selector range crossed the replacement.
-A control changes the local to Integer. It keeps the call
-position, diagnostics and result type while selecting a
-different declaration and returning different text.
+**What changed.** Tydy refused to extract an index expression
+when a receiver method runs first. It wrote the extraction
+when the receiver was a String literal. The forced effectful
+rewrite keeps the range overload and checker diagnostics
+but reverses the receiver and offset events and changes the
+returned substring. Lean replays both results and proves
+that the fixture's literal receiver preserves the result
+and ordered events for any initial trace.
 
-**Shared with tydy.** Pair index calls using the unchanged
-bracket tokens and independent syntax and operand evidence.
-Compare the chosen overload and the observed argument.
-A stable receiver, selector and result type leave room
-for a changed argument and observable result.
+**Shared with tydy.** Keep evaluation order as separate
+evidence from overload choice and result type. For an
+extracted argument, observe the preceding receiver and any
+earlier siblings. A side effect on shared state can change
+the argument value without changing its type.
 
-**Next action.** Test extraction of a call used as an index
-when the receiver evaluation can also have an effect.
-Record whether the receiver and argument are evaluated in
-the same order. Include a pure receiver control and a
-receiver whose state is read by the index producer.
+**Next action.** Replay an extraction with a potentially
+failing expression before the selected operand. Test whether
+the earlier failure still prevents the extracted operand
+from running. Keep a literal receiver control and record
+the visited calls when the original and candidate raise.
 
-**Claim and risk.** The current value replay projects
-the observed ASCII string and bounded Integer and half-open
-Range arguments. The byte proof transports each bracket
-through the actual edits. The meaning of arbitrary Ruby
-arguments and receivers stays a separate observation.
+**Claim and risk.** The current model projects the observed
+receiver and offset helpers. The receiver records an event
+and the offset chooses a bounded range from the trace.
+The unary indexing projection sees the same selected
+declaration across all cases, including the forced edit.
 
-**Exit test.** Capture Tydy's actual outcome for an effectful
-index and for a preserving control. Compare the ordered
-receiver and argument observations and outputs in CRuby.
-Reject a replay that pairs bracket tokens while inventing
-the old evaluation order.
+**Exit test.** Compare the exception and ordered effects, as
+well as static call facts, in the original and actual Tydy
+candidate. Include a pure predecessor that permits extraction
+and a failing predecessor that must stay first. Reject a
+replay that retains the final exception but loses a preceding
+observable event.
 
 ## Parallel experiment on mutable tuples
 

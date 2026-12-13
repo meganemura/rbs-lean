@@ -364,6 +364,10 @@ Changing the extracted argument from `0...2` to `0` keeps the
 `String?` result type but selects a different declaration and
 returns `"t"` instead of `"te"`.
 
+[Receiver and index evaluation order](../../TYPE_BOUNDS.md#receiver-evaluation-can-affect-an-extracted-index)
+records the actual Tydy refusal and models the different runtime
+events under a forced extraction despite a shared overload.
+
 ---
 
 [Japanese](README.ja.md)

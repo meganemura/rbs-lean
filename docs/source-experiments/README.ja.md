@@ -323,3 +323,7 @@ Tydyの二つの実出力から、利用側の呼び出しと配列を生成す�
 [添字アクセスの引数の抽出](../../TYPE_BOUNDS.md#string-indexing-overloads-across-a-real-extraction)では、
 実際の Tydy の編集を再生し、未変更の角括弧を通じて同じ呼び出しを対応付けました。
 抽出後の引数を変えると、戻り型が同じまま選ばれる宣言と実行値が変わりました。
+
+[レシーバと添字の評価順](../../TYPE_BOUNDS.md#receiver-evaluation-can-affect-an-extracted-index)では、
+副作用のあるレシーバがある抽出を Tydy が拒否することを確認しました。
+強制的に抽出すると、同じオーバーロードが選ばれても評価順と戻り値が変わります。

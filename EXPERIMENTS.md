@@ -1581,3 +1581,12 @@ when Tydy extracted a literal index expression. Changing the
 assignment to an Integer preserved the result type and
 diagnostics while changing the selected declaration and CRuby
 value.
+
+## Receiver and index evaluation order
+
+[The indexing order replay](TYPE_BOUNDS.md#receiver-evaluation-can-affect-an-extracted-index)
+verified a Tydy refusal on a preceding receiver call and
+accepted extraction on a literal receiver. The forced edit
+preserved the selected String range clause and default
+diagnostics while reversing the CRuby events and shortening
+the substring.

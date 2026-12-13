@@ -104,3 +104,4 @@ ruby -S bundle exec ruby test/method/explicit_context.rb
 ruby -S bundle exec ruby test/method/nested_context.rb
 ruby -S bundle exec ruby test/method/index_overload.rb
 ruby -S bundle exec ruby test/method/index_extraction.rb
+ruby -S bundle exec ruby test/method/index_order.rb
