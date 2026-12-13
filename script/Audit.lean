@@ -44,6 +44,7 @@ import Rbs.TypeArgumentPlace
 import Rbs.TypeArgumentSpelling
 import Rbs.TypeArgumentComment
 import Rbs.TypeArgumentArgument
+import Rbs.TypeArgumentOccurrence
 import Rbs.EditTransport
 import Rbs.ConstantLocation
 import Rbs.MapSpecialization
@@ -233,6 +234,15 @@ run_cmd do
                  ``Rbs.TypeArgumentArgument.comment_stored_as_argument,
                  ``Rbs.TypeArgumentArgument.argument_stored_as_comment,
                  ``Rbs.TypeArgumentArgument.measured_kept,
+                 ``Rbs.TypeArgumentOccurrence.subst_absent,
+                 ``Rbs.TypeArgumentOccurrence.map_subst_absent,
+                 ``Rbs.TypeArgumentOccurrence.arguments_ignore_comment,
+                 ``Rbs.TypeArgumentOccurrence.return_ignores_comment,
+                 ``Rbs.TypeArgumentOccurrence.exchange_keeps_arguments,
+                 ``Rbs.TypeArgumentOccurrence.exchange_keeps_return,
+                 ``Rbs.TypeArgumentOccurrence.changed_argument,
+                 ``Rbs.TypeArgumentOccurrence.changed_return,
+                 ``Rbs.TypeArgumentOccurrence.printed_kept,
                  ``Rbs.EditTransport.transport_preserves_bytes, ``Rbs.EditTransport.transport_rejects_crossing,
                  ``Rbs.ConstantLocation.direct_ignores_unrelated, ``Rbs.ConstantLocation.direct_transport_preserves_location,
                  ``Rbs.MapSpecialization.contract_iff, ``Rbs.MapSpecialization.same_result,

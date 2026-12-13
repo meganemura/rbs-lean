@@ -12,46 +12,51 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Each `pick(:same)` has one argument whose
-type Scarp prints as `::Symbol`. The moved call's comment
-stays `String`. The return stays `::Symbol`. CRuby returns
-`"same"` and records `[:same, :used, :same]` before and after
-`extract-local`. The checkout `f0960e1` and scarp 0.1.0
-agree, with no diagnostics.
-[TypeArgumentArgument](Rbs/TypeArgumentArgument.lean) proves
-the comment is not the argument type
-(`comment_ne_argument`). Storing `String` as that argument
-type is rejected while the role value stays `"same"` and the
-return stays `::Symbol` (`stored_comment_as_argument`,
-`comment_stored_as_argument`). Storing `::Symbol` as the
-comment is rejected the same way
-(`stored_argument_as_comment`,
-`argument_stored_as_comment`). The measured four strings are
-kept (`measured_kept`).
+**What changed.** The signature is
+`[T] (Symbol, ?Symbol?) -> Symbol`. `T` does not occur in
+either argument or the return, so substituting a comment for
+`T` leaves those types unchanged
+(`subst_absent`, `arguments_ignore_comment`,
+`return_ignores_comment`). Exchanging two comments therefore
+leaves them unchanged (`exchange_keeps_arguments`,
+`exchange_keeps_return`). The original comments are `String`
+then `Symbol`. The exchange is `Symbol` then `String`. The
+extract keeps `String` then `Symbol`. On all three, Scarp
+prints one argument `::Symbol` and return `::Symbol`, with
+no diagnostics. CRuby returns `"same"` and records
+`[:same, :used, :same]`. The checkout `f0960e1` and scarp
+0.1.0 agree.
+[TypeArgumentOccurrence](Rbs/TypeArgumentOccurrence.lean)
+rejects an inventory that keeps the role value `"same"` and
+changes the printed argument (`changed_argument`) or the
+printed return (`changed_return`). The measured printed
+types are kept (`printed_kept`).
 
-**Shared with tydy.** The extract does not turn the comment
-into the type of the role argument. The value `:same` is the
-role that was passed, not evidence that the comment and that
-type are the same string.
+**Shared with tydy.** Exchanging the comments, or extracting
+the call, does not change the types Scarp prints for this
+signature. The role value `:same` is not evidence that a
+printed type moved.
 
-**Next action.** This signature is `[T] (Symbol, ?Symbol?) -> Symbol`.
-`T` does not occur in the argument or the return, so changing
-only the comment cannot change the types Scarp prints. Replay
-the extract with the comments exchanged. Reject an inventory
-that changes the printed argument or the printed return while
-the role value stays `:same`. The tuple callback and the
-array length guard stay in their own sections.
+**Next action.** On `[T] (Symbol) -> T` the comment does
+change the printed return: `String` prints `::String` and
+`Symbol` prints `::Symbol`, and both have
+`Ruby::MethodBodyTypeMismatch`. Replay those two comments.
+Reject an inventory that keeps one comment's return type for
+the other while the role value stays `:same`. The tuple
+callback and the array length guard stay in their own
+sections.
 
-**Claim and risk.** The four strings are the ones measured
-for this call. The proof does not parse the comment and does
-not read Scarp's JSON. It does not derive that `T` is absent
-from the argument and the return. Method redefinition and
+**Claim and risk.** `subst_absent` is this three-constructor
+model of the signature, not a parser of RBS. It does not
+derive Scarp's printer. The printed types are the ones
+measured on these three sources. Method redefinition and
 asynchronous exceptions stay outside.
 
-**Exit test.** Replay the original and the comment exchange.
-Record the comment, the argument type, the return type, and
-the role value on each. Reject an inventory that keeps the
-role value and changes either printed type.
+**Exit test.** Replay `[T] (Symbol) -> T` with comments
+`String` and `Symbol`. Record each printed return, the
+diagnostic, and the role value. Reject an inventory that
+keeps one return type for the other comment while the role
+value stays `:same`.
 
 ## Parallel experiment on mutable tuples
 
@@ -111,8 +116,9 @@ a method name are identified by the symbol they receive. Two calls
 that also share that symbol are identified by the selector's place.
 A selector the edit rewrites has to keep its bytes. The comment
 text is not the return type Scarp reports. That argument type
-is the role, not the comment. Whether `T` occurs in either
-printed type is still open.
+is the role, not the comment. On this signature `T` is absent
+from both, so a comment exchange leaves the printed types
+alone. A return that is `T` is the next check.
 
 ## Working agreement
 

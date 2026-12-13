@@ -1758,3 +1758,17 @@ return stays `::Symbol`. CRuby returns `"same"` and
 [TypeArgumentArgument](Rbs/TypeArgumentArgument.lean) rejects
 storing `String` as that argument type while the role value
 stays `"same"` and the return stays `::Symbol`.
+
+## A comment exchange that cannot move the printed types
+
+[The occurrence replay](TYPE_BOUNDS.md#a-comment-exchange-that-cannot-move-the-printed-types)
+compared the original comments, the extract, and the exchanged
+comments on `[T] (Symbol, ?Symbol?) -> Symbol`. `T` is absent
+from the arguments and the return, so either comment leaves
+those types unchanged. Scarp prints `::Symbol` for the argument
+and the return on all three, with no diagnostics. CRuby returns
+`"same"` and `[:same, :used, :same]` on all three. The checkout
+`f0960e1` and scarp 0.1.0 agree.
+[TypeArgumentOccurrence](Rbs/TypeArgumentOccurrence.lean) rejects
+an inventory that keeps that role value and changes either
+printed type.

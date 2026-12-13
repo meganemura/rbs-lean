@@ -2232,6 +2232,46 @@ bundle exec ruby test/method/type_argument_argument.rb
 
 Use `--lean` on the probe to print the replay.
 
+### A comment exchange that cannot move the printed types
+
+[The occurrence replay](script/type_argument_occurrence.rb)
+compares three sources for
+`[T] (Symbol, ?Symbol?) -> Symbol`. The original comments are
+`String` then `Symbol`. The extract keeps that order. The
+exchange is `Symbol` then `String`.
+[TypeArgumentOccurrence](Rbs/TypeArgumentOccurrence.lean)
+models the signature as a parameter `T`, arguments `Symbol`
+and optional `Symbol`, and return `Symbol`. Substituting any
+comment for `T` leaves an argument and the return unchanged
+(`subst_absent`, `arguments_ignore_comment`,
+`return_ignores_comment`). Exchanging two comments therefore
+leaves them unchanged (`exchange_keeps_arguments`,
+`exchange_keeps_return`).
+
+Scarp's `check --format=json --calls` reports no diagnostics,
+from the checkout `f0960e1` and from scarp 0.1.0. Each `pick`
+has one argument `::Symbol` and returns `::Symbol` on all
+three sources. CRuby returns `"same"` and records
+`[:same, :used, :same]` on all three. An inventory that keeps
+that role value and changes the printed argument or the
+printed return is rejected (`changed_argument`,
+`changed_return`). The measured printed types are kept
+(`printed_kept`).
+
+`subst_absent` is this three-constructor model, not a parser
+of RBS, and it does not derive Scarp's printer. The printed
+types are the ones measured here. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.TypeArgumentOccurrence
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_occurrence.rb
+bundle exec ruby test/method/type_argument_occurrence.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct
