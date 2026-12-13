@@ -12,55 +12,57 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy `inline-local` refuses to move `key()`
-into `items.map`, because the read is inside the block and the
-value runs code. It writes `item.fetch(:tea)` when `saved = :tea`
-is read once in the next statement, which cannot repeat.
-One element records `[:key]` whether `key()` is inside the
-block or before it, and both return `["cup"]`. Two elements
-return `["cup", "cup"]` either way, but the inside form records
-`[:key, :key]` and the outside form records `[:key]`. A symbol
-records no events for one element or two.
-[BlockRepeat](Rbs/BlockRepeat.lean) proves the repeated trace
-has one event per run (`repeated_length`, `two_events`), that
-one run agrees with computing `key()` once (`one_agrees`), and
-that two runs do not (`two_differs`) even though the values
-agree (`two_values`). A pure value computed once has an empty
-trace for every count (`pure_preserves`). Scarp types `map` as
-`::Array#map`, the block clause
-`[T] () { (E item) -> T } -> ::Array[T]` at line 1288, and
-each `fetch` as `::Hash#fetch` returning `::String`, the
-single-key clause at line 1180, with no diagnostics. The
-replay rejects two cups that keep only one `:key`.
+**What changed.** Tydy `extract-local` of `key()` after
+`next` writes `saved = key()` still after `next`, so a
+skipped iteration still does not run it. `inline-local`
+refuses `saved = key()` when `next` sits between the
+assignment and the read. It writes `item.fetch(:tea)` when
+`saved = :tea` is the next statement and `next` cannot skip
+that read. A nil element returns `[""]` and records nothing
+when `key()` is after `next`. The same element records
+`[:key]` when `key()` is before `next`, and the result stays
+`[""]`. A present hash returns `["cup"]` with `[:key]` either
+way. A symbol after `next` returns `[""]` or `["cup"]` and
+records nothing. The single `item.fetch(:tea)` returns
+`"cup"` and records nothing, before and after the inline.
+[NextSkip](Rbs/NextSkip.lean) proves the skipped iteration
+has an empty trace (`skip_quiet`), the completed iteration
+records `:key` (`run_effect`), and the hoist keeps the empty
+result while adding that event (`skip_hoist`,
+`skip_differs`). The completed iteration agrees either way
+(`run_same`). A symbol has an empty trace on both iterations
+(`pure_preserves`). Scarp types `map` as `::Array#map`, the
+block clause `[T] () { (E item) -> T } -> ::Array[T]` at
+line 1288, and each `fetch` as `::Hash#fetch` returning
+`::String`, the single-key clause at line 1180, with no
+diagnostics. `key()` is `::Tray#key` returning `::Symbol`.
+The checkout `f0960e1` and scarp 0.1.0 agree. The replay
+rejects a skipped `[""]` that adds `:key`.
 
-**Shared with tydy.** An effectful read inside a block must
-stay computed once if that is what the source does. Inlining
-it would repeat the effect. A pure symbol may be copied into
-the block, and it may also be inlined when the read is not in
-a block. Matching the array of cups is not enough: the number
-of `:key` events is separate evidence. `extract-local` of
-`key()` on its own line inside the block writes the assignment
-there, so the effect still repeats.
+**Shared with tydy.** An effect after `next` must stay after
+`next`. Moving it before `next` keeps the skip result and
+adds the event. A pure symbol may move when `next` is not
+between the assignment and the read. Matching `[""]` is not
+enough: the skipped event is separate evidence.
 
-**Next action.** Replay an iteration that uses `next` to skip
-the rest of a block. Compare an effectful expression after
-`next`, which must not run on that iteration, with a pure
-expression Tydy can move when `next` cannot skip it.
+**Next action.** The JSON Lines entry for explicit type
+arguments still needs a shared call-site inventory. Test that
+inventory on tydy's extract and inline round trip. The same
+omissions must not be accepted for two different programs, and
+the two site identities have to correspond. The tuple callback
+and the array length guard stay in their own sections.
 
-**Claim and risk.** `repeated_length` counts events produced
-by the body itself. It does not derive that count from a
-Prism block or from how many times a method yields. The pure
-trace is this symbol helper, not a proof about every inert
-syntax. Method redefinition and asynchronous exceptions stay
-outside the proof. An empty receiver is not in the replay.
+**Claim and risk.** `skip_quiet` is this iteration's sample,
+not a derivation from a Prism `NextNode`. An `ensure` after
+`next` still runs, and this proof has none. `pure_preserves`
+is this symbol helper, not every inert syntax. Method
+redefinition and asynchronous exceptions stay outside the
+proof.
 
-**Exit test.** Replay a block with `next` before an effectful
-call and before a pure expression. Record Scarp and CRuby for
-an iteration that hits `next` and one that does not. Prove the
-skipped iteration does not run the trailing effect, and that a
-pure trailing expression does not add an event when it does
-run. Reject a replay that keeps the result and adds the
-skipped event.
+**Exit test.** Replay one extract and one inline that name
+call sites. Reject an inventory that pairs those sites while
+dropping a call one side still makes, or that reuses one
+site's omissions for the other program.
 
 ## Parallel experiment on mutable tuples
 

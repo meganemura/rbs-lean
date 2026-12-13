@@ -1658,3 +1658,20 @@ with no diagnostics.
 [BlockRepeat](Rbs/BlockRepeat.lean) proves one event per run,
 agreement at one element, disagreement at two, preservation of
 a pure value, and rejects two cups that keep only one `:key`.
+
+## An iteration that uses next
+
+[The next replay](TYPE_BOUNDS.md#an-iteration-that-uses-next)
+verified that Tydy keeps `key()` after `next` and writes
+`item.fetch(:tea)` when `next` cannot skip the read. A nil
+element returns `[""]` with no events when `key()` is after
+`next`, and `[""]` with `[:key]` when `key()` is before it.
+A present hash returns `["cup"]` with `[:key]` either way.
+A symbol records nothing on the skipped iteration and on the
+completed one. Scarp types `map` as `::Array#map` at line 1288
+and each `fetch` as `::Hash#fetch` at line 1180, with no
+diagnostics. The checkout `f0960e1` and scarp 0.1.0 agree.
+[NextSkip](Rbs/NextSkip.lean) proves the skipped iteration
+does not run the trailing effect, proves the hoist adds that
+event, preserves a pure trailing expression, and rejects a
+replay that keeps `[""]` and adds `:key`.

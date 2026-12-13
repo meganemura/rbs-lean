@@ -1915,6 +1915,57 @@ bundle exec ruby test/method/block_repeat.rb
 
 Use `--lean` on the probe to print the replay.
 
+### An iteration that uses next
+
+[The next replay](script/next_skip.rb) compares `key()` after
+`next` with `key()` before it. Tydy `extract-local` writes
+`saved = key()` still after `next`. `inline-local` refuses
+`saved = key()` when `next` sits between the assignment and
+the read. It writes `item.fetch(:tea)` when `saved = :tea` is
+the next statement, so `next` cannot skip that read.
+
+A nil element returns `[""]`. With `key()` after `next` the
+trace is empty. With `key()` before `next` the trace is
+`[:key]`. A present hash returns `["cup"]` and records
+`[:key]` either way. A symbol after `next` returns `[""]` on
+the skipped iteration and `["cup"]` on the completed one, and
+records nothing. The single `item.fetch(:tea)` returns
+`"cup"` and records nothing, before and after the inline.
+
+Scarp's `check --format=json --calls` reports no diagnostics,
+from the checkout `f0960e1` and from scarp 0.1.0.
+`map` is typed as `::Array#map` with result
+`::Array[::String]`. That is the block clause
+`[T] () { (E item) -> T } -> ::Array[T]` at line 1288.
+Each `fetch` is `::Hash#fetch` returning `::String`, the
+single-key clause `(::Hash::_Key key) -> V` at line 1180.
+A literal `:tea` prints as `::Hash::_Key`. `key()` and a
+saved local print as `::Symbol`. `key` itself is
+`::Tray#key` returning `::Symbol`.
+[NextSkip](Rbs/NextSkip.lean) proves the skipped iteration
+has an empty trace (`skip_quiet`) and the completed one
+records `:key` (`run_effect`). Moving the effect before
+`next` keeps the empty result and adds the event
+(`skip_hoist`, `skip_differs`). The completed iteration
+agrees (`run_same`). A symbol has an empty trace on both
+iterations (`pure_preserves`). The replay rejects a skipped
+`[""]` that adds `:key` (`added_event_fails`).
+
+`skip_quiet` is this iteration's sample. It does not derive
+the skip from a Prism `NextNode`. An `ensure` after `next`
+still runs, and this proof has none. The pure trace is this
+symbol helper. Method redefinition and asynchronous
+exceptions are outside the proof.
+
+```sh
+lake build Rbs.NextSkip
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/next_skip.rb
+bundle exec ruby test/method/next_skip.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct
