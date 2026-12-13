@@ -12,42 +12,37 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** `Marker#call` freezes the array it
-receives. Run on `["c", "c"]`, the array stays
-`["c", "c"]` and is frozen. With no failure the method
-returns `:returned`. With a supplied `RuntimeError` it
-raises that object. `Basket#publish` then raises
-`FrozenError` and leaves `["c", "c"]`. The cause is nil
-when the body returned, and the same `RuntimeError` when
-the body raised. Scarp reports no diagnostics. `freeze`
-returns `::Array[::String]` and `raise` returns `bot`.
-The checkout `f0960e1` and scarp 0.1.0 agree.
-[FrozenCallback](Rbs/FrozenCallback.lean) keeps that array
-(`frozen_keeps`, `frozen_keeps_the_error`,
-`frozen_cleanup`, `raised_and_frozen`). The array the
-body sees is the one the two writes produced
-(`seen_before_the_body`). A writable array is restored
-(`writable_restores`, `open_array_restores`). Treating
-the frozen observation as a restoration is rejected
-(`frozen_is_not_restored`).
+**What changed.** `ChildOfPrependedParent.const_get(:MARKER)`
+returns `:mixin`, and `const_source_location` reports
+`ParentWithPrepend`'s line. `IncludeSelfOverBase` selects
+`Mixin` for both. CRuby 3.4.8.
+[ConstantLocation](Rbs/ConstantLocation.lean) gives
+`const_get` the prepended modules before each superclass
+and `const_source_location` the class before its own
+prepends (`ancestor_prepend_diverges`,
+`receiver_include_agrees`). With no prepend on an
+ancestor the two orders agree
+(`no_ancestor_prepends_orders_agree`).
 
-**Shared with tydy.** This record is the freezing
-callback. It is not a tydy edit, and the
-constant-location decision stays as it is.
+**Shared with tydy.** The same split is `ConstantOrder`
+there. The extractor still refuses a mixin. The
+inheritance-chain decision stays as it is.
 
-**Next action.** None in these decisions. The callback
-body, the length guard, and the freezing callback are
-recorded. Resizing below the saved index, and a callback
-different from the one observed, stay outside the proofs.
-The diagnostic-place chain stays closed.
+**Next action.** The extractor still refuses a mixin.
+Name both owners in that refusal on the prepend layout:
+`const_get` selects `Mixin` and `const_source_location`
+selects `Parent`. An include on an ancestor, a reopening,
+and `autoload` stay outside this measurement.
 
-**Claim and risk.** The body freezes the array it is
-given and does not write its slots. The proof uses that
-record. It does not infer an arbitrary Ruby body. Method
-redefinition and asynchronous exceptions stay outside.
+**Claim and risk.** The orders are the ones written in
+`constGetOrder` and `sourceLocationOrder`. The proof does
+not read `ancestors` from Ruby. It does not cover an
+include on the ancestor, a reopening, or `autoload`.
+Method redefinition and asynchronous exceptions stay
+outside.
 
-**Exit test.** Done for these decisions. A second run of
-the same freezing body repeats this measurement.
+**Exit test.** A CLI run on the prepend layout writes
+nothing, and the refusal names those two owners.
 
 ## Parallel experiment on mutable tuples
 

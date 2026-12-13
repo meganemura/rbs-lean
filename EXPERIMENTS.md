@@ -1878,3 +1878,14 @@ when the body raised. Scarp reports no diagnostics. The
 checkout `f0960e1` and scarp 0.1.0 agree.
 [FrozenCallback](Rbs/FrozenCallback.lean) rejects restoring
 slot 0 when that observation says the array is frozen.
+
+## Two constant lookup orders
+
+[The mixin replay](test/constant_location_mixins.rb) runs
+both layouts on CRuby 3.4.8. Prepend on the ancestor
+makes `const_get` return `:mixin` and
+`const_source_location` report the parent's line. Include
+on the receiver selects `:mixin` for both.
+[ConstantLocation](Rbs/ConstantLocation.lean) rejects
+using one owner order for both lookups
+(`ancestor_prepend_diverges`, `receiver_include_agrees`).
