@@ -1746,3 +1746,15 @@ before and after. The checkout `f0960e1` and scarp 0.1.0 agree.
 [TypeArgumentComment](Rbs/TypeArgumentComment.lean) rejects
 storing `String` as that return type and storing `::Symbol`
 as the comment, while the Ruby result stays `"same"`.
+
+## The argument type is the role
+
+[The argument replay](TYPE_BOUNDS.md#the-argument-type-is-the-role)
+ran the same extract. Each `pick` has one argument typed
+`::Symbol`. The moved call's comment stays `String`, and the
+return stays `::Symbol`. CRuby returns `"same"` and
+`[:same, :used, :same]` before and after. The checkout
+`f0960e1` and scarp 0.1.0 agree.
+[TypeArgumentArgument](Rbs/TypeArgumentArgument.lean) rejects
+storing `String` as that argument type while the role value
+stays `"same"` and the return stays `::Symbol`.

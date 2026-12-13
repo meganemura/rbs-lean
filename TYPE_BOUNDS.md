@@ -2192,6 +2192,46 @@ bundle exec ruby test/method/type_argument_comment.rb
 
 Use `--lean` on the probe to print the replay.
 
+### The argument type is the role
+
+[The argument replay](script/type_argument_argument.rb) reads
+the extract of `pick(:same) # $ String`. The comment list is
+`String` then `Symbol` before and after. Scarp's
+`check --format=json --calls` reports no diagnostics, from
+the checkout `f0960e1` and from scarp 0.1.0. Each `pick` has
+one argument of type `::Symbol` and returns `::Symbol`.
+CRuby returns `"same"` and records `[:same, :used, :same]`
+on both sides. That `"same"` is the role symbol that was
+passed.
+
+The comment `String` is not the argument type `::Symbol`.
+An inventory that keeps the role value `"same"` and the
+return `::Symbol`, and writes `String` as the argument type,
+is not the measurement. Neither is an inventory that writes
+`::Symbol` where the comment says `String`.
+[TypeArgumentArgument](Rbs/TypeArgumentArgument.lean) proves
+the strings differ (`comment_ne_argument`). Storing the
+comment as the argument type is rejected
+(`stored_comment_as_argument`, `comment_stored_as_argument`).
+Storing the argument type as the comment is rejected
+(`stored_argument_as_comment`, `argument_stored_as_comment`).
+The measured four strings are kept (`measured_kept`).
+
+The proof compares the four strings it is given. It does not
+parse the comment and does not read Scarp's JSON. It does
+not derive that the signature's type parameter is absent
+from the argument and the return. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.TypeArgumentArgument
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_argument.rb
+bundle exec ruby test/method/type_argument_argument.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

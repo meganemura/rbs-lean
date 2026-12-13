@@ -115,3 +115,4 @@ ruby -S bundle exec ruby test/method/type_argument_role.rb
 ruby -S bundle exec ruby test/method/type_argument_place.rb
 ruby -S bundle exec ruby test/method/type_argument_spelling.rb
 ruby -S bundle exec ruby test/method/type_argument_comment.rb
+ruby -S bundle exec ruby test/method/type_argument_argument.rb

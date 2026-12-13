@@ -12,46 +12,46 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** The moved `pick(:same)` carries the comment
-`String` before and after `extract-local`. Scarp reports
-both `pick` calls as `::Tray#pick` returning `::Symbol`.
-CRuby returns `"same"` and records `[:same, :used, :same]`
-on both sides. The checkout `f0960e1` and scarp 0.1.0 agree.
-[TypeArgumentComment](Rbs/TypeArgumentComment.lean) proves
-the comment text is not the reported return
-(`comment_ne_reported`). Storing `String` as the return is
-rejected (`stored_comment_as_return`,
-`comment_stored_as_return`). Storing `::Symbol` as the
-comment is rejected (`stored_return_as_comment`,
-`return_stored_as_comment`). The measured triple is kept
-(`measured_kept`). The Ruby result in the rejected
-inventories is still `"same"`.
+**What changed.** Each `pick(:same)` has one argument whose
+type Scarp prints as `::Symbol`. The moved call's comment
+stays `String`. The return stays `::Symbol`. CRuby returns
+`"same"` and records `[:same, :used, :same]` before and after
+`extract-local`. The checkout `f0960e1` and scarp 0.1.0
+agree, with no diagnostics.
+[TypeArgumentArgument](Rbs/TypeArgumentArgument.lean) proves
+the comment is not the argument type
+(`comment_ne_argument`). Storing `String` as that argument
+type is rejected while the role value stays `"same"` and the
+return stays `::Symbol` (`stored_comment_as_argument`,
+`comment_stored_as_argument`). Storing `::Symbol` as the
+comment is rejected the same way
+(`stored_argument_as_comment`,
+`argument_stored_as_comment`). The measured four strings are
+kept (`measured_kept`).
 
 **Shared with tydy.** The extract does not turn the comment
-into Scarp's return type, and it does not turn the return
-type into the comment. The value `"same"` is not evidence
-that those two strings are the same fact.
+into the type of the role argument. The value `:same` is the
+role that was passed, not evidence that the comment and that
+type are the same string.
 
-**Next action.** Scarp's argument type `::Symbol` is the
-role, not the explicit type argument `String`. Replay this
-extract and record the argument type beside the comment.
-Reject an inventory that stores `String` as that argument
-type while the role value stays `:same` and the return stays
-`::Symbol`. The tuple callback and the array length guard
-stay in their own sections.
+**Next action.** This signature is `[T] (Symbol, ?Symbol?) -> Symbol`.
+`T` does not occur in the argument or the return, so changing
+only the comment cannot change the types Scarp prints. Replay
+the extract with the comments exchanged. Reject an inventory
+that changes the printed argument or the printed return while
+the role value stays `:same`. The tuple callback and the
+array length guard stay in their own sections.
 
-**Claim and risk.** The three strings are the ones measured
-for this call. The proof does not parse the comment from the
-file and does not read Scarp's JSON. It does not say which
-part of the signature `String` instantiates. The argument
-type Scarp prints is outside this proof. Method redefinition
-and asynchronous exceptions stay outside.
+**Claim and risk.** The four strings are the ones measured
+for this call. The proof does not parse the comment and does
+not read Scarp's JSON. It does not derive that `T` is absent
+from the argument and the return. Method redefinition and
+asynchronous exceptions stay outside.
 
-**Exit test.** Replay the extract. Record the comment, the
-argument type, the return type, and the role value. Reject
-an inventory that equates the comment with the argument type
-while the role value stays `:same` and the return stays
-`::Symbol`.
+**Exit test.** Replay the original and the comment exchange.
+Record the comment, the argument type, the return type, and
+the role value on each. Reject an inventory that keeps the
+role value and changes either printed type.
 
 ## Parallel experiment on mutable tuples
 
@@ -110,8 +110,9 @@ The extract and inline round trip is the replay. Two calls that share
 a method name are identified by the symbol they receive. Two calls
 that also share that symbol are identified by the selector's place.
 A selector the edit rewrites has to keep its bytes. The comment
-text is not the return type Scarp reports. The argument type
-Scarp reports is still a separate fact.
+text is not the return type Scarp reports. That argument type
+is the role, not the comment. Whether `T` occurs in either
+printed type is still open.
 
 ## Working agreement
 
