@@ -12,48 +12,46 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy `extract-local` of `pick(:same)`
-replaces that selector with `saved` and inserts
-`saved = pick(:same) # $ String`. At offset 229 the bytes
-change from `pick` to `saved`. The moved call's selector at
-226 is still `pick`, and the use of the local at 264 is
-`saved`. CRuby returns `"same"` and records
-`[:same, :used, :same]` before and after. The comment stays
-`String`. Scarp still types both remaining `pick` calls as
-`::Tray#pick` returning `::Symbol`, with one `::Symbol`
-argument and no diagnostics. The checkout `f0960e1` and
-scarp 0.1.0 agree.
-[TypeArgumentSpelling](Rbs/TypeArgumentSpelling.lean) proves
-a different slice is not preservation even when the type
-arguments are the same (`different_slice`, `pick_to_saved`).
-The same bytes with the same arguments are preserved
-(`same_slice`, `pick_kept`).
+**What changed.** The moved `pick(:same)` carries the comment
+`String` before and after `extract-local`. Scarp reports
+both `pick` calls as `::Tray#pick` returning `::Symbol`.
+CRuby returns `"same"` and records `[:same, :used, :same]`
+on both sides. The checkout `f0960e1` and scarp 0.1.0 agree.
+[TypeArgumentComment](Rbs/TypeArgumentComment.lean) proves
+the comment text is not the reported return
+(`comment_ne_reported`). Storing `String` as the return is
+rejected (`stored_comment_as_return`,
+`comment_stored_as_return`). Storing `::Symbol` as the
+comment is rejected (`stored_return_as_comment`,
+`return_stored_as_comment`). The measured triple is kept
+(`measured_kept`). The Ruby result in the rejected
+inventories is still `"same"`.
 
-**Shared with tydy.** The extract keeps the Ruby result and
-the `String` comment, and it changes the selector at the use
-from `pick` to `saved`. Pairing those two spellings is not
-the extract.
+**Shared with tydy.** The extract does not turn the comment
+into Scarp's return type, and it does not turn the return
+type into the comment. The value `"same"` is not evidence
+that those two strings are the same fact.
 
-**Next action.** The comment text `String` is not the return
-type Scarp reports, `::Symbol`. Replay this extract and
-record both. Reject an inventory that stores the comment
-text as Scarp's return type, or Scarp's return type as the
-comment, while the Ruby result stays `"same"`. The tuple
-callback and the array length guard stay in their own
-sections.
+**Next action.** Scarp's argument type `::Symbol` is the
+role, not the explicit type argument `String`. Replay this
+extract and record the argument type beside the comment.
+Reject an inventory that stores `String` as that argument
+type while the role value stays `:same` and the return stays
+`::Symbol`. The tuple callback and the array length guard
+stay in their own sections.
 
-**Claim and risk.** `different_slice` compares the byte lists
-it is given. It does not find the selector in Prism, and it
-does not read Scarp's return type. The slices here are
-`pick` and `saved` in this file. A comment that names a
-different type from the one Scarp reports is outside the
-proof. Method redefinition and asynchronous exceptions stay
-outside.
+**Claim and risk.** The three strings are the ones measured
+for this call. The proof does not parse the comment from the
+file and does not read Scarp's JSON. It does not say which
+part of the signature `String` instantiates. The argument
+type Scarp prints is outside this proof. Method redefinition
+and asynchronous exceptions stay outside.
 
-**Exit test.** Replay the extract. Record the comment text
-and Scarp's return type for the moved call, and the CRuby
-result. Reject an inventory that equates `String` with
-`::Symbol` while the result stays `"same"`.
+**Exit test.** Replay the extract. Record the comment, the
+argument type, the return type, and the role value. Reject
+an inventory that equates the comment with the argument type
+while the role value stays `:same` and the return stays
+`::Symbol`.
 
 ## Parallel experiment on mutable tuples
 
@@ -112,7 +110,8 @@ The extract and inline round trip is the replay. Two calls that share
 a method name are identified by the symbol they receive. Two calls
 that also share that symbol are identified by the selector's place.
 A selector the edit rewrites has to keep its bytes. The comment
-text and the type Scarp reports are still different facts.
+text is not the return type Scarp reports. The argument type
+Scarp reports is still a separate fact.
 
 ## Working agreement
 

@@ -42,6 +42,7 @@ import Rbs.TypeArgumentInventory
 import Rbs.TypeArgumentRole
 import Rbs.TypeArgumentPlace
 import Rbs.TypeArgumentSpelling
+import Rbs.TypeArgumentComment
 import Rbs.EditTransport
 import Rbs.ConstantLocation
 import Rbs.MapSpecialization
@@ -219,6 +220,12 @@ run_cmd do
                  ``Rbs.TypeArgumentSpelling.same_slice,
                  ``Rbs.TypeArgumentSpelling.pick_to_saved,
                  ``Rbs.TypeArgumentSpelling.pick_kept,
+                 ``Rbs.TypeArgumentComment.stored_comment_as_return,
+                 ``Rbs.TypeArgumentComment.stored_return_as_comment,
+                 ``Rbs.TypeArgumentComment.comment_ne_reported,
+                 ``Rbs.TypeArgumentComment.comment_stored_as_return,
+                 ``Rbs.TypeArgumentComment.return_stored_as_comment,
+                 ``Rbs.TypeArgumentComment.measured_kept,
                  ``Rbs.EditTransport.transport_preserves_bytes, ``Rbs.EditTransport.transport_rejects_crossing,
                  ``Rbs.ConstantLocation.direct_ignores_unrelated, ``Rbs.ConstantLocation.direct_transport_preserves_location,
                  ``Rbs.MapSpecialization.contract_iff, ``Rbs.MapSpecialization.same_result,

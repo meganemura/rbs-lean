@@ -1735,3 +1735,14 @@ with no diagnostics. The checkout `f0960e1` and scarp 0.1.0
 agree. [TypeArgumentSpelling](Rbs/TypeArgumentSpelling.lean)
 rejects pairing `pick` with `saved` while the type arguments
 stay `String`.
+
+## The comment text and Scarp's return type
+
+[The comment replay](TYPE_BOUNDS.md#the-comment-text-and-scarps-return-type)
+ran the same extract. The moved call's comment stays `String`.
+Scarp reports `::Symbol` for both `pick` calls, with no
+diagnostics. CRuby returns `"same"` and `[:same, :used, :same]`
+before and after. The checkout `f0960e1` and scarp 0.1.0 agree.
+[TypeArgumentComment](Rbs/TypeArgumentComment.lean) rejects
+storing `String` as that return type and storing `::Symbol`
+as the comment, while the Ruby result stays `"same"`.

@@ -2154,6 +2154,44 @@ bundle exec ruby test/method/type_argument_spelling.rb
 
 Use `--lean` on the probe to print the replay.
 
+### The comment text and Scarp's return type
+
+[The comment replay](script/type_argument_comment.rb) reads
+the extract of `pick(:same) # $ String`. The comment list is
+`String` then `Symbol` before the extract and after it.
+Scarp's `check --format=json --calls` reports no diagnostics,
+from the checkout `f0960e1` and from scarp 0.1.0. Both `pick`
+calls are `::Tray#pick` returning `::Symbol`. CRuby returns
+`"same"` and records `[:same, :used, :same]` on both sides.
+
+The comment `String` and the printed return `::Symbol` are
+different strings. An inventory that keeps the result
+`"same"` and writes `String` where Scarp printed `::Symbol`
+is not the measurement. Neither is an inventory that writes
+`::Symbol` where the comment says `String`.
+[TypeArgumentComment](Rbs/TypeArgumentComment.lean) proves
+the strings differ (`comment_ne_reported`). Storing the
+comment as the return is rejected
+(`stored_comment_as_return`, `comment_stored_as_return`).
+Storing the return as the comment is rejected
+(`stored_return_as_comment`, `return_stored_as_comment`).
+The measured triple is kept (`measured_kept`).
+
+The proof compares the three strings it is given. It does
+not parse the comment from the file and does not read
+Scarp's JSON. It does not say which part of the signature
+the comment instantiates. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.TypeArgumentComment
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_comment.rb
+bundle exec ruby test/method/type_argument_comment.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct
