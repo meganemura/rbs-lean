@@ -2415,6 +2415,36 @@ bundle exec ruby script/mismatch_shift.rb /tmp/mismatch-shift.lean
 bundle exec ruby test/method/mismatch_shift.rb
 ```
 
+### A blank line below the method leaves the mismatch
+
+[The gap replay](script/mismatch_gap.rb) runs both
+comments with and without one blank line after `def pick`
+and before the call. The diagnostic stays on line 6,
+columns 6 to 10, which is `pick`. The call moves from
+line 11 to line 12, and its columns stay 4 to 15.
+`String` prints `::String` and `Symbol` prints `::Symbol`
+with and without the gap. CRuby returns `:same` and
+records `[:same]` for each. The checkout `f0960e1` and
+scarp 0.1.0 agree.
+[MismatchGap](Rbs/MismatchGap.lean) keeps the diagnostic
+on the measured line (`diagnostic_stays`). Giving it line
+7, while the role stays `"same"`, is rejected
+(`reading_a_move`, `moved_line`). The call moves by one
+(`call_moves`) and that line is not the diagnostic
+(`not_the_call`). A changed role is reported first
+(`role_first`).
+
+The numbers are the ones measured for this file. The proof
+does not read them from the bytes. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.MismatchGap
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" BUNDLE_FROZEN=true
+bundle exec ruby script/mismatch_gap.rb /tmp/mismatch-gap.lean
+bundle exec ruby test/method/mismatch_gap.rb
+```
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct
