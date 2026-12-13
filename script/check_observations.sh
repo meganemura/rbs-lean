@@ -119,3 +119,4 @@ ruby -S bundle exec ruby test/method/type_argument_argument.rb
 ruby -S bundle exec ruby test/method/type_argument_occurrence.rb
 ruby -S bundle exec ruby test/method/type_argument_instantiation.rb
 ruby -S bundle exec ruby test/method/type_argument_mismatch.rb
+ruby -S bundle exec ruby test/method/mismatch_place.rb

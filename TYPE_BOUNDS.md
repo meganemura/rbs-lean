@@ -2354,6 +2354,36 @@ bundle exec ruby test/method/type_argument_mismatch.rb
 
 Use `--lean` on the probe to print the replay.
 
+### The mismatch sits on the method name
+
+[The place replay](script/mismatch_place.rb) runs both
+comments. Scarp's columns are zero-based, and the end
+column is exclusive. Line 6, columns 6 to 10, is `pick` in
+`def pick`. Line 11, columns 4 to 15, is the call
+`pick(:same)`. Both comments report
+`Ruby::MethodBodyTypeMismatch` on that definition span,
+with context method `pick`. The `String` call returns
+`::String` and the `Symbol` call returns `::Symbol`. CRuby
+returns `:same` and records `[:same]` for both. The
+checkout `f0960e1` and scarp 0.1.0 agree.
+[MismatchPlace](Rbs/MismatchPlace.lean) rejects an inventory
+that gives the mismatch the call's range while the role
+stays `"same"` (`placed_on_call`, `distinct_place`). Naming
+the definition span is the diagnostic (`marked_definition`).
+The spans are on different lines (`different_lines`). A
+changed role is reported first (`role_first`).
+
+The numbers are the ones measured for this file. The proof
+does not read them from the bytes. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.MismatchPlace
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" BUNDLE_FROZEN=true
+bundle exec ruby script/mismatch_place.rb /tmp/mismatch-place.lean
+bundle exec ruby test/method/mismatch_place.rb
+```
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

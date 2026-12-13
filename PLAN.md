@@ -13,44 +13,39 @@ The primary measure is which parts of this path are checked by Lean.
 ## Current decision
 
 **What changed.** Both comments on `[T] (Symbol) -> T`
-report the same `Ruby::MethodBodyTypeMismatch`. The message
-names the body as `::Symbol` and the declaration as `T`.
-It does not name `::String`. The `String` comment's call
-returns `::String`. The `Symbol` comment's call returns
-`::Symbol`, which is the body the message names. The
-argument stays `::Symbol`. CRuby returns `"same"` and
-records `[:same]` for both. The checkout `f0960e1` and
-scarp 0.1.0 agree.
-[TypeArgumentMismatch](Rbs/TypeArgumentMismatch.lean) proves
-the declaration is `T` (`declared_is_parameter`), the body
-matches only the `Symbol` return
-(`body_matches_symbol_return`, `body_is_not_string_return`),
-and one message cannot be both printed returns
-(`one_message_two_returns`). Reading the body as the
-`String` call's return is rejected while the role stays
-`"same"` (`reading_body_as_return`,
-`string_call_is_not_the_body`). The `Symbol` call does match
-the body (`symbol_call_matches_the_body`).
+report `Ruby::MethodBodyTypeMismatch` on the method name
+in `def pick`. Line 6, columns 6 to 10, is `pick`. The
+call `pick(:same)` is line 11, columns 4 to 15. The
+`String` call returns `::String` and the `Symbol` call
+returns `::Symbol`. CRuby returns `:same` and records
+`[:same]` for both. The checkout `f0960e1` and scarp 0.1.0
+agree.
+[MismatchPlace](Rbs/MismatchPlace.lean) rejects giving the
+mismatch the call's range while the role stays `"same"`
+(`placed_on_call`, `distinct_place`). The definition span
+is the diagnostic (`marked_definition`). The two spans are
+on different lines (`different_lines`). A changed role is
+reported before the spans (`role_first`).
 
-**Shared with tydy.** The mismatch text is not a choice
-between the two printed returns. The role value `:same` does
-not make the body's `::Symbol` the `String` call's return.
+**Shared with tydy.** The mismatch is the method name, not
+the call that carries the comment. The role value `:same`
+does not move that span onto `pick(:same)`.
 
-**Next action.** The diagnostic is on the method name in
-`def pick`, for both comments, not on the call. Reject an
-inventory that places the mismatch on the call while the
-role value stays `:same`. The tuple callback and the array
-length guard stay in their own sections.
+**Next action.** Insert a line above `def pick`. The
+diagnostic line moves with the definition, and the printed
+return stays. Reject an inventory that keeps the old line
+while the role value stays `:same`. The tuple callback and
+the array length guard stay in their own sections.
 
-**Claim and risk.** The message fields are the ones parsed
-from this text. The proof does not parse Scarp's JSON and
-does not locate the diagnostic. Method redefinition and
-asynchronous exceptions stay outside.
+**Claim and risk.** The spans are the ones measured for
+this file. The proof does not read them from the bytes.
+Method redefinition and asynchronous exceptions stay
+outside.
 
-**Exit test.** Replay both comments. Record the diagnostic
-range and the call's range. Reject an inventory that gives
-the mismatch the call's range while the role value stays
-`:same`.
+**Exit test.** Replay both comments with one line inserted
+above `def pick`. Record the diagnostic line and the call's
+line. Reject an inventory that keeps line 6 for the
+diagnostic while the role value stays `:same`.
 
 ## Parallel experiment on mutable tuples
 
@@ -114,7 +109,8 @@ is the role, not the comment. On this signature `T` is absent
 from both, so a comment exchange leaves the printed types
 alone. When the return is `T`, the comment changes the
 printed return. The mismatch message names the body and the
-declaration, not that printed return. Its range is still open.
+declaration, not that printed return. Its range is the method name in `def pick`,
+not the call.
 
 ## Working agreement
 

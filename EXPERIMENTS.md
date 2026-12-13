@@ -1799,3 +1799,19 @@ and `[:same]` for both. The checkout `f0960e1` and scarp
 [TypeArgumentMismatch](Rbs/TypeArgumentMismatch.lean) rejects
 reading the body's `::Symbol` as the `String` call's return
 while the role value stays `"same"`.
+
+## The mismatch sits on the method name
+
+[The place replay](TYPE_BOUNDS.md#the-mismatch-sits-on-the-method-name)
+ran both comments. Scarp's columns are zero-based and the
+end column is exclusive. Line 6, columns 6 to 10, is `pick`
+in `def pick`. Line 11, columns 4 to 15, is the call
+`pick(:same)`. Both comments report
+`Ruby::MethodBodyTypeMismatch` on the definition span. The
+`String` call returns `::String` and the `Symbol` call
+returns `::Symbol`. CRuby returns `:same` and records
+`[:same]` for both. The checkout `f0960e1` and scarp 0.1.0
+agree.
+[MismatchPlace](Rbs/MismatchPlace.lean) rejects giving the
+mismatch the call's range while the role value stays
+`"same"`.

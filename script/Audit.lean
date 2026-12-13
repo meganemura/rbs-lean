@@ -46,6 +46,7 @@ import Rbs.TypeArgumentComment
 import Rbs.TypeArgumentArgument
 import Rbs.TypeArgumentOccurrence
 import Rbs.TypeArgumentInstantiation
+import Rbs.MismatchPlace
 import Rbs.TypeArgumentMismatch
 import Rbs.EditTransport
 import Rbs.ConstantLocation
@@ -251,6 +252,11 @@ run_cmd do
                  ``Rbs.TypeArgumentInstantiation.kept_other_return,
                  ``Rbs.TypeArgumentInstantiation.string_not_symbol,
                  ``Rbs.TypeArgumentInstantiation.symbol_not_string,
+                 ``Rbs.MismatchPlace.placed_on_call,
+                 ``Rbs.MismatchPlace.marked_definition,
+                 ``Rbs.MismatchPlace.distinct_place,
+                 ``Rbs.MismatchPlace.role_first,
+                 ``Rbs.MismatchPlace.different_lines,
                  ``Rbs.TypeArgumentMismatch.declared_is_parameter,
                  ``Rbs.TypeArgumentMismatch.body_matches_symbol_return,
                  ``Rbs.TypeArgumentMismatch.body_is_not_string_return,
