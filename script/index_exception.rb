@@ -83,6 +83,38 @@ module IndexException
     { receiver:, mode:, coordinate: [loc.start_line, loc.start_character_column] }
   end
 
+  # Scarp's call record names `::String#[]` and the argument type.
+  # The range clause is the only core overload of that method whose
+  # parameter is a range, in the core library Scarp loaded.
+  def range_clause(core)
+    root = RBS::EnvironmentLoader::DEFAULT_CORE_ROOT
+    raise "scarp loaded #{core}, not #{root}" unless File.identical?(core, root.to_s)
+    env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
+    defs = RBS::DefinitionBuilder.new(env: env).build_instance(RBS::TypeName.parse("::String")).methods[:[]].defs
+    ranges = defs.select { _1.type.to_s.include?("::range[") }
+    raise "expected one range overload of String#[]" unless ranges.one?
+    clause = ranges.fetch(0)
+    { kind: :range, line: clause.type.location.start_line, type: clause.type.to_s }
+  end
+
+  def scarp_bin
+    path = ENV["SCARP"]
+    return path if path && File.executable?(path)
+    Scarp.executable
+  end
+
+  def indexing_call(dir)
+    out, err, status = Open3.capture3(scarp_bin, "check", "--format=json", "--calls", "--jobs=1", chdir: dir)
+    raise err unless [0, 1].include?(status.exitstatus) && out.start_with?("{")
+    data = JSON.parse(out)
+    file = data.fetch("files").find { _1["path"] == "probe.rb" } or raise "scarp did not check probe.rb"
+    calls = file.fetch("calls").select { _1["method_name"] == "[]" }
+    raise "expected one indexing call from scarp" unless calls.one?
+    core = data.fetch("targets").flat_map { _1["libraries"] || [] }.find { _1["name"] == "core" }
+    raise "scarp did not name the core library" unless core
+    { raw: calls.fetch(0), diagnostics: file.fetch("diagnostics"), core: core.fetch("path") }
+  end
+
   def inspect_case(text)
     source = view(text)
     Dir.mktmpdir do |dir|
@@ -90,13 +122,21 @@ module IndexException
       File.write(File.join(dir, "sig", "probe.rbs"), SIGNATURE)
       File.write(File.join(dir, "probe.rb"), text)
       File.write(File.join(dir, "Steepfile"), BoundCall::CONFIG)
-      call = nil
-      BoundCall.trace(dir, text, signature: SIGNATURE) do |typing|
-        call = IndexOverload.index_call(typing, source.fetch(:coordinate))
+      observed = indexing_call(dir)
+      raw = observed.fetch(:raw)
+      argument = raw.dig("arguments", 0, "type")
+      unless raw["kind"] == "typed" && raw["method_decls"] == ["::String#[]"] &&
+          raw["receiver_type"] == "::String" && argument == "::Range[::Integer]" &&
+          raw["return_type"] == "(::String | nil)"
+        raise "unexpected scarp indexing call: #{raw.inspect}"
       end
-      tools = %i[steep scarp].to_h do |tool|
-        [tool, BoundCall.diagnostics(dir, tool, false).map { _1[:code] }.sort]
-      end
+      clause = range_clause(observed.fetch(:core))
+      call = {
+        selected: clause.fetch(:kind), expression: raw.fetch("return_type"),
+        decls: raw.fetch("method_decls"), argument: argument, kind: raw.fetch("kind"),
+        line: clause.fetch(:line), type: clause.fetch(:type)
+      }
+      tools = { scarp: observed.fetch(:diagnostics).map { _1.fetch("code") }.sort }
       runner = <<~'RUBY'
         tray = Tray.new
         result =

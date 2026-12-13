@@ -15,11 +15,14 @@ The primary measure is which parts of this path are checked by Lean.
 **What changed.** Tydy `769f555` refused to extract `offset()`
 from `receiver()[offset()]` when the preceding receiver raises
 `RuntimeError`, and wrote the extraction on the literal String
-control `"tea"[offset()]`. Forcing the refused edit keeps clean
-Steep 2.1.0 and Scarp 0.1.0 checks, the same `String#[]` range
-overload and `(::String | nil)` type, and the same final
-`RuntimeError` (`"missing receiver"`), yet executes `offset()`
-first and changes the CRuby trace from `[:receiver]` to
+control `"tea"[offset()]`. Forcing the refused edit keeps a
+clean Scarp check. Scarp types each indexing call as
+`::String#[]` with argument `::Range[::Integer]` and result
+`(::String | nil)`, the range clause
+`(::range[::int?] range) -> ::String?` at line 1417 of the core
+signature it loaded. The final exception stays `RuntimeError`
+(`"missing receiver"`), while `offset()` runs first and the
+CRuby trace changes from `[:receiver]` to
 `[:offset, :receiver]`. [IndexException](Rbs/IndexException.lean)
 proves in general that a pure, non-failing predecessor preserves
 outcome, exception and trace (`pure_predecessor_preserves`),
@@ -62,7 +65,7 @@ past a conditional boundary such as `&.`.
 **Exit test.** Replay a safe-navigation extraction with both
 `nil` and non-`nil` receivers, comparing actual Tydy refusal on
 an effectful argument and acceptance on a pure symbol argument,
-plus a forced counterexample. Record Steep, Scarp and CRuby
+plus a forced counterexample. Record Scarp and CRuby
 results and event traces, prove conditional skipping and
 pure-argument preservation in Lean, and reject a fabricated
 replay that omits an argument side effect executed on `nil`.

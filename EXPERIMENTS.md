@@ -1596,10 +1596,15 @@ the substring.
 [The exception replay](TYPE_BOUNDS.md#a-failing-predecessor-must-skip-an-extracted-operand)
 verified a Tydy `769f555` refusal on a failing receiver call
 and accepted extraction on the literal String control. Forcing
-the refused extraction preserved Steep 2.1.0 and Scarp 0.1.0
-diagnostics, the selected `String#[]` range clause, and the
-final `RuntimeError`, while executing `offset()` beforehand and
-changing the CRuby trace from `[:receiver]` to
+the refused extraction kept a clean Scarp check. Scarp types
+each indexing call as `::String#[]` with argument
+`::Range[::Integer]` and result `(::String | nil)`, the range
+clause at line 1417 of the core signature it loaded.
+`scarp check --format=json --calls` from the checkout `f0960e1`
+and from scarp 0.1.0 in the observation bundle agree on this
+fixture, both against the pinned RBS 4.2.0 core. The final
+`RuntimeError` stays, while `offset()` runs beforehand and the
+CRuby trace changes from `[:receiver]` to
 `[:offset, :receiver]`. [IndexException](Rbs/IndexException.lean)
 proves preservation under a pure, non-failing predecessor
 premise, proves early-exception skipping and trace divergence

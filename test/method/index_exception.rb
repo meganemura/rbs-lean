@@ -11,9 +11,12 @@ data = IndexException.report
 }.each do |name, (receiver, mode, runtime)|
   row = data.fetch(name)
   raise [name, row].inspect unless row[:source].values_at(:receiver, :mode) == [receiver, mode] &&
-    row[:runtime] == runtime && row[:tools] == { steep: [], scarp: [] } &&
+    row[:runtime] == runtime && row[:tools] == { scarp: [] } &&
     row[:call] == data[:failing][:call] && row[:call][:selected] == :range &&
-    row[:call][:expression] == "(::String | nil)"
+    row[:call][:expression] == "(::String | nil)" &&
+    row[:call][:decls] == ["::String#[]"] && row[:call][:argument] == "::Range[::Integer]" &&
+    row[:call][:kind] == "typed" && row[:call][:line] == 1417 &&
+    row[:call][:type] == "(::range[::int?] range) -> ::String?"
 end
 
 Dir.mktmpdir do |dir|

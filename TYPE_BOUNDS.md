@@ -1743,9 +1743,14 @@ Forcing the refused extraction runs `offset()` first, records
 with the same message. The literal control returns `"t"` with
 `[:offset]` both before and after extraction.
 
-All four sources select the same core `String#[]` range clause
-(line 1417) with expression type `(::String | nil)`, and both
-Steep 2.1.0 and Scarp 0.1.0 report no diagnostics.
+Scarp's `check --format=json --calls` types all four indexing
+calls as `::String#[]`, with argument `::Range[::Integer]` and
+result `(::String | nil)`, and reports no diagnostics. That
+argument is the range clause
+`(::range[::int?] range) -> ::String?` at line 1417 of the core
+signature Scarp loaded. Scarp's call record names the method.
+The clause is the only `String#[]` overload in that file whose
+parameter is a range.
 [IndexException](Rbs/IndexException.lean) states the general
 two-step evaluation premise: when the predecessor is pure and
 non-failing for every state, extraction preserves the outcome,
