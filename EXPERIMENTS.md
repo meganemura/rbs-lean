@@ -1722,3 +1722,16 @@ no diagnostics, and does not report the place. The checkout
 [TypeArgumentPlace](Rbs/TypeArgumentPlace.lean) proves the
 two places, rejects one site for both, and rejects the
 exchanged arguments.
+
+## A selector the extract renames
+
+[The spelling replay](TYPE_BOUNDS.md#a-selector-the-extract-renames)
+ran Tydy's extract of `pick(:same)`. The use that was `pick`
+becomes `saved`. The moved call is still spelled `pick`, and
+its comment stays `String`. CRuby returns `"same"` and
+`[:same, :used, :same]` on both sides. Scarp types both
+remaining `pick` calls as `::Tray#pick` returning `::Symbol`,
+with no diagnostics. The checkout `f0960e1` and scarp 0.1.0
+agree. [TypeArgumentSpelling](Rbs/TypeArgumentSpelling.lean)
+rejects pairing `pick` with `saved` while the type arguments
+stay `String`.

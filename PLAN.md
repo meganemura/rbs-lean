@@ -12,57 +12,48 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Two `pick(:same)` calls are sites at byte
-offsets 229 and 262. The first carries `String` and the
-second carries `Symbol`. Tydy `extract-local` of the first
-replaces that call with `saved` and inserts
-`saved = pick(:same) # $ String` above `use`. The new
-selector is at 226. The other selector moves from 262 to
-280, and its four bytes stay `pick`. The old place 229 does
-not transport, because it sits inside the removed span.
-CRuby returns `"same"` and records `[:same, :used, :same]`
-before the extract, after it, and when the two comments are
-exchanged. Scarp types both calls as `::Tray#pick` returning
-`::Symbol`, with one `::Symbol` argument and no diagnostics.
-The checkout `f0960e1` and scarp 0.1.0 agree. The call JSON
-does not carry the place or the explicit application.
-[TypeArgumentPlace](Rbs/TypeArgumentPlace.lean) proves one
-place repeated is not two sites (`duplicate_place`) and that
-a pairing of only one selector drops the other
-(`one_site_drops`, `one_selector`). The transported places
-preserve the arguments (`places_preserved`). Exchanging the
-arguments is a difference (`exchanged_arguments`).
-`EditTransport.transport_preserves_bytes` keeps the retained
-selector's bytes, and `transport_rejects_crossing` is why
-229 does not move.
+**What changed.** Tydy `extract-local` of `pick(:same)`
+replaces that selector with `saved` and inserts
+`saved = pick(:same) # $ String`. At offset 229 the bytes
+change from `pick` to `saved`. The moved call's selector at
+226 is still `pick`, and the use of the local at 264 is
+`saved`. CRuby returns `"same"` and records
+`[:same, :used, :same]` before and after. The comment stays
+`String`. Scarp still types both remaining `pick` calls as
+`::Tray#pick` returning `::Symbol`, with one `::Symbol`
+argument and no diagnostics. The checkout `f0960e1` and
+scarp 0.1.0 agree.
+[TypeArgumentSpelling](Rbs/TypeArgumentSpelling.lean) proves
+a different slice is not preservation even when the type
+arguments are the same (`different_slice`, `pick_to_saved`).
+The same bytes with the same arguments are preserved
+(`same_slice`, `pick_kept`).
 
-**Shared with tydy.** The extract keeps both selectors and
-the comment that was written on each. One site named for
-both is not the pairing. The Ruby result can stay the same
-while the two type arguments are exchanged, and that
-exchange is not the extract.
+**Shared with tydy.** The extract keeps the Ruby result and
+the `String` comment, and it changes the selector at the use
+from `pick` to `saved`. Pairing those two spellings is not
+the extract.
 
-**Next action.** A selector whose spelling the edit changes
-cannot be followed by its old bytes. Replay an extract that
-replaces `pick` with a different selector. Reject a pairing
-of the old place with the new spelling when the slice
-differs, even if the type arguments match. The tuple
+**Next action.** The comment text `String` is not the return
+type Scarp reports, `::Symbol`. Replay this extract and
+record both. Reject an inventory that stores the comment
+text as Scarp's return type, or Scarp's return type as the
+comment, while the Ruby result stays `"same"`. The tuple
 callback and the array length guard stay in their own
 sections.
 
-**Claim and risk.** The places are the offsets measured for
-this file. The proof does not read them from Prism, and it
-does not resolve the comment to a type Scarp selected. The
-retained selector's bytes are unchanged, and the moved call's
-text is the removed span copied back. A selector the edit
-rewrites is outside the proof. Method redefinition and
-asynchronous exceptions stay outside.
+**Claim and risk.** `different_slice` compares the byte lists
+it is given. It does not find the selector in Prism, and it
+does not read Scarp's return type. The slices here are
+`pick` and `saved` in this file. A comment that names a
+different type from the one Scarp reports is outside the
+proof. Method redefinition and asynchronous exceptions stay
+outside.
 
-**Exit test.** Replay an extract that changes the selector
-spelling. Record Scarp and CRuby, and the bytes at the old
-place and the new one. Reject a pairing that keeps the type
-arguments and the Ruby result while the selector slice
-differs.
+**Exit test.** Replay the extract. Record the comment text
+and Scarp's return type for the moved call, and the CRuby
+result. Reject an inventory that equates `String` with
+`::Symbol` while the result stays `"same"`.
 
 ## Parallel experiment on mutable tuples
 
@@ -120,7 +111,8 @@ or pair some of the calls while dropping one a program still makes.
 The extract and inline round trip is the replay. Two calls that share
 a method name are identified by the symbol they receive. Two calls
 that also share that symbol are identified by the selector's place.
-A selector the edit rewrites still needs a check that the bytes match.
+A selector the edit rewrites has to keep its bytes. The comment
+text and the type Scarp reports are still different facts.
 
 ## Working agreement
 

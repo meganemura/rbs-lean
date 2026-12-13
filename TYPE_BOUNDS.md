@@ -2115,6 +2115,45 @@ bundle exec ruby test/method/type_argument_place.rb
 
 Use `--lean` on the probe to print the replay.
 
+### A selector the extract renames
+
+[The spelling replay](script/type_argument_spelling.rb) runs
+the two edits of `extract-local` on `pick(:same) # $ String`.
+The first edit replaces that call with `saved`. At offset
+229 the four bytes `pick` become the five bytes `saved`.
+The second edit inserts `saved = pick(:same) # $ String`
+above `use`. The selector at 226 is `pick`. The use of the
+local at 264 is `saved`.
+
+CRuby returns `"same"` and records `[:same, :used, :same]`
+before and after the extract. The comment on the moved call
+stays `String`. Scarp's `check --format=json --calls` reports
+no diagnostics, from the checkout `f0960e1` and from scarp
+0.1.0. Both remaining `pick` calls are `::Tray#pick`
+returning `::Symbol`, with one argument of type `::Symbol`.
+The call JSON does not say that the use site changed from
+`pick` to `saved`.
+[TypeArgumentSpelling](Rbs/TypeArgumentSpelling.lean) proves
+that different selector bytes are not preservation when the
+type arguments match (`different_slice`, `pick_to_saved`).
+The same bytes with the same arguments are preserved
+(`same_slice`, `pick_kept`).
+
+The proof compares the byte lists it is given. It does not
+find the selector in Prism and does not read Scarp's return
+type. The slices here are `pick` and `saved` in this file.
+Method redefinition and asynchronous exceptions are outside
+the proof.
+
+```sh
+lake build Rbs.TypeArgumentSpelling Rbs.EditTransport
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_spelling.rb
+bundle exec ruby test/method/type_argument_spelling.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct
