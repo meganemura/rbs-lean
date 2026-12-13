@@ -2384,6 +2384,37 @@ bundle exec ruby script/mismatch_place.rb /tmp/mismatch-place.lean
 bundle exec ruby test/method/mismatch_place.rb
 ```
 
+### A blank line moves the mismatch
+
+[The shift replay](script/mismatch_shift.rb) runs both
+comments with and without one blank line above `def pick`.
+The diagnostic moves from line 6 to line 7. Columns 6 to
+10 still name `pick`. The call moves from line 11 to line
+12, and its columns stay 4 to 15. `String` prints
+`::String` and `Symbol` prints `::Symbol` on both layouts.
+CRuby returns `:same` and records `[:same]` for each. The
+checkout `f0960e1` and scarp 0.1.0 agree.
+[MismatchShift](Rbs/MismatchShift.lean) keeps those printed
+returns (`string_shifts`, `symbol_shifts`). Keeping line 6
+after the insertion, while the role stays `"same"`, is
+rejected (`stale_string`, `stale_line`). A line plus one is
+a different line (`one_step`). The measured spans move by
+one line and keep their columns (`line_moves`,
+`columns_stay`). The call moves by the same step
+(`call_moves`). A changed role is reported first
+(`role_first`).
+
+The numbers are the ones measured for this file. The proof
+does not read them from the bytes. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.MismatchShift
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile" BUNDLE_FROZEN=true
+bundle exec ruby script/mismatch_shift.rb /tmp/mismatch-shift.lean
+bundle exec ruby test/method/mismatch_shift.rb
+```
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

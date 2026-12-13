@@ -1815,3 +1815,16 @@ agree.
 [MismatchPlace](Rbs/MismatchPlace.lean) rejects giving the
 mismatch the call's range while the role value stays
 `"same"`.
+
+## A blank line moves the mismatch
+
+[The shift replay](TYPE_BOUNDS.md#a-blank-line-moves-the-mismatch)
+inserts one blank line above `def pick`. The diagnostic
+moves from line 6 to line 7. Columns 6 to 10 still name
+`pick`. The call moves from line 11 to line 12. `String`
+prints `::String` and `Symbol` prints `::Symbol` on both
+layouts. CRuby returns `:same` and records `[:same]` for
+each. The checkout `f0960e1` and scarp 0.1.0 agree.
+[MismatchShift](Rbs/MismatchShift.lean) rejects keeping
+line 6 after the insertion while the role value stays
+`"same"`.

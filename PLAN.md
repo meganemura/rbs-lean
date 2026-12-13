@@ -12,40 +12,41 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Both comments on `[T] (Symbol) -> T`
-report `Ruby::MethodBodyTypeMismatch` on the method name
-in `def pick`. Line 6, columns 6 to 10, is `pick`. The
-call `pick(:same)` is line 11, columns 4 to 15. The
-`String` call returns `::String` and the `Symbol` call
-returns `::Symbol`. CRuby returns `:same` and records
-`[:same]` for both. The checkout `f0960e1` and scarp 0.1.0
-agree.
-[MismatchPlace](Rbs/MismatchPlace.lean) rejects giving the
-mismatch the call's range while the role stays `"same"`
-(`placed_on_call`, `distinct_place`). The definition span
-is the diagnostic (`marked_definition`). The two spans are
-on different lines (`different_lines`). A changed role is
-reported before the spans (`role_first`).
+**What changed.** A blank line above `def pick` moves
+`Ruby::MethodBodyTypeMismatch` from line 6 to line 7.
+Columns 6 to 10 still name `pick`. The call moves from
+line 11 to line 12. `String` prints `::String` and
+`Symbol` prints `::Symbol` on both layouts. CRuby returns
+`:same` and records `[:same]` for each. The checkout
+`f0960e1` and scarp 0.1.0 agree.
+[MismatchShift](Rbs/MismatchShift.lean) keeps those returns
+(`string_shifts`, `symbol_shifts`) and rejects line 6 after
+the insertion while the role stays `"same"` (`stale_string`,
+`stale_line`). The line moves by one and the columns stay
+(`line_moves`, `columns_stay`, `one_step`). The call moves
+by the same step (`call_moves`). A changed role is reported
+first (`role_first`).
 
-**Shared with tydy.** The mismatch is the method name, not
-the call that carries the comment. The role value `:same`
-does not move that span onto `pick(:same)`.
+**Shared with tydy.** The blank line moves the mismatch
+with the definition. The role value `:same` does not keep
+the diagnostic on the old line, and it does not change the
+printed return.
 
-**Next action.** Insert a line above `def pick`. The
-diagnostic line moves with the definition, and the printed
-return stays. Reject an inventory that keeps the old line
-while the role value stays `:same`. The tuple callback and
-the array length guard stay in their own sections.
+**Next action.** Insert a blank line after `def pick` and
+before the call. The diagnostic stays on line 6 and the
+call moves. Reject an inventory that moves the diagnostic
+line while the role value stays `:same`. The tuple callback
+and the array length guard stay in their own sections.
 
-**Claim and risk.** The spans are the ones measured for
+**Claim and risk.** The lines are the ones measured for
 this file. The proof does not read them from the bytes.
 Method redefinition and asynchronous exceptions stay
 outside.
 
-**Exit test.** Replay both comments with one line inserted
-above `def pick`. Record the diagnostic line and the call's
-line. Reject an inventory that keeps line 6 for the
-diagnostic while the role value stays `:same`.
+**Exit test.** Replay both comments with one blank line
+between the method and the call. Record the diagnostic
+line and the call's line. Reject an inventory that gives
+the diagnostic line 7 while the role value stays `:same`.
 
 ## Parallel experiment on mutable tuples
 
@@ -110,7 +111,8 @@ from both, so a comment exchange leaves the printed types
 alone. When the return is `T`, the comment changes the
 printed return. The mismatch message names the body and the
 declaration, not that printed return. Its range is the method name in `def pick`,
-not the call.
+not the call. A blank line above that definition moves
+the line by one and leaves the printed return.
 
 ## Working agreement
 
