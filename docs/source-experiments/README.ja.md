@@ -327,3 +327,7 @@ Tydyの二つの実出力から、利用側の呼び出しと配列を生成す�
 [レシーバと添字の評価順](../../TYPE_BOUNDS.md#receiver-evaluation-can-affect-an-extracted-index)では、
 副作用のあるレシーバがある抽出を Tydy が拒否することを確認しました。
 強制的に抽出すると、同じオーバーロードが選ばれても評価順と戻り値が変わります。
+
+[定数を直接指定した場合の定義位置](../../TYPE_BOUNDS.md#direct-constant-declaration-locations)では、
+指定したクラスやモジュールの定義を、同名の別の定義と区別します。
+その定義が編集後も元の位置にあるかを検証します。
