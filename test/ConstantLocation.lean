@@ -24,3 +24,34 @@ example : observe [parentSite, trayOld] trayKey (fun _ => before changed) = some
 
 example : direct [parentSite] trayKey = .missing := by decide
 example : direct [trayOld, trayNew] trayKey = .ambiguous := by decide
+
+-- Mixin lookup: prepending a module to an ancestor splits `const_get`
+-- (picks Mixin) from `const_source_location` (picks Parent), whereas
+-- including a module on the receiver agrees on Mixin.
+private def mixinKey : Query := ⟨"Mixin", "MARKER"⟩
+private def mixinSite : Declaration := ⟨mixinKey, "items.rb", 0, 1⟩
+private def mixinInventory : List Declaration := [mixinSite, parentSite]
+
+example :
+    inherited mixinInventory (constGetOrder [⟨"Child", [], []⟩, ⟨"Parent", ["Mixin"], []⟩]) "MARKER" =
+      .found mixinSite ∧
+    inherited mixinInventory (sourceLocationOrder [⟨"Child", [], []⟩, ⟨"Parent", ["Mixin"], []⟩]) "MARKER" =
+      .found parentSite ∧
+    inherited mixinInventory (constGetOrder [⟨"Child", [], []⟩, ⟨"Parent", ["Mixin"], []⟩]) "MARKER" ≠
+      inherited mixinInventory (sourceLocationOrder [⟨"Child", [], []⟩, ⟨"Parent", ["Mixin"], []⟩]) "MARKER" :=
+  ancestor_prepend_diverges mixinInventory "Child" "Parent" "Mixin" "MARKER" mixinSite parentSite
+    (by decide) (by decide) (by decide) (by decide)
+
+example :
+    inherited mixinInventory (constGetOrder [⟨"Child", [], ["Mixin"]⟩, ⟨"Parent", [], []⟩]) "MARKER" =
+      .found mixinSite ∧
+    inherited mixinInventory (sourceLocationOrder [⟨"Child", [], ["Mixin"]⟩, ⟨"Parent", [], []⟩]) "MARKER" =
+      .found mixinSite :=
+  receiver_include_agrees mixinInventory "Child" "Parent" "Mixin" "MARKER" mixinSite
+    (by decide) (by decide)
+
+example :
+    constGetOrder [⟨"Child", ["Mixin"], []⟩, ⟨"Parent", [], ["Other"]⟩] =
+      sourceLocationOrder [⟨"Child", ["Mixin"], []⟩, ⟨"Parent", [], ["Other"]⟩] :=
+  no_ancestor_prepends_orders_agree ⟨"Child", ["Mixin"], []⟩ [⟨"Parent", [], ["Other"]⟩]
+    (by decide)

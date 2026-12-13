@@ -32,3 +32,4 @@ ruby test/type_argument_pairs_cli.rb
 ruby test/keyword_readers_cli.rb
 ruby test/constructed_reader_cli.rb
 ruby test/keyword_update_cli.rb
+ruby test/constant_location_mixins.rb
