@@ -1590,3 +1590,19 @@ accepted extraction on a literal receiver. The forced edit
 preserved the selected String range clause and default
 diagnostics while reversing the CRuby events and shortening
 the substring.
+
+## Early exceptions before an extracted operand
+
+[The exception replay](TYPE_BOUNDS.md#a-failing-predecessor-must-skip-an-extracted-operand)
+verified a Tydy `769f555` refusal on a failing receiver call
+and accepted extraction on the literal String control. Forcing
+the refused extraction preserved Steep 2.1.0 and Scarp 0.1.0
+diagnostics, the selected `String#[]` range clause, and the
+final `RuntimeError`, while executing `offset()` beforehand and
+changing the CRuby trace from `[:receiver]` to
+`[:offset, :receiver]`. [IndexException](Rbs/IndexException.lean)
+proves preservation under a pure, non-failing predecessor
+premise, proves early-exception skipping and trace divergence
+for any initial trace, and rejects a forced replay that keeps
+the final exception while dropping the preceding `:offset`
+event.

@@ -1725,6 +1725,52 @@ bundle exec ruby test/method/index_order.rb
 
 Use `--lean` on the probe to print the replay.
 
+### A failing predecessor must skip an extracted operand
+
+[The exception replay](script/index_exception.rb) uses concrete
+Tydy `769f555` evaluations of extracting `offset()` from an
+indexing expression. Tydy refuses `receiver()[offset()]` when
+the preceding receiver call runs first, keeping the original
+file unchanged. On the literal String control `"tea"[offset()]`,
+Tydy writes `saved = offset()` before `"tea"[saved]` and reports
+a checked edit.
+
+The failing receiver records `:receiver` and raises
+`RuntimeError` (`"missing receiver"`). In the original code,
+`offset()` never runs and CRuby records only `[:receiver]`.
+Forcing the refused extraction runs `offset()` first, records
+`[:offset, :receiver]`, and then raises the same `RuntimeError`
+with the same message. The literal control returns `"t"` with
+`[:offset]` both before and after extraction.
+
+All four sources select the same core `String#[]` range clause
+(line 1417) with expression type `(::String | nil)`, and both
+Steep 2.1.0 and Scarp 0.1.0 report no diagnostics.
+[IndexException](Rbs/IndexException.lean) states the general
+two-step evaluation premise: when the predecessor is pure and
+non-failing for every state, extraction preserves the outcome,
+exception and trace (`pure_predecessor_preserves`). When the
+predecessor raises, the original expression skips the operand
+(`failing_predecessor_skips_operand`), and if the operand raises
+a distinct error, extraction changes the raised exception itself
+(`failing_predecessor_changes_error`). On the concrete Tray
+projection, Lean proves that the literal control preserves every
+trace (`literal_preserves`), while the failing receiver keeps
+the same exception (`failing_same_outcome`) yet always produces
+a different event trace (`failing_events_differ`,
+`failing_differs`). The replay rejects a fabricated forced
+observation that keeps `RuntimeError` but drops the preceding
+`:offset` event.
+
+```sh
+lake build Rbs.IndexException Rbs.IndexOverload
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/index_exception.rb
+bundle exec ruby test/method/index_exception.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 
 ## Direct constant declaration locations
 

@@ -25,6 +25,7 @@ import Rbs.NestedContext
 import Rbs.IndexOverload
 import Rbs.IndexExtraction
 import Rbs.IndexOrder
+import Rbs.IndexException
 import Rbs.TypeArguments
 import Rbs.TypeArgumentSpan
 import Rbs.TypeArgumentOwner
@@ -145,6 +146,17 @@ run_cmd do
                  ``Rbs.IndexExtraction.same_argument, ``Rbs.IndexExtraction.index_prefix,
                  ``Rbs.IndexOrder.literal_preserves, ``Rbs.IndexOrder.recorded_original,
                  ``Rbs.IndexOrder.recorded_extracted, ``Rbs.IndexOrder.recorded_differs,
+                 ``Rbs.IndexException.pure_predecessor_preserves,
+                 ``Rbs.IndexException.failing_predecessor_skips_operand,
+                 ``Rbs.IndexException.failing_predecessor_changes_error,
+                 ``Rbs.IndexException.literal_preserves,
+                 ``Rbs.IndexException.failing_original_state,
+                 ``Rbs.IndexException.failing_extracted_state,
+                 ``Rbs.IndexException.failing_same_outcome,
+                 ``Rbs.IndexException.failing_events_differ,
+                 ``Rbs.IndexException.failing_differs,
+                 ``Rbs.IndexException.failing_original,
+                 ``Rbs.IndexException.failing_extracted,
                  ``Rbs.TypeArguments.all_iff, ``Rbs.TypeArguments.read_prefix, ``Rbs.TypeArguments.arity_iff,
                  ``Rbs.TypeArgumentSpan.project_bounds, ``Rbs.TypeArgumentSpan.project_eq,
                  ``Rbs.TypeArgumentOwner.owns_iff, ``Rbs.TypeArgumentOwner.descendant_hidden,

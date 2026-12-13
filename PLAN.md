@@ -12,39 +12,60 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy refused to extract an index expression
-when a receiver method runs first. It wrote the extraction
-when the receiver was a String literal. The forced effectful
-rewrite keeps the range overload and checker diagnostics
-but reverses the receiver and offset events and changes the
-returned substring. Lean replays both results and proves
-that the fixture's literal receiver preserves the result
-and ordered events for any initial trace.
+**What changed.** Tydy `769f555` refused to extract `offset()`
+from `receiver()[offset()]` when the preceding receiver raises
+`RuntimeError`, and wrote the extraction on the literal String
+control `"tea"[offset()]`. Forcing the refused edit keeps clean
+Steep 2.1.0 and Scarp 0.1.0 checks, the same `String#[]` range
+overload and `(::String | nil)` type, and the same final
+`RuntimeError` (`"missing receiver"`), yet executes `offset()`
+first and changes the CRuby trace from `[:receiver]` to
+`[:offset, :receiver]`. [IndexException](Rbs/IndexException.lean)
+proves in general that a pure, non-failing predecessor preserves
+outcome, exception and trace (`pure_predecessor_preserves`),
+that a failing predecessor skips the operand in the original
+expression (`failing_predecessor_skips_operand`), and that a
+different operand error changes the raised exception
+(`failing_predecessor_changes_error`). On the concrete Tray
+projection, Lean proves trace preservation for the literal
+control and same-exception trace divergence for the failing
+receiver for every initial trace, and rejects a forced replay
+that retains `RuntimeError` while dropping `:offset`.
 
-**Shared with tydy.** Keep evaluation order as separate
-evidence from overload choice and result type. For an
-extracted argument, observe the preceding receiver and any
-earlier siblings. A side effect on shared state can change
-the argument value without changing its type.
+**Shared with tydy.** Matching the final exception class and
+message is insufficient to validate an extraction. Keep ordered
+observable effects separate from both static overload facts and
+the final exception. Establishing `pure_predecessor_preserves`
+requires showing that every expression preceding the extracted
+operand is pure and cannot raise before the operand runs.
 
-**Next action.** Replay an extraction with a potentially
-failing expression before the selected operand. Test whether
-the earlier failure still prevents the extracted operand
-from running. Keep a literal receiver control and record
-the visited calls when the original and candidate raise.
+**Next action.** Test conditional skipping under safe navigation
+(`&.`), followed by short-circuit operators (`&&` / `||`),
+repeated block evaluation, and `next`. For `&.`: compare a
+refused effectful argument against a pure literal or symbol
+argument that Tydy allows to move ahead of the nil check, and
+mechanically check the AST-to-purity premise that separates
+them.
 
-**Claim and risk.** The current model projects the observed
-receiver and offset helpers. The receiver records an event
-and the offset chooses a bounded range from the trace.
-The unary indexing projection sees the same selected
-declaration across all cases, including the forced edit.
+**Claim and risk.** The Lean proof establishes general
+preservation only under the explicit premise that the
+predecessor always succeeds without altering state
+(`∀ state, pre state = (.ok value, state)`), and the concrete
+replay projects the fixed `receiver` and `offset` helpers of
+the Tray fixture. The link from Ruby AST syntax (such as Tydy's
+`inert_tree?` check) to purity and non-raising behavior, as well
+as the absence of method redefinition or asynchronous
+exceptions, remains outside the proof. Next, mechanically check
+the syntactic guard conditions that justify moving an operand
+past a conditional boundary such as `&.`.
 
-**Exit test.** Compare the exception and ordered effects, as
-well as static call facts, in the original and actual Tydy
-candidate. Include a pure predecessor that permits extraction
-and a failing predecessor that must stay first. Reject a
-replay that retains the final exception but loses a preceding
-observable event.
+**Exit test.** Replay a safe-navigation extraction with both
+`nil` and non-`nil` receivers, comparing actual Tydy refusal on
+an effectful argument and acceptance on a pure symbol argument,
+plus a forced counterexample. Record Steep, Scarp and CRuby
+results and event traces, prove conditional skipping and
+pure-argument preservation in Lean, and reject a fabricated
+replay that omits an argument side effect executed on `nil`.
 
 ## Parallel experiment on mutable tuples
 
