@@ -2311,6 +2311,49 @@ bundle exec ruby test/method/type_argument_instantiation.rb
 
 Use `--lean` on the probe to print the replay.
 
+### The mismatch message is not the call return
+
+[The mismatch replay](script/type_argument_mismatch.rb) runs
+`[T] (Symbol) -> T` with the comments `String` and `Symbol`.
+Both report `Ruby::MethodBodyTypeMismatch` with one message:
+
+```
+Cannot allow method body have type `::Symbol` because declared as type `T`
+  ::Symbol <: T
+```
+
+The message names the body `::Symbol` and the declaration `T`.
+It does not name `::String`. The `String` call returns
+`::String`. The `Symbol` call returns `::Symbol`, the same
+text the message uses for the body. The argument is
+`::Symbol` either way. CRuby returns `"same"` and records
+`[:same]` for both. The checkout `f0960e1` and scarp 0.1.0
+agree.
+[TypeArgumentMismatch](Rbs/TypeArgumentMismatch.lean) proves
+the declaration is the parameter (`declared_is_parameter`)
+and the body matches only the `Symbol` return
+(`body_matches_symbol_return`, `body_is_not_string_return`).
+One message cannot be both printed returns
+(`one_message_two_returns`). Reading the body as the
+`String` call's return, while the role stays `"same"`, is
+rejected (`reading_body_as_return`,
+`string_call_is_not_the_body`). The `Symbol` call matches
+the body (`symbol_call_matches_the_body`).
+
+The fields are parsed from this message. The proof does not
+read Scarp's JSON and does not locate the diagnostic.
+Method redefinition and asynchronous exceptions are outside
+the proof.
+
+```sh
+lake build Rbs.TypeArgumentMismatch
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_mismatch.rb
+bundle exec ruby test/method/type_argument_mismatch.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

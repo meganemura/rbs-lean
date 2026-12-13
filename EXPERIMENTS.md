@@ -1786,3 +1786,16 @@ scarp 0.1.0 agree.
 [TypeArgumentInstantiation](Rbs/TypeArgumentInstantiation.lean)
 rejects keeping one return for the other while the role
 value stays `"same"`.
+
+## The mismatch message is not the call return
+
+[The mismatch replay](TYPE_BOUNDS.md#the-mismatch-message-is-not-the-call-return)
+ran the same two comments. Both messages name the body as
+`::Symbol` and the declaration as `T`, and neither message
+contains `::String`. The `String` call returns `::String`.
+The `Symbol` call returns `::Symbol`. CRuby returns `"same"`
+and `[:same]` for both. The checkout `f0960e1` and scarp
+0.1.0 agree.
+[TypeArgumentMismatch](Rbs/TypeArgumentMismatch.lean) rejects
+reading the body's `::Symbol` as the `String` call's return
+while the role value stays `"same"`.

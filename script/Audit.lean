@@ -46,6 +46,7 @@ import Rbs.TypeArgumentComment
 import Rbs.TypeArgumentArgument
 import Rbs.TypeArgumentOccurrence
 import Rbs.TypeArgumentInstantiation
+import Rbs.TypeArgumentMismatch
 import Rbs.EditTransport
 import Rbs.ConstantLocation
 import Rbs.MapSpecialization
@@ -250,6 +251,13 @@ run_cmd do
                  ``Rbs.TypeArgumentInstantiation.kept_other_return,
                  ``Rbs.TypeArgumentInstantiation.string_not_symbol,
                  ``Rbs.TypeArgumentInstantiation.symbol_not_string,
+                 ``Rbs.TypeArgumentMismatch.declared_is_parameter,
+                 ``Rbs.TypeArgumentMismatch.body_matches_symbol_return,
+                 ``Rbs.TypeArgumentMismatch.body_is_not_string_return,
+                 ``Rbs.TypeArgumentMismatch.one_message_two_returns,
+                 ``Rbs.TypeArgumentMismatch.reading_body_as_return,
+                 ``Rbs.TypeArgumentMismatch.string_call_is_not_the_body,
+                 ``Rbs.TypeArgumentMismatch.symbol_call_matches_the_body,
                  ``Rbs.EditTransport.transport_preserves_bytes, ``Rbs.EditTransport.transport_rejects_crossing,
                  ``Rbs.ConstantLocation.direct_ignores_unrelated, ``Rbs.ConstantLocation.direct_transport_preserves_location,
                  ``Rbs.MapSpecialization.contract_iff, ``Rbs.MapSpecialization.same_result,
