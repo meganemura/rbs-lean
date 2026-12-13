@@ -56,6 +56,7 @@ import Rbs.FrozenCallback
 import Rbs.TypeArgumentMismatch
 import Rbs.EditTransport
 import Rbs.ConstantLocation
+import Rbs.SiblingLine
 import Rbs.MapSpecialization
 import Rbs.SourcePosition
 import Rbs.LineEndings
@@ -321,6 +322,12 @@ run_cmd do
                  ``Rbs.ConstantLocation.inherited_head_found, ``Rbs.ConstantLocation.inherited_skip_missing,
                  ``Rbs.ConstantLocation.no_ancestor_prepends_orders_agree, ``Rbs.ConstantLocation.ancestor_prepend_diverges,
                  ``Rbs.ConstantLocation.receiver_include_agrees,
+                 ``Rbs.SiblingLine.changed_line,
+                 ``Rbs.SiblingLine.move_shifts,
+                 ``Rbs.SiblingLine.inline_shifts,
+                 ``Rbs.SiblingLine.same_line,
+                 ``Rbs.SiblingLine.move_delta,
+                 ``Rbs.SiblingLine.inline_delta,
                  ``Rbs.MapSpecialization.contract_iff, ``Rbs.MapSpecialization.same_result,
                  ``Rbs.MapSpecialization.different_block_argument,
                  ``Rbs.SorterVisibility.omit_iff, ``Rbs.SorterVisibility.modifier_iff,
