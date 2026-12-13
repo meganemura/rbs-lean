@@ -1819,6 +1819,54 @@ bundle exec ruby test/method/safe_skip.rb
 
 Use `--lean` on the probe to print the replay.
 
+### Short-circuit operands
+
+[The short-circuit replay](script/short_circuit.rb) uses
+`flag && item.fetch(...)` and `flag || item.fetch(...)`.
+Tydy refuses both `key()`, which records `:key` and returns
+`:tea`, and the symbol `:tea`. It writes `saved = :tea` before
+`item.fetch(saved)` when that fetch is the whole method body.
+
+A false `&&` returns false and records `[]`. Forcing the
+effectful hoist still returns false and records `[:key]`.
+A true `&&` returns `"cup"` and records `[:key]` either way.
+A true `||` returns true and records `[]`, and the hoist
+records `[:key]`. A false `||` returns `"cup"` and records
+`[:key]` either way. Forcing the pure hoist keeps every one of
+those results and records no events.
+
+Scarp's `check --format=json --calls` reports no diagnostics.
+Each `fetch` is typed as `::Hash#fetch` with result `::String`
+and receiver `::Hash[::Symbol, ::String]`. The argument type is
+`::Symbol` for `key()` and for a saved symbol, and
+`::Hash::_Key` for the literal `:tea`. The only `Hash#fetch`
+clause with one key and no block is
+`(::Hash::_Key key) -> V` at line 1180 of the core Scarp loaded.
+[ShortCircuit](Rbs/ShortCircuit.lean) proves that a false left
+side of `&&` skips the right operand (`and_false_skips`) and
+that hoisting an effectful right runs it (`and_false_hoisted`,
+`and_false_differs`). A true left side of `||` does the same
+(`or_true_skips`, `or_true_hoisted`, `or_true_differs`). The
+path that evaluates the operand preserves the effect
+(`and_true_effect`, `or_false_effect`). A pure right operand
+is preserved for both operators and both flags
+(`pure_preserves`). The replay rejects a false `&&` that keeps
+false and drops `:key`.
+
+`pure_preserves` is this symbol helper, which appends nothing.
+It is not derived from the syntax of a symbol. The left flag is
+an already computed boolean. Method redefinition and
+asynchronous exceptions are outside the proof.
+
+```sh
+lake build Rbs.ShortCircuit
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/short_circuit.rb
+bundle exec ruby test/method/short_circuit.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

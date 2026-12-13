@@ -1627,3 +1627,18 @@ scarp 0.1.0, types each `fetch` as `::Hash#fetch` with result
 [SafeSkip](Rbs/SafeSkip.lean) proves the symbol hoist preserves
 every trace, proves a nil receiver skips `key`, and rejects a
 replay that keeps nil while dropping `:key`.
+
+## The right operand of && and ||
+
+[The short-circuit replay](TYPE_BOUNDS.md#short-circuit-operands)
+verified that Tydy refuses `key()` and `:tea` on the right of
+`&&` and of `||`, and writes `:tea` when `item.fetch(:tea)` is
+not under either operator. Forcing the effectful hoist keeps
+the short-circuit result and records `[:key]`. The evaluating
+path returns `"cup"` with `[:key]` either way. Forcing the
+pure hoist records no events. Scarp types each `fetch` as
+`::Hash#fetch` returning `::String`, the single-key clause at
+line 1180, with no diagnostics.
+[ShortCircuit](Rbs/ShortCircuit.lean) proves the skip, the
+effectful hoist, and preservation of a pure right operand, and
+rejects a replay that keeps false and drops `:key`.

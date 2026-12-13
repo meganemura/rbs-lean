@@ -12,53 +12,55 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** Tydy refuses to extract `key()` from
-`item&.fetch(key())` and writes `saved = :tea` before
-`item&.fetch(saved)`. Forcing the refused edit on a nil
-receiver still returns nil, and CRuby records `[:key]` instead
-of `[]`. A present hash returns `"cup"` with `[:key]` on both
-sides. The symbol returns `"cup"` or nil with no events, before
-and after the write. Scarp types every `fetch` as
-`::Hash#fetch` with result `(::String | nil)` and no
-diagnostics. That call is the single-key clause
-`(::Hash::_Key key) -> V` at line 1180 of the core it loaded.
-[SafeSkip](Rbs/SafeSkip.lean) proves a pure argument is quiet
-on nil (`symbol_is_quiet`) and that hoisting it preserves the
-result and trace (`symbol_preserves`, from `eager_iff`). A nil
-receiver skips an effectful argument (`absent_skips`) and the
-hoist runs it (`forced_absent`, `absent_events_differ`). The
-same effectful argument is preserved when the receiver is
-present (`present_effect_preserves`). The replay rejects a
-forced observation that keeps nil and drops `:key`.
+**What changed.** Tydy refuses to extract `key()` or `:tea`
+from the right operand of `flag && item.fetch(...)` and of
+`flag || item.fetch(...)`. It writes `saved = :tea` before
+`item.fetch(saved)` when that fetch is not under either
+operator. Forcing the effectful hoist keeps the short-circuit
+result and records `[:key]`: false `&&` returns false, and
+true `||` returns true. The path that evaluates the operand
+returns `"cup"` with `[:key]` either way. Forcing the pure
+hoist keeps both results and records no events.
+[ShortCircuit](Rbs/ShortCircuit.lean) proves a false left side
+of `&&` skips the right (`and_false_skips`) and that hoisting
+an effectful right runs it (`and_false_hoisted`,
+`and_false_differs`). A true left side of `||` does the same
+(`or_true_skips`, `or_true_hoisted`, `or_true_differs`). The
+evaluating path preserves the effect (`and_true_effect`,
+`or_false_effect`). A pure right operand is preserved for both
+operators and both flags (`pure_preserves`). Scarp types every
+`fetch` as `::Hash#fetch` returning `::String`, the single-key
+clause `(::Hash::_Key key) -> V` at line 1180, with no
+diagnostics. The replay rejects a false `&&` that keeps false
+and drops `:key`.
 
-**Shared with tydy.** A symbol argument may move ahead of `&.`
-because it does not run code. An effectful argument must stay
-inside the guard. Matching a nil result is not enough: the
-argument's events on that path are separate evidence. Scarp's
-selected method stayed `::Hash#fetch`. The printed argument
-type of the symbol literal is `::Hash::_Key` and becomes
+**Shared with tydy.** A pure symbol under `&&` or `||` is
+refused even though hoisting it preserves the result and the
+trace. The same symbol is written when the fetch always runs.
+Matching the short-circuit result is not enough: the right
+operand's events on that path are separate evidence. The
+printed argument type of `:tea` is `::Hash::_Key` and becomes
 `::Symbol` once the symbol is a local.
 
-**Next action.** Replay an extraction across `&&` and `||`.
-Compare a refused effectful operand with a pure operand Tydy
-allows to move, on both the short-circuit path and the path
-that evaluates it. Then repeated block evaluation, then `next`.
+**Next action.** Replay an extraction around a block that can
+run more than once. Compare an effectful body Tydy refuses to
+move with a pure operand it writes when the read cannot repeat.
+Then `next`.
 
-**Claim and risk.** `symbol_preserves` uses the premise that
-the argument returns one value and the same state, which
-`symbol_is_quiet` shows for this symbol helper. It does not
-derive that premise from `safe_symbol_argument?` or
-`inert_tree?`. Method redefinition and asynchronous exceptions
-stay outside the proof. The concrete helpers are the Tray
-`key` and the symbol `:tea`.
+**Claim and risk.** `pure_preserves` is the concrete symbol
+helper, which appends nothing. It is not derived from the
+syntax of a symbol or from `inert_tree?`. The model treats the
+left flag as an already computed boolean, so it does not
+include a side effect of the left operand. Method redefinition
+and asynchronous exceptions stay outside the proof.
 
-**Exit test.** Replay a `&&` or `||` extraction with an
-effectful operand Tydy refuses and a pure operand it writes.
-Record Scarp and CRuby on both the short-circuit value and the
-value that evaluates the operand. Prove that a false left side
-of `&&` skips the right, that hoisting the right runs it, and
-that a pure right side is preserved. Reject a replay that keeps
-the short-circuit result and drops the hoisted side effect.
+**Exit test.** Replay a block extraction with an effectful
+body Tydy refuses and a pure operand it writes. Record Scarp
+and CRuby for one run and for two runs of the block. Prove
+that repeating the block repeats an effectful body and does
+not repeat a pure value that was computed once. Reject a
+replay that keeps both results and drops one of the repeated
+events.
 
 ## Parallel experiment on mutable tuples
 
