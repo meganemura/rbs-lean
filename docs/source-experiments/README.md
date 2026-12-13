@@ -359,7 +359,10 @@ the enclosing map's explicit argument and result.
 
 [Bracket identity through extraction](../../TYPE_BOUNDS.md#string-indexing-overloads-across-a-real-extraction)
 transports the two bracket tokens through a real Tydy edit
-and checks the chosen declaration and observed String value.
+and checks the chosen declaration and the observed String value.
+Changing the extracted argument from `0...2` to `0` keeps the
+`String?` result type but selects a different declaration and
+returns `"t"` instead of `"te"`.
 
 ---
 
