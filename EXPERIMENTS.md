@@ -1690,3 +1690,19 @@ application. The checkout `f0960e1` and scarp 0.1.0 agree.
 the round trip, rejects a pairing that drops `pick`, rejects
 the other program's omitted `pick` on this program, and
 rejects these links for a program that makes `keep` instead.
+
+## Two pick calls distinguished by a role
+
+[The role replay](TYPE_BOUNDS.md#two-pick-calls-distinguished-by-a-role)
+ran Tydy's extract of `pick(:inner)` from the argument of
+`pick(:outer)`, then the inline that restores the bytes.
+The sites are `outer` and `inner`, not the shared method
+name. Both keep `Symbol` on `outer` and `String` on `inner`.
+CRuby returns `"inner"` and `[:inner, :outer]` for the
+original, the extract, and a copy of `Symbol` onto `inner`.
+Scarp types both calls as `::Tray#pick` returning `::Symbol`,
+with no diagnostics, and does not report the role or the
+explicit application. The checkout `f0960e1` and scarp 0.1.0
+agree. [TypeArgumentRole](Rbs/TypeArgumentRole.lean) proves
+the role round trip, rejects a pairing that only names
+`pick`, and rejects the copied arguments.

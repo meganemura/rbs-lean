@@ -2016,6 +2016,52 @@ bundle exec ruby test/method/type_argument_inventory.rb
 
 Use `--lean` on the probe to print the replay.
 
+### Two pick calls distinguished by a role
+
+[The role replay](script/type_argument_role.rb) reads two
+`pick` calls. `pick(:outer)` carries `# $ Symbol`.
+`pick(:inner)` carries `# $ String`. The symbol is the site.
+Tydy `extract-local` of `pick(:inner)` writes
+`saved = pick(:inner) # $ String` and leaves the `Symbol`
+comment on `pick(:outer)`. `inline-local` restores the
+original bytes. Both programs record the same two arguments.
+
+CRuby returns `"inner"` and records `[:inner, :outer]`
+before the extract, after it, and when `inner`'s comment is
+changed to `Symbol`. That copy keeps both calls and both
+results. It gives `inner` the arguments that belonged to
+`outer`.
+
+Scarp's `check --format=json --calls` reports no diagnostics,
+from the checkout `f0960e1` and from scarp 0.1.0. Both calls
+are `::Tray#pick` returning `::Symbol`. One has argument
+types `::Symbol` and `::Symbol`. The other has `::Symbol`.
+The role symbol and the explicit application are not in the
+call JSON. The inventory uses the role and the comment's
+type names.
+[TypeArgumentRole](Rbs/TypeArgumentRole.lean) proves a
+repeated method name is not two sites (`duplicate_method`).
+A pairing whose names are all that method drops a role that
+is not the method (`method_name_drops_role`,
+`method_name_only`). The role links preserve the round trip
+(`roles_preserved`). Copying `Symbol` onto `inner` is a
+difference at `inner` (`copied_arguments`).
+
+The roles in this fixture are different symbols. The proof
+does not read the symbol from Prism and does not resolve the
+comment to a type Scarp selected. A repeated role is outside
+it. Method redefinition and asynchronous exceptions are
+outside it.
+
+```sh
+lake build Rbs.TypeArgumentRole rbs-check
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_role.rb
+bundle exec ruby test/method/type_argument_role.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

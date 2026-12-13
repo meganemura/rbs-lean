@@ -39,6 +39,7 @@ import Rbs.TypeArgumentHeader
 import Rbs.TypeArgumentRange
 import Rbs.TypeArgumentPairs
 import Rbs.TypeArgumentInventory
+import Rbs.TypeArgumentRole
 import Rbs.EditTransport
 import Rbs.ConstantLocation
 import Rbs.MapSpecialization
@@ -202,6 +203,11 @@ run_cmd do
                  ``Rbs.TypeArgumentInventory.reused_pick,
                  ``Rbs.TypeArgumentInventory.other_program,
                  ``Rbs.TypeArgumentInventory.crossed_identities,
+                 ``Rbs.TypeArgumentRole.duplicate_method,
+                 ``Rbs.TypeArgumentRole.method_name_drops_role,
+                 ``Rbs.TypeArgumentRole.roles_preserved,
+                 ``Rbs.TypeArgumentRole.method_name_only,
+                 ``Rbs.TypeArgumentRole.copied_arguments,
                  ``Rbs.EditTransport.transport_preserves_bytes, ``Rbs.EditTransport.transport_rejects_crossing,
                  ``Rbs.ConstantLocation.direct_ignores_unrelated, ``Rbs.ConstantLocation.direct_transport_preserves_location,
                  ``Rbs.MapSpecialization.contract_iff, ``Rbs.MapSpecialization.same_result,

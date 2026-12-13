@@ -12,59 +12,54 @@ The primary measure is which parts of this path are checked by Lean.
 
 ## Current decision
 
-**What changed.** `rbs-check --type-argument-pairs` now takes
-the calls each program makes and the links between those
-identities. Tydy `extract-local` of `pick()` inside `use`
-writes `saved = pick() # $ String` and leaves the `Symbol`
-comment on `use`. `inline-local` restores the original bytes.
-Both programs make `use` and `pick`. Each explicit comment is
-`Symbol` on `use` and `String` on `pick`. A one-line
-`use(pick()) # $ String` omits `pick` and attaches `String`
-to `use`. CRuby returns `"tea"` and records `[:pick, :use]`
-for all three. Scarp types `pick` as `::Tray#pick` returning
-`::Symbol` and `use` as `::Tray#use` with argument `::Symbol`
-and result `untyped`, with no diagnostics. The checkout
-`f0960e1` and scarp 0.1.0 agree. Scarp's call JSON does not
-carry the explicit type application.
-[TypeArgumentInventory](Rbs/TypeArgumentInventory.lean) proves
-preservation exactly when the links are the calls and the
-arguments agree (`preserved_iff`), that a permutation names
-every call (`bijection_complete`), and that a call missing
-from the pairing is a coverage failure (`dropped_call`).
-The round trip is preserved (`round_preserved`). Dropping
-`pick` is coverage (`dropped_pick`). Putting the other
-program's omitted `pick` on this one is a difference
-(`reused_pick`). Reusing these links for a program that makes
-`keep` is coverage (`other_program`). A link that names `use`
-twice does not correspond (`crossed_identities`).
+**What changed.** Two `pick` calls are sites named by the
+symbol they receive, `outer` and `inner`. Tydy `extract-local`
+of `pick(:inner)` writes `saved = pick(:inner) # $ String` and
+leaves `Symbol` on `pick(:outer)`. `inline-local` restores the
+original bytes. Both programs record `Symbol` on `outer` and
+`String` on `inner`. CRuby returns `"inner"` and records
+`[:inner, :outer]` before the extract, after it, and when
+`inner`'s comment is changed to `Symbol`. Scarp types both
+calls as `::Tray#pick` returning `::Symbol`, with no
+diagnostics. One call has arguments `::Symbol` and `::Symbol`.
+The other has `::Symbol`. The checkout `f0960e1` and scarp
+0.1.0 agree. The call JSON does not carry the explicit
+application, and it does not carry the role symbol.
+[TypeArgumentRole](Rbs/TypeArgumentRole.lean) proves a
+repeated method name is not two sites (`duplicate_method`),
+and that a pairing whose names are all that method drops a
+role (`method_name_drops_role`, `method_name_only`). The
+role links preserve the extract and the inline
+(`roles_preserved`). Copying `outer`'s `Symbol` onto `inner`
+keeps both calls and is a difference (`copied_arguments`).
 
-**Shared with tydy.** The extract and the inline each name
-both calls. The inventory has to list the calls of each
-program and say which identity is which. Matching one call's
-arguments is not enough when the other call is still there.
-An omission measured on one program is not the other
-program's observation.
+**Shared with tydy.** The extract and the inline keep both
+roles. The method name `pick` is not enough to pair them.
+The Ruby result can stay the same while one call's type
+arguments are copied onto the other, and that copy is not
+the round trip.
 
-**Next action.** Two calls of `pick` cannot share the method
-name as a site identity. Replay an extract and an inline of
-two same-named calls identified by an argument role. Reject
-an inventory that pairs them by the method name alone, or
-that gives both calls one call's type arguments. The tuple
-callback and the array length guard stay in their own sections.
+**Next action.** Two `pick(:same)` calls share the method
+name and the role symbol. The identity has to be the
+selector's place in the file. Replay an extract of one of
+them. Reject an inventory that treats the two selectors as
+one site, and a replay that keeps both results while
+swapping which selector carries which type arguments. The
+tuple callback and the array length guard stay in their own
+sections.
 
-**Claim and risk.** `preserved_iff` compares the lists it is
-given. It does not derive the calls from Prism, and it does
-not resolve a comment to the type Scarp selected. In this
-fixture each method name occurs once, so the name is the
-identity. Two calls of one method are outside the proof.
-Method redefinition and asynchronous exceptions stay outside.
+**Claim and risk.** `method_name_drops_role` uses the call
+names it is given. It does not read the symbol out of Prism,
+and it does not resolve the comment to a type Scarp
+selected. The two roles in this fixture are different
+symbols. A repeated role is outside the proof. Method
+redefinition and asynchronous exceptions stay outside.
 
-**Exit test.** Replay two `pick` calls distinguished by the
-symbol they receive. Record Scarp and CRuby before and after
-one extract and one inline. Reject a pairing that uses the
-method name as the only identity, and a replay that keeps
-both results while copying one call's type arguments onto
-the other.
+**Exit test.** Replay two `pick(:same)` calls with different
+type arguments. Record Scarp and CRuby before and after one
+extract. Reject a single site for both selectors, and a
+replay that keeps both results while exchanging the type
+arguments of the two selectors.
 
 ## Parallel experiment on mutable tuples
 
@@ -120,7 +115,8 @@ takes the calls each program makes and the links between those
 identities. A client cannot submit one program's omissions for another,
 or pair some of the calls while dropping one a program still makes.
 The extract and inline round trip is the replay. Two calls that share
-a method name still need an identity other than that name.
+a method name are identified by the symbol they receive. Two calls
+that also share that symbol still need the selector's place.
 
 ## Working agreement
 
