@@ -2062,6 +2062,59 @@ bundle exec ruby test/method/type_argument_role.rb
 
 Use `--lean` on the probe to print the replay.
 
+### Two pick(:same) calls at different places
+
+[The place replay](script/type_argument_place.rb) reads two
+`pick(:same)` calls. The selector at offset 229 carries
+`# $ String`. The selector at offset 262 carries
+`# $ Symbol`. Tydy `extract-local` of the first call
+replaces it with `saved` and inserts
+`saved = pick(:same) # $ String` above `use`. The new
+selector is at 226, still with `String`. The other selector
+moves to 280, still with `Symbol`, and its four bytes stay
+`pick`. Transport of offset 262 across the two edits is 245
+and then 280. Transport of offset 229 is refused, because
+that span is inside the removed text.
+
+CRuby returns `"same"` and records `[:same, :used, :same]`
+before the extract, after it, and when the two comments are
+exchanged. The exchange keeps both calls and both results.
+It gives the selector at 229 the arguments that belonged at
+262.
+
+Scarp's `check --format=json --calls` reports no diagnostics,
+from the checkout `f0960e1` and from scarp 0.1.0. Both calls
+are `::Tray#pick` returning `::Symbol`, with one argument of
+type `::Symbol`. The place and the explicit application are
+not in the call JSON. The inventory uses the selector offset
+and the comment's type names.
+[TypeArgumentPlace](Rbs/TypeArgumentPlace.lean) proves a
+repeated place is not two sites (`duplicate_place`). A
+pairing that names only one selector drops the other
+(`one_site_drops`, `one_selector`). The links from 229 to
+226 and from 262 to 280 preserve the arguments
+(`places_preserved`). Exchanging the arguments is a
+difference at the first selector (`exchanged_arguments`).
+`transport_preserves_bytes` keeps the retained selector.
+`transport_rejects_crossing` is why 229 does not move.
+
+The offsets are the ones measured for this file. The proof
+does not read them from Prism and does not resolve the
+comment to a type Scarp selected. The retained bytes are
+unchanged, and the moved call's text is the removed span
+copied back. A selector the edit rewrites is outside the
+proof. Method redefinition and asynchronous exceptions are
+outside it.
+
+```sh
+lake build Rbs.TypeArgumentPlace Rbs.EditTransport rbs-check
+export BUNDLE_GEMFILE="$PWD/test/observations/Gemfile"
+bundle exec ruby script/type_argument_place.rb
+bundle exec ruby test/method/type_argument_place.rb
+```
+
+Use `--lean` on the probe to print the replay.
+
 ## Direct constant declaration locations
 
 [Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct

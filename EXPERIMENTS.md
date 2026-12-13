@@ -1706,3 +1706,19 @@ explicit application. The checkout `f0960e1` and scarp 0.1.0
 agree. [TypeArgumentRole](Rbs/TypeArgumentRole.lean) proves
 the role round trip, rejects a pairing that only names
 `pick`, and rejects the copied arguments.
+
+## Two pick(:same) calls at different places
+
+[The place replay](TYPE_BOUNDS.md#two-picksame-calls-at-different-places)
+ran Tydy's extract of the `pick(:same)` that carries `String`.
+The selectors are at offsets 229 and 262. After the extract
+they are at 226 and 280. The retained selector's bytes stay
+`pick`. The moved selector's old place does not transport.
+CRuby returns `"same"` and `[:same, :used, :same]` for the
+original, the extract, and the exchanged comments. Scarp
+types both calls as `::Tray#pick` returning `::Symbol`, with
+no diagnostics, and does not report the place. The checkout
+`f0960e1` and scarp 0.1.0 agree.
+[TypeArgumentPlace](Rbs/TypeArgumentPlace.lean) proves the
+two places, rejects one site for both, and rejects the
+exchanged arguments.

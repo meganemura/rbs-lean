@@ -112,3 +112,4 @@ ruby -S bundle exec ruby test/method/block_repeat.rb
 ruby -S bundle exec ruby test/method/next_skip.rb
 ruby -S bundle exec ruby test/method/type_argument_inventory.rb
 ruby -S bundle exec ruby test/method/type_argument_role.rb
+ruby -S bundle exec ruby test/method/type_argument_place.rb
