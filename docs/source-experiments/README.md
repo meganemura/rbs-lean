@@ -368,6 +368,11 @@ returns `"t"` instead of `"te"`.
 records the actual Tydy refusal and models the different runtime
 events under a forced extraction despite a shared overload.
 
+
+[Direct constant declaration locations](../../TYPE_BOUNDS.md#direct-constant-declaration-locations)
+distinguishes a selected owner from other definitions of the
+same name and checks preservation of the transported declaration.
+
 ---
 
 [Japanese](README.ja.md)

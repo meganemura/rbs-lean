@@ -1724,3 +1724,19 @@ bundle exec ruby test/method/index_order.rb
 ```
 
 Use `--lean` on the probe to print the replay.
+
+
+## Direct constant declaration locations
+
+[Rbs.ConstantLocation](Rbs/ConstantLocation.lean) models a direct
+constant lookup with inheritance disabled. A canonical owner and
+constant name select one declaration from the supplied inventory.
+Missing or competing definitions leave the location unresolved.
+
+Definitions under other owners cannot change that selection.
+When the uniquely selected source token is transported in the
+same file and keeps its line, the observed file and line agree.
+The examples move a same-named declaration in a different class,
+then query that different owner as a control. The Ruby adapter
+supplies the qualified owner, token range, and inventory of
+possible definitions.
