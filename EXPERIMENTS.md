@@ -1890,6 +1890,8 @@ on the receiver selects `:mixin` for both.
 using one owner order for both lookups
 (`ancestor_prepend_diverges`, `receiver_include_agrees`).
 On that prepend layout, `extract-local` writes nothing and
-the blocker names both owners. `include` on the receiver
-keeps the plain refusal. Scarp checkout `f0960e1` checked
-the calls.
+the blocker names both owners. Receiver-only `include`
+stays refused: both lookups select `Mixin`, and the
+blocker names that owner twice, because the fragment does
+not check the included declaration's line. Scarp checkout
+`f0960e1` checked the calls.

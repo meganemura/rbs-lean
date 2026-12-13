@@ -25,20 +25,22 @@ ancestor the two orders agree
 (`no_ancestor_prepends_orders_agree`).
 
 **Shared with tydy.** The same split is `ConstantOrder`
-there. The prepend refusal names both owners. Include on
-the receiver keeps the plain refusal. The
+there. The prepend refusal names both owners. Receiver-only
+`include` stays refused and names `Mixin` for both. The
 inheritance-chain decision stays as it is.
 
 **What the extractor does.** On that prepend layout,
 `extract-local` writes nothing. The blocker names both
 owners: `const_get selects Mixin, const_source_location
-selects Parent`. `include Mixin` on the receiver keeps
-the plain refusal. Scarp checkout `f0960e1` checked the
-calls.
+selects Parent`. Receiver-only `include` writes nothing
+and names `Mixin` for both. Scarp checkout `f0960e1`
+checked the calls.
 
-**Next action.** Decide whether receiver-only `include`
-should be allowed, where the two lookups agree on
-`Mixin`, or keep that layout refused.
+**Decision.** Receiver-only `include` stays refused.
+`receiver_include_agrees` says both lookups select
+`Mixin`. The supported fragment does not check that
+included declaration's line. The blocker names `Mixin`
+for both. A dynamic `include` keeps the plain refusal.
 
 **Claim and risk.** The orders are the ones written in
 `constGetOrder` and `sourceLocationOrder`. The proof does
@@ -47,9 +49,10 @@ include on the ancestor, a reopening, or `autoload`.
 Method redefinition and asynchronous exceptions stay
 outside.
 
-**Exit test.** A CLI run and CRuby replay on receiver-only
-`include` either writes with a Lean certificate or records
-the refusal boundary.
+**Next action.** None for this decision.
+
+**Exit test.** Done. The refusal names `Mixin` for both
+lookups and writes nothing.
 
 ## Parallel experiment on mutable tuples
 
