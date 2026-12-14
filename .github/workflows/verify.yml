@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: meganemura/tydy
-          ref: 5524f0106e21cb8cdc5a69f13b146d06d02af4a0
+          ref: a5631ce1a505050e363ec866862f4665a2679791
           path: .integration/tydy
           persist-credentials: false
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b
