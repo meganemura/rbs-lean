@@ -22,7 +22,7 @@ See the [plan and experiment reviews](../../PLAN.md) for the scope of each resul
 
 ## Build and run
 
-Use Lean 4.24.0 and Lake. The checker has no external dependencies.
+Use Lean 4.36.0 and Lake. The checker has no external dependencies.
 
 ```sh
 lake build

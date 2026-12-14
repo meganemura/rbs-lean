@@ -4,7 +4,7 @@ A Lean 4 checker for Ruby RBS types. It proves when one record type can replace 
 
 ## Build and run
 
-Run this from the repository root with Lean 4.24.0 and Lake. The checker has no external dependencies.
+Run this from the repository root with Lean 4.36.0 and Lake. The checker has no external dependencies.
 
 ```sh
 lake build

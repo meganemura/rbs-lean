@@ -37,7 +37,7 @@ private theorem below {s : String} {labels : List String} (h : s ∈ labels) :
 
 -- Prefer the concrete replay input. Handle an actual label named "unmapped".
 def unknown (labels : List String) : String :=
-  if "unmapped" ∈ labels then String.mk (List.replicate (bound labels) 'x')
+  if "unmapped" ∈ labels then String.ofList (List.replicate (bound labels) 'x')
   else "unmapped"
 
 theorem unknown_fresh (labels : List String) : unknown labels ∉ labels := by

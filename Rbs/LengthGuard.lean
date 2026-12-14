@@ -24,17 +24,11 @@ theorem empty_reaches_the_open_store : judge 0 1 = .reachable := by
 
 theorem covered (provided index : Nat) (enough : index ≤ provided) :
     judge provided index = .unreachable := by
-  simp only [judge, needed]
-  split
-  · rfl
-  · next contra => exact absurd enough contra
+  simp [judge, needed, enough]
 
 theorem open_store (provided index : Nat) (short : provided < index) :
     judge provided index = .reachable := by
-  simp only [judge, needed]
-  split
-  · next enough => exact absurd enough (Nat.not_le_of_gt short)
-  · rfl
+  simp [judge, needed, Nat.not_le_of_gt short]
 
 def integer : Reader.Domain := ⟨false, .integer⟩
 

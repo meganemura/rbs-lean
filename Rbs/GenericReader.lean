@@ -74,7 +74,9 @@ agrees with interpreting the selected type afterwards. -/
 theorem interpret (d : Reader) (p : String) (args : List α) (meaning : α → β) :
     instantiate d p (args.map meaning) =
       (instantiate d p args).map (fun pair => (pair.1, meaning pair.2)) := by
-  simp [instantiate, Layout]
-  split <;> simp [Option.map_map, Function.comp_def]
+  have same : Layout d (args.map meaning) ↔ Layout d args := by simp [Layout]
+  by_cases h : d.owner = p ∧ Layout d args
+  · simp [instantiate, h, same, Option.map_map, Function.comp_def]
+  · simp only [instantiate, same, h, ite_false, Option.map_none]
 
 end Rbs.GenericReader

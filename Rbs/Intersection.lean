@@ -81,7 +81,7 @@ private theorem fresh (size : Value → Nat) (xs : List Value) (v : Value)
     · exact ih rest mem
 
 def representatives (xs : List Value) : List Value :=
-  xs ++ [.integer (bound intSize xs), .string (String.mk (List.replicate (bound strSize xs) 's'))]
+  xs ++ [.integer (bound intSize xs), .string (String.ofList (List.replicate (bound strSize xs) 's'))]
 
 theorem representative (xs : List Value) (v : Value) :
     ∃ w ∈ representatives xs, v.kind = w.kind ∧ ∀ x ∈ xs, v = x ↔ w = x := by
@@ -95,7 +95,7 @@ theorem representative (xs : List Value) (v : Value) :
     have mem : w ∈ representatives xs := by simp [w, representatives]
     exact ⟨w, mem, rfl, useFresh w (fresh intSize xs w (by simp [intSize, w]))⟩
   | string s =>
-    let w := Value.string (String.mk (List.replicate (bound strSize xs) 's'))
+    let w := Value.string (String.ofList (List.replicate (bound strSize xs) 's'))
     have mem : w ∈ representatives xs := by simp [w, representatives]
     exact ⟨w, mem, rfl, useFresh w (fresh strSize xs w (by simp [strSize, w]))⟩
 

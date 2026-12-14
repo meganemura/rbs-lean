@@ -19,7 +19,8 @@ def fits (bound : Option Domain) (b : Domain) : Bool :=
 
 theorem applied_iff (upper : Upper) (a p b : Domain) :
     fits (operand true upper a p) b = true ↔ judge upper [a, p, b] = .accepted := by
-  cases upper <;> simp [operand, fits, judge, instantiate]
+  rw [accepted_three_iff]
+  cases upper <;> simp [operand, fits, instantiate]
 
 /-- For the shadowing initializer the source uses the second slot.
 Capturing the first slot or failing to supply a domain can both be

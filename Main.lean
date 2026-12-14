@@ -833,13 +833,15 @@ private def judge (mode : Mode) (req : Json) (id : String) : Except String Json 
 private def errorJson (id : Json) (message : String) : Json :=
   Json.mkObj [("id", id), ("error", toJson message)]
 
--- Json.parse keeps only the last occurrence of a key. Scan the raw line with
--- Lean's string decoder before building maps. The normal parser still checks
--- the JSON grammar. This input check lies outside the substitution proof.
+-- Json.parse rejects a repeated key without saying which request the line
+-- held, so scan the raw line with Lean's string decoder first and keep the
+-- top-level id. The normal parser still checks the JSON grammar of a line
+-- without a repeated key. This input check lies outside the substitution proof.
 open Std.Internal.Parsec Std.Internal.Parsec.String in
-private def duplicateKeys : Parser Bool := do
+private def duplicateKeys : Parser (Bool × Option String) := do
   let mut stack : List (Std.TreeSet String) := []
   let mut duplicate := false
+  let mut id : Option String := none
   while !(← isEof) do
     match ← any with
     | '{' => stack := ∅ :: stack
@@ -853,18 +855,26 @@ private def duplicateKeys : Parser Bool := do
             if outer.isEmpty && key == "id" then fail "duplicate request id"
             duplicate := true
           stack := seen.insert key :: outer
+          if outer.isEmpty && key == "id" then
+            skip
+            ws
+            if (← peek?) == some '"' then
+              skip
+              id := some (← Json.Parser.str)
     | _ => pure ()
-  return duplicate
+  return (duplicate, id)
 
 private def runLine (mode : Mode) (line : String) : Json :=
-  let duplicate := duplicateKeys.run line
-  match duplicate, Json.parse line with
-  | .error e, _ | _, .error e => errorJson .null e
-  | .ok repeated, .ok req =>
+  match duplicateKeys.run line with
+  | .error e => errorJson .null e
+  | .ok (true, some id) => errorJson (.str id) "duplicate JSON key"
+  | .ok _ =>
+  match Json.parse line with
+  | .error e => errorJson .null e
+  | .ok req =>
     match req.getObjValAs? String "id" with
     | .error e => errorJson .null e
     | .ok id =>
-      if repeated then errorJson (.str id) "duplicate JSON key" else
       match judge mode req id with
       | .error e => errorJson (.str id) e
       | .ok result => result

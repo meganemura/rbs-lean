@@ -86,7 +86,8 @@ theorem matches_iff (u : Update) (has : Presence) : Matches u has ↔ Correct u 
     specialize h _ (.refl _) Origin Origin.old Origin.supplied
     rw [replay u has (.refl _)] at h
     have eq : resolve Origin.old Origin.supplied = id := by funext x; cases x <;> rfl
-    simpa [Matches, eq, expected] using h
+    simp [eq] at h
+    exact h
 
 private theorem mixed (u : Update) (has : Presence) (xs ys : List String)
     (noneGiven : xs.map (selected u (fun _ => false)) = ys.map Origin.old)

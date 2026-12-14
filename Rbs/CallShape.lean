@@ -182,7 +182,7 @@ private theorem slot_iff (s : Binding.Slot) (valid : ValidDefault s) (value : Op
       | some v => exact ⟨.defaulted v, valid v hv, rfl, hv⟩
     · rintro ⟨out, ok⟩
       cases out with
-      | given v => exact False.elim (Option.noConfusion ok.2)
+      | given v => exact nomatch ok.2
       | defaulted v => simp [slot, row, Accepts, ok.2.2]
   | some v =>
     have eq : Accepts (slot s) (row (some v)) ↔ Reader.Accepts s.domain v := by

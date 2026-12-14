@@ -78,7 +78,7 @@ private theorem beyond (size : Value → Nat) (target : Expr) (fresh v : Value)
 
 def observations : Expr → Expr → List Value
   | .integer, t => [.integer (bound intSize t)]
-  | .string, t => [.string (String.mk (List.replicate (bound strSize t) 's'))]
+  | .string, t => [.string (String.ofList (List.replicate (bound strSize t) 's'))]
   | .literal v, _ => [v]
   | .union a b, t => observations a t ++ observations b t
 
@@ -101,7 +101,7 @@ theorem observations_iff (s t : Expr) :
       (by simp [intSize]) (passes _ (by simp [observations]))
   | string =>
     intro passes v hv
-    exact beyond strSize t (.string (String.mk (List.replicate (bound strSize t) 's'))) v
+    exact beyond strSize t (.string (String.ofList (List.replicate (bound strSize t) 's'))) v
       (Eq.symm hv) (by simp [strSize]) (passes _ (by simp [observations]))
   | literal w =>
     intro passes v hv
