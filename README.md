@@ -2,6 +2,8 @@
 
 A Lean 4 checker for Ruby RBS types. It proves when one record type can replace another and gives counterexamples when substitution fails. The read-only record check compares types with the same keys and distinguishes a missing key from a present `nil`.
 
+Development status: the models of Ruby expression semantics and of conditional derivation (a type that holds under named hypotheses, withdrawn when one is refuted) are developed for now inside [sigfactory](https://github.com/meganemura/sigfactory), under `verification/lean/`, together with the tool that uses them. The parts that know no library or application are planned to move into this repository later, so that other tools can use them.
+
 ## Build and run
 
 Run this from the repository root with Lean 4.36.0 and Lake. The checker has no external dependencies.
